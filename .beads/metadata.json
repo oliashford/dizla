@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "dizla",
+  "project_id": "4cb7c093-8105-4692-9b88-edc6fe9b04d5"
+}
