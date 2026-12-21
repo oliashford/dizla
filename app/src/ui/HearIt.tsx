@@ -18,15 +18,29 @@ function message(e: unknown): string {
  * state never carries over from one word to another.
  * `autoPlay`: speak once as soon as it appears (Vocab's EN→PT Show, each Listen card), with the same notices.
  * `onPlayed`: called each time the speech plays to the end (not when cut off, nor on a failure),
- * so a screen can tell the learner has heard it (Listen, Ruling 41).
+ * so a screen can tell the learner has heard it (Listen, Ruling 41). It runs after the speech has
+ * settled: an error it throws is the screen's, logged with console.error, not shown as "Couldn't play it".
+ * `onSpeakingChange`: true when speech starts, false when it ends however it ends.
  */
-export function HearIt({ text, autoPlay = false, onPlayed }: { text: string; autoPlay?: boolean; onPlayed?: () => void }) {
+export function HearIt({
+  text,
+  autoPlay = false,
+  onPlayed,
+  onSpeakingChange,
+}: {
+  text: string;
+  autoPlay?: boolean;
+  onPlayed?: () => void;
+  onSpeakingChange?: (speaking: boolean) => void;
+}) {
   const [state, setState] = useState<State>({ kind: 'idle' });
   // Guards a double tap before the disabled state renders.
   const busy = useRef(false);
   // The latest onPlayed, for a play that started before a re-render.
   const onPlayedRef = useRef(onPlayed);
   onPlayedRef.current = onPlayed;
+  const onSpeakingRef = useRef(onSpeakingChange);
+  onSpeakingRef.current = onSpeakingChange;
 
   useFocusEffect(
     useCallback(
@@ -42,14 +56,26 @@ export function HearIt({ text, autoPlay = false, onPlayed }: { text: string; aut
     if (busy.current) return;
     busy.current = true;
     setState({ kind: 'speaking' });
+    onSpeakingRef.current?.(true);
+    let playedThrough = false;
     try {
       const { interrupted } = await say(text);
       setState({ kind: 'idle' });
-      if (!interrupted) onPlayedRef.current?.();
+      playedThrough = !interrupted;
     } catch (e) {
       setState(e instanceof NoVoiceError ? { kind: 'noVoice' } : { kind: 'error', message: `Couldn't play it: ${message(e)}` });
     } finally {
       busy.current = false;
+      onSpeakingRef.current?.(false);
+    }
+    // After the speech has settled, outside its try: a throw here is a bug in the screen, logged
+    // as one (console.error: LogBox in development), never shown as a speech failure.
+    if (playedThrough) {
+      try {
+        onPlayedRef.current?.();
+      } catch (e) {
+        console.error(`[dizla] HearIt's onPlayed failed: ${message(e)}`);
+      }
     }
   };
 

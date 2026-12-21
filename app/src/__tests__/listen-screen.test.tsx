@@ -604,13 +604,14 @@ describe('"I don\'t know" (Ruling 42)', () => {
 });
 
 describe('A card that never played is never answered (Ruling 41)', () => {
-  it('keeps Check, I don\'t know and Show the word disabled, saying "Play it first", until the card has played', async () => {
+  it('keeps Check, I don\'t know and Show the word disabled, saying "Listening…" while it speaks, until the card has played', async () => {
     holdNextSpeech();
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
     await type('bill');
-    expect(card().getByText('Play it first')).toBeTruthy();
+    expect(card().getByText('Listening…')).toBeTruthy();
+    expect(card().queryByText('Play it first')).toBeNull();
     expect(disabled('Check')).toBe(true);
     expect(disabled(IDK)).toBe(true);
     expect(disabled(SHOW)).toBe(true);
@@ -621,6 +622,7 @@ describe('A card that never played is never answered (Ruling 41)', () => {
     expect(card().queryByText(displayPt(CONTA))).toBeNull();
 
     await finishSpeech(0);
+    expect(card().queryByText('Listening…')).toBeNull();
     expect(card().queryByText('Play it first')).toBeNull();
     expect(disabled('Check')).toBe(false);
     expect(disabled(IDK)).toBe(false);
@@ -635,9 +637,11 @@ describe('A card that never played is never answered (Ruling 41)', () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
+    expect(card().getByText('Listening…')).toBeTruthy();
     await finishSpeech(0, true);
     await tick();
     expect(card().getByText('Play it first')).toBeTruthy();
+    expect(card().queryByText('Listening…')).toBeNull();
     expect(disabled(IDK)).toBe(true);
 
     await tap('▶︎ Hear it');

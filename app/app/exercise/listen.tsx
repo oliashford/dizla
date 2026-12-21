@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ROUND_SIZE } from '../../src/config';
@@ -120,6 +120,10 @@ export default function Listen() {
 
   useLayoutEffect(() => navigation.setOptions({ title: 'Listen' }), [navigation]);
 
+  // The HearIt (by key) that is speaking now, for "Listening…". Not part of the face: it changes no button.
+  const [speakingKey, setSpeakingKey] = useState<string | null>(null);
+  const speakingChanged = (key: string, speaking: boolean) => setSpeakingKey((k) => (speaking ? key : k === key ? null : k));
+
   // Typing isn't a tap: it needs no guard, only the card to be unchecked.
   const type = (typed: string) => {
     const s = cardNow();
@@ -211,6 +215,7 @@ export default function Listen() {
             text={spokenPt(item)}
             autoPlay
             onPlayed={() => played(id)}
+            onSpeakingChange={(speaking) => speakingChanged(cardKey, speaking)}
           />
 
           {checked === null ? (
@@ -220,7 +225,7 @@ export default function Listen() {
                   {displayPt(item)}
                 </Text>
               )}
-              <Text style={styles.hint}>{unplayed ? 'Play it first' : 'What does it mean? Type it in English, then tap Check.'}</Text>
+              <Text style={styles.hint}>{unplayed ? (speakingKey === cardKey ? 'Listening…' : 'Play it first') : 'What does it mean? Type it in English, then tap Check.'}</Text>
               <TextInput
                 accessibilityLabel={INPUT_LABEL}
                 value={typed}
