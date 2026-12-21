@@ -163,7 +163,8 @@ describe('Activities', () => {
     await act(async () => fireEvent.press(screen.getByText('Listen')));
     expect(screen).toHavePathname('/exercise/listen');
     expect(screen).toHaveSearchParams({ topic: TOPICS[0].id });
-    expect(screen.getByText("Listen isn't built yet.")).toBeTruthy();
+    // This file's engine has no pt-PT voice, so Listen shows the panel instead of a card.
+    expect(await screen.findByText('No pt-PT voice installed')).toBeTruthy();
   });
 
   it('shows Continue at the top when a round is saved', async () => {
