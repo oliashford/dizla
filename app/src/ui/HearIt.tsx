@@ -46,9 +46,14 @@ export function HearIt({ text, autoPlay = false }: { text: string; autoPlay?: bo
     }
   };
 
+  // Once per mount (a new text gets a new HearIt via key). The ref keeps StrictMode's mount ->
+  // cleanup -> mount from speaking twice; the cleanup leaves it set and play() unblocked, so ▶︎
+  // replays as normal, and leaving the screen still stops speech (the focus effect above).
+  const autoPlayed = useRef(false);
   useEffect(() => {
-    // Once, on mount: a new text gets a new HearIt (key), so this is not re-run on re-renders.
-    if (autoPlay) void play();
+    if (!autoPlay || autoPlayed.current) return;
+    autoPlayed.current = true;
+    void play();
   }, []);
 
   const install = async () => {

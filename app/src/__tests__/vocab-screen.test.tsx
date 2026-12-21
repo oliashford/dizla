@@ -75,11 +75,34 @@ async function savedRound() {
   return json === null ? null : JSON.parse(json);
 }
 
+/**
+ * The screen ignores Show / grade taps for a moment after its buttons change (double-tap guard).
+ * renderRouter runs on Jest's fake timers, so time (performance.now) moves only when advanced.
+ */
+async function tick(ms = 1000) {
+  await act(async () => {
+    jest.advanceTimersByTime(ms);
+  });
+}
+
+/** Presses a card button as a person would: a while after the buttons appeared. */
+async function tap(text: string) {
+  await tick();
+  await act(async () => fireEvent.press(await screen.findByText(text)));
+}
+
+/** Presses at once, as the second tap of a double tap lands. */
+async function tapNow(text: string) {
+  await act(async () => fireEvent.press(screen.getByText(text)));
+}
+
 /** Answers the card on screen: Show, then Knew it or Not yet. */
 async function answer(knew: boolean) {
-  await act(async () => fireEvent.press(await screen.findByText('Show')));
-  await act(async () => fireEvent.press(await screen.findByText(knew ? 'Knew it' : 'Not yet')));
+  await tap('Show');
+  await tap(knew ? 'Knew it' : 'Not yet');
 }
+
+const attemptCount = () => (db.raw.prepare('SELECT COUNT(*) AS n FROM attempt').get() as { n: number }).n;
 
 describe('Vocab round', () => {
   it('deals 10 topic cards, PT→EN first: shows the Portuguese with ▶︎, Show reveals the English, Knew it grades understand', async () => {
@@ -94,9 +117,9 @@ describe('Vocab round', () => {
     const saved = await savedRound();
     expect(saved).toMatchObject({ activity: 'vocab', topicId: 'restaurant', itemIds: TEN.map((i) => i.id) });
 
-    await act(async () => fireEvent.press(screen.getByText('Show')));
+    await tap('Show');
     expect(card().getByText(displayEn(TEN[0]))).toBeTruthy();
-    await act(async () => fireEvent.press(screen.getByText('Knew it')));
+    await tap('Knew it');
 
     const states = await getStates(db);
     expect(states.get(TEN[0].id)).toEqual({ understand: { level: 1, due: expect.any(Number) } });
@@ -120,12 +143,12 @@ describe('Vocab round', () => {
     expect(card().queryByText('▶︎ Hear it')).toBeNull();
     expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
 
-    await act(async () => fireEvent.press(screen.getByText('Show')));
+    await tap('Show');
     expect(card().getByText(displayPt(TEN[1]))).toBeTruthy();
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledWith(expect.any(String), `<speak>${displayPt(TEN[1])}</speak>`, 'pt-voice', 1.0));
     await waitFor(() => expect(card().getByLabelText('Hear it').props.accessibilityState).toMatchObject({ busy: false }));
 
-    await act(async () => fireEvent.press(screen.getByText('Not yet')));
+    await tap('Not yet');
     const states = await getStates(db);
     expect(states.get(TEN[1].id)).toEqual({ say: { level: 0, due: expect.any(Number) } });
     expect(await screen.findByText('At the restaurant · card 3 of 10')).toBeTruthy();
@@ -136,24 +159,45 @@ describe('Vocab round', () => {
     await screen.findByText('At the restaurant · card 1 of 10');
     await answer(true);
     await screen.findByText('At the restaurant · card 2 of 10');
-    await act(async () => fireEvent.press(screen.getByText('Show')));
+    await tap('Show');
     expect(await card().findByText('No pt-PT voice installed')).toBeTruthy();
   });
 
   it('EN→PT Knew it raises say at most to 2, and never lowers a higher say level', async () => {
     const now = Date.now();
-    // Both are new in understand, so both are dealt in pack order: TEN[1] and TEN[3] land on EN→PT cards.
-    await saveGrade(db, TEN[1].id, 'say', { level: 2, due: now + DAY_MS }, { at: 1, correct: true });
-    await saveGrade(db, TEN[3].id, 'say', { level: 3, due: now + DAY_MS }, { at: 1, correct: true });
+    // Known in understand (not due), due in say: each is dealt as an EN→PT card, due first.
+    for (const [item, level, due] of [[TEN[1], 2, now - 2000], [TEN[3], 3, now - 1000]] as const) {
+      await saveGrade(db, item.id, 'understand', { level: 1, due: now + DAY_MS }, { at: 1, correct: true });
+      await saveGrade(db, item.id, 'say', { level, due }, { at: 1, correct: true });
+    }
     await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant' });
     await screen.findByText('At the restaurant · card 1 of 10');
-    for (let n = 0; n < 4; n++) await answer(true);
-    await screen.findByText('At the restaurant · card 5 of 10');
+    expect(card().getByText(displayEn(TEN[1]))).toBeTruthy();
+    await answer(true);
+    await screen.findByText('At the restaurant · card 2 of 10');
+    expect(card().getByText(displayEn(TEN[3]))).toBeTruthy();
+    await answer(true);
+    await screen.findByText('At the restaurant · card 3 of 10');
     const states = await getStates(db);
     expect(states.get(TEN[1].id)?.say?.level).toBe(2);
     expect(states.get(TEN[3].id)?.say?.level).toBe(3);
-    expect(states.get(TEN[0].id)?.understand?.level).toBe(1);
-    expect(states.get(TEN[2].id)?.understand?.level).toBe(1);
+  });
+
+  it('a second round on the topic grades the skills the first missed, never a skill not yet due (Ruling 34)', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant' });
+    await screen.findByText('At the restaurant · card 1 of 10');
+    for (let n = 0; n < 10; n++) await answer(true);
+    await screen.findByText('Done: 10 of 10 known');
+    const first = db.raw.prepare('SELECT item_id, skill FROM attempt ORDER BY id').all() as { item_id: string; skill: string }[];
+
+    await testRouter.navigate('/activities');
+    await testRouter.navigate('/exercise/vocab?topic=restaurant');
+    await screen.findByText('At the restaurant · card 1 of 10');
+    const round2 = await savedRound();
+    expect(round2.itemIds).toEqual(first.map((a) => a.item_id));
+    expect(round2.skills).toEqual(first.map((a) => (a.skill === 'understand' ? 'say' : 'understand')));
+    // Card 1 is now EN→PT: the English of the item round 1 asked PT→EN.
+    expect(card().getByText(displayEn(TEN[0]))).toBeTruthy();
   });
 
   it('adds a card to Mine when it is first shown, once, keeping the first met time', async () => {
@@ -163,9 +207,9 @@ describe('Vocab round', () => {
     await waitFor(() => expect(spy).toHaveBeenCalledWith(db, TEN[0].id, expect.any(Number)));
     expect(await getMine(db)).toEqual(new Set([TEN[0].id]));
 
-    await act(async () => fireEvent.press(screen.getByText('Show'))); // re-renders the same card
+    await tap('Show'); // re-renders the same card
     expect(spy).toHaveBeenCalledTimes(1);
-    await act(async () => fireEvent.press(screen.getByText('Knew it')));
+    await tap('Knew it');
     await screen.findByText('At the restaurant · card 2 of 10');
     await waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
     expect(spy).toHaveBeenLastCalledWith(db, TEN[1].id, expect.any(Number));
@@ -201,6 +245,74 @@ describe('Vocab round', () => {
   });
 });
 
+describe('Leaving and coming back (Ruling 31)', () => {
+  it('continues the round in progress for the same params; other params start a new round', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant' });
+    await screen.findByText('At the restaurant · card 1 of 10');
+    await answer(true);
+    await screen.findByText('At the restaurant · card 2 of 10');
+    const before = await savedRound();
+
+    await testRouter.navigate('/activities');
+    await testRouter.navigate('/exercise/vocab?topic=restaurant');
+    expect(await screen.findByText('At the restaurant · card 2 of 10')).toBeTruthy();
+    expect(await savedRound()).toEqual(before);
+
+    await testRouter.navigate('/exercise/vocab?topic=travel');
+    expect(await screen.findByText('Getting around · card 1 of 10')).toBeTruthy();
+    expect((await savedRound()).topicId).toBe('travel');
+  });
+});
+
+describe('Double taps', () => {
+  it('a second tap on Show, landing on Knew it, records nothing', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant' });
+    await screen.findByText('At the restaurant · card 1 of 10');
+    await tap('Show');
+    await tapNow('Knew it');
+    expect(attemptCount()).toBe(0);
+    expect(screen.getByText('At the restaurant · card 1 of 10')).toBeTruthy();
+    await tap('Knew it');
+    expect(attemptCount()).toBe(1);
+  });
+
+  it('a second tap on Knew it grades once and does not reveal the next card', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant' });
+    await screen.findByText('At the restaurant · card 1 of 10');
+    await tap('Show');
+    await tap('Knew it');
+    await screen.findByText('At the restaurant · card 2 of 10');
+    await tapNow('Show');
+    expect(attemptCount()).toBe(1);
+    expect(screen.queryByText('Knew it')).toBeNull();
+    expect(card().queryByText(displayPt(TEN[1]))).toBeNull();
+  });
+});
+
+describe('Mine before grading', () => {
+  it('retries a failed markMet when answering, then grades', async () => {
+    const spy = jest.spyOn(learner, 'markMet').mockRejectedValueOnce(new Error('disk I/O error'));
+    await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant' });
+    expect(await screen.findByText(/^Couldn't add this word to your Library: disk I\/O error/)).toBeTruthy();
+    await answer(true);
+    await screen.findByText('At the restaurant · card 2 of 10');
+    expect(await getMine(db)).toContain(TEN[0].id);
+    expect(attemptCount()).toBe(1);
+    spy.mockRestore();
+  });
+
+  it('does not grade a card that could not be added to Mine', async () => {
+    const spy = jest.spyOn(learner, 'markMet').mockRejectedValue(new Error('disk I/O error'));
+    await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant' });
+    await screen.findByText('At the restaurant · card 1 of 10');
+    await answer(true);
+    expect(await screen.findByText(/^Couldn't add this word to your Library: disk I\/O error/)).toBeTruthy();
+    expect(attemptCount()).toBe(0);
+    expect(screen.getByText('At the restaurant · card 1 of 10')).toBeTruthy();
+    spy.mockRestore();
+  });
+});
+
 describe('Continue (resume)', () => {
   it('continues at the next unanswered card, with the direction it was dealt with', async () => {
     const ids = TEN.slice(0, 5).map((i) => i.id);
@@ -230,6 +342,31 @@ describe('Continue (resume)', () => {
     expect(await screen.findByText('Done: 3 of 5 known')).toBeTruthy();
   });
 
+  it('keeps each card\'s stored skill on resume', async () => {
+    const ids = TEN.slice(0, 3).map((i) => i.id);
+    await startRound(db, { activity: 'vocab', topicId: 'restaurant', itemIds: ids, skills: ['say', 'say', 'understand'], startedAt: 1000 });
+    await saveGrade(db, ids[0], 'say', { level: 1, due: 1 }, { at: 1001, correct: true });
+    await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant&resume=1' });
+    expect(await screen.findByText('At the restaurant · card 2 of 3')).toBeTruthy();
+    expect(card().getByText(displayEn(TEN[1]))).toBeTruthy(); // a say card: EN→PT
+    await answer(true);
+    expect(await screen.findByText('At the restaurant · card 3 of 3')).toBeTruthy();
+    expect(card().getByText(displayPt(TEN[2]))).toBeTruthy(); // an understand card: PT→EN
+    expect((await getStates(db)).get(TEN[1].id)?.say?.level).toBe(1);
+  });
+
+  it('counts only playable cards in the heading, and notes skipped ones on the first card only', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await startRound(db, { activity: 'vocab', topicId: 'restaurant', itemIds: ['gone', TEN[0].id, TEN[1].id], startedAt: 1000 });
+    await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant&resume=1' });
+    expect(await screen.findByText('At the restaurant · card 1 of 2')).toBeTruthy();
+    expect(screen.getByText(/^1 card of the saved round is not in this version of dizla: gone/)).toBeTruthy();
+    await answer(true);
+    expect(await screen.findByText('At the restaurant · card 2 of 2')).toBeTruthy();
+    expect(screen.queryByText(/not in this version of dizla: gone/)).toBeNull();
+    warn.mockRestore();
+  });
+
   it('says so when there is no saved Vocab round to continue', async () => {
     await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=restaurant&resume=1' });
     expect(await screen.findByText('There is no saved Vocab round to continue.')).toBeTruthy();
@@ -256,6 +393,9 @@ describe('Practise this word', () => {
     await answer(false);
     expect(await screen.findByText('Done: 0 of 1 known')).toBeTruthy();
     expect(await savedRound()).toBeNull();
+    expect(screen.queryByText('Back to At the restaurant')).toBeNull();
+    await act(async () => fireEvent.press(screen.getByText('Back to the word')));
+    expect(screen).toHavePathname('/word/a-ementa');
   });
 
   it('says so for an item this version does not have', async () => {
@@ -273,6 +413,16 @@ describe('Nothing to practise', () => {
     await act(async () => fireEvent.press(screen.getByText('Back to Activities')));
     expect(screen).toHavePathname('/activities');
     expect(await savedRound()).toBeNull();
+  });
+
+  it('Mixed with nothing due or new in Mine explains why and where to go', async () => {
+    await markMet(db, TEN[0].id, 1);
+    const later = Date.now() + 5 * DAY_MS;
+    await saveGrade(db, TEN[0].id, 'understand', { level: 2, due: later }, { at: 1, correct: true });
+    await saveGrade(db, TEN[0].id, 'say', { level: 2, due: later }, { at: 1, correct: true });
+    await renderRouter(routes, { initialUrl: '/exercise/vocab?topic=mixed' });
+    expect(await screen.findByText('Nothing to practise in Mixed right now: none of the words you have met is due for review yet.')).toBeTruthy();
+    expect(screen.getByText('Pick a topic in Activities to meet new words.')).toBeTruthy();
   });
 
   it('a topic with nothing due or new explains why and where to go', async () => {

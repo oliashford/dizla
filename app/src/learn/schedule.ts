@@ -10,11 +10,14 @@ export const INTERVAL_DAYS = [1, 3, 7, 30] as const;
  * - Correct: level + 1, capped at 4 or `cap` (a cap never lowers a level already above it:
  *   self-graded Vocab caps `say` at 2 but must not undo what Speak verified);
  *   due = now + [1, 3, 7, 30][level - 1] days.
- * - Wrong: level 0, due = now + 1 day.
+ * - Correct before the skill is due (Ruling 35): nothing changes, level and due date are kept,
+ *   so practising early (the same evening, a Mixed fill) can't inflate the level.
+ * - Wrong: level 0, due = now + 1 day, whenever it happens.
  * `lastWrong` is never carried over; the caller sets it on a wrong answer.
  */
 export function grade(state: SkillState | undefined, correct: boolean, now: number, cap: Level = 4): SkillState {
   if (!correct) return { level: 0, due: now + DAY_MS };
+  if (state !== undefined && now < state.due) return { level: state.level, due: state.due };
   const current = state?.level ?? 0;
   const level = Math.max(current, Math.min(current + 1, cap, 4)) as Level;
   if (level === 0) {

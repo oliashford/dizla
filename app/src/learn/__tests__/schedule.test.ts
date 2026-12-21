@@ -28,4 +28,15 @@ describe('grade', () => {
   it('a cap never lowers a level already above it', () => {
     expect(grade({ level: 3, due: 0 }, true, now, 2)).toEqual({ level: 3, due: now + 7 * DAY_MS });
   });
+  it('Ruling 35: correct before due keeps the level and the due date', () => {
+    expect(grade({ level: 2, due: now + 5 }, true, now)).toEqual({ level: 2, due: now + 5 });
+    expect(grade({ level: 0, due: now + DAY_MS }, true, now)).toEqual({ level: 0, due: now + DAY_MS });
+    expect(grade({ level: 1, due: now + 5 }, true, now, 2)).toEqual({ level: 1, due: now + 5 });
+  });
+  it('Ruling 35: correct exactly at due advances', () => {
+    expect(grade({ level: 2, due: now }, true, now)).toEqual({ level: 3, due: now + 7 * DAY_MS });
+  });
+  it('Ruling 35: wrong before due still resets', () => {
+    expect(grade({ level: 3, due: now + 5 * DAY_MS }, false, now)).toEqual({ level: 0, due: now + DAY_MS });
+  });
 });

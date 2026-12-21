@@ -3,7 +3,8 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { answeredSince, deleteKv, getKv, KV_ROUND, setKv } from '../db/learner';
 import { ACTIVITIES, activityInfo, type Activity } from '../learn/activities';
 import { resumeRound } from '../learn/round';
-import type { Item } from '../learn/types';
+import { SKILLS, type Item, type Skill } from '../learn/types';
+import { vocabDirection, vocabSkill } from '../learn/vocab';
 
 /**
  * The round in progress, saved in kv `round` (Ruling 20). It holds only what was dealt and when:
@@ -16,6 +17,11 @@ export type Round = {
   topicId: string;
   /** The cards, in play order. */
   itemIds: string[];
+  /**
+   * Vocab (Ruling 34): the skill each card grades, parallel to itemIds, chosen when dealt.
+   * Listen and Speak omit it (one skill). A Vocab round saved without it alternates by index.
+   */
+  skills?: Skill[];
   /** ms since epoch; attempts at or after it belong to this round. */
   startedAt: number;
 };
@@ -50,7 +56,29 @@ function checkRound(value: unknown): Round {
   if (r.itemIds.length === 0) throw new Error('a round with no cards');
   if (new Set(r.itemIds).size !== r.itemIds.length) throw new Error('an item appears twice in the round');
   if (typeof r.startedAt !== 'number' || !Number.isFinite(r.startedAt)) throw new Error('startedAt must be a time in ms');
-  return { activity: r.activity as Activity, topicId: r.topicId, itemIds: [...r.itemIds] as string[], startedAt: r.startedAt };
+  const round: Round = { activity: r.activity as Activity, topicId: r.topicId, itemIds: [...r.itemIds] as string[], startedAt: r.startedAt };
+  if (r.skills !== undefined) {
+    if (!Array.isArray(r.skills) || r.skills.length !== r.itemIds.length) throw new Error('skills must give one skill per card');
+    const allowed = activityInfo(round.activity).skills;
+    for (const skill of r.skills) {
+      if (!SKILLS.includes(skill as Skill) || !allowed.includes(skill as Skill)) {
+        throw new Error(`skill ${JSON.stringify(skill)} is not one ${round.activity} grades`);
+      }
+    }
+    round.skills = [...r.skills] as Skill[];
+  }
+  return round;
+}
+
+/**
+ * The skill each card of `round` grades, parallel to itemIds: its stored skills; else, for an
+ * older Vocab round, alternating by index from understand; else the activity's one skill.
+ */
+export function cardSkills(round: Round): Skill[] {
+  if (round.skills !== undefined) return [...round.skills];
+  if (round.activity === 'vocab') return round.itemIds.map((_, i) => vocabSkill(vocabDirection(i)));
+  const [skill] = activityInfo(round.activity).skills;
+  return round.itemIds.map(() => skill);
 }
 
 /** Saves a newly dealt round, replacing any saved one. Task 8+ call this before the first card. */
@@ -82,9 +110,12 @@ export async function loadRound(db: SQLiteDatabase, items: readonly Item[]): Pro
   }
   const known = new Set(items.map((i) => i.id));
   const unknown = round.itemIds.filter((id) => !known.has(id));
+  // A card is answered by an attempt in its own skill since the start (Rulings 20, 34).
+  const skills = cardSkills(round);
   const answered = new Set<string>();
-  for (const skill of activityInfo(round.activity).skills) {
-    for (const id of await answeredSince(db, skill, round.itemIds, round.startedAt)) answered.add(id);
+  for (const skill of new Set(skills)) {
+    const ids = round.itemIds.filter((_, i) => skills[i] === skill);
+    for (const id of await answeredSince(db, skill, ids, round.startedAt)) answered.add(id);
   }
   const remaining = resumeRound(round, answered).filter((id) => known.has(id));
   if (unknown.length > 0) console.warn(`[dizla] ${skippedText(unknown)}`);

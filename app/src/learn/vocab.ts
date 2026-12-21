@@ -14,8 +14,8 @@ const VOCAB_SKILLS: readonly Skill[] = ['understand', 'say'];
 export const VOCAB_SAY_CAP: Level = 2;
 
 /**
- * A card's direction, from its index in the round as dealt (the saved round's itemIds), so it
- * is the same after a resume (Ruling 28). Alternates, starting PT→EN.
+ * The direction of card `index` in a Vocab round saved before per-card skills (Ruling 34 keeps
+ * such rounds loadable): alternating by index, starting PT→EN. New rounds store each card's skill.
  */
 export function vocabDirection(index: number): VocabDirection {
   if (!Number.isInteger(index) || index < 0) throw new Error(`vocabDirection: index must be a non-negative integer, got ${index}`);
@@ -25,6 +25,13 @@ export function vocabDirection(index: number): VocabDirection {
 /** PT→EN grades understanding; EN→PT grades saying. */
 export function vocabSkill(direction: VocabDirection): Skill {
   return direction === 'pt-en' ? 'understand' : 'say';
+}
+
+/** The direction a card is shown in, from the skill it grades. */
+export function vocabDirectionOf(skill: Skill): VocabDirection {
+  if (skill === 'understand') return 'pt-en';
+  if (skill === 'say') return 'en-pt';
+  throw new Error(`Vocab does not grade "${skill}"`);
 }
 
 /**
@@ -56,56 +63,53 @@ export type PickVocabRoundOptions = {
   size: number;
 };
 
+/** A Vocab card: an item and the one skill it grades (so its direction), fixed when dealt. */
+export type VocabCard = { item: Item; skill: Skill };
+
 /**
- * The cards of a new Vocab round, up to `size`. pickRound's rules, over both of Vocab's skills
- * (a card's direction comes from its place in the round, so either skill may be the one graded):
- * - Topic: the topic's items due in understand or say (earliest due first), then its items new
- *   in understand or say (no state there yet), in pack order.
- * - Mixed: only Mine. Due in either skill first (earliest first), then the rest by their lower
- *   level of the two (no state = 0), ties by earliest due, then pack order.
+ * The cards of a new Vocab round, up to `size` (Ruling 34). Pool: the topic's items, or Mine for
+ * 'mixed'. An item is eligible in a skill only if it is due there or new there (no state yet), so
+ * a known skill is never graded before it is due.
+ * - Items with a due skill come first (earliest due first), then items new in a skill, in pack order.
+ *   Each item is dealt at most once.
+ * - Skill per card: the only eligible one; if both are due, the more overdue; otherwise (both
+ *   eligible) the one that keeps directions alternating with the previous card, starting PT→EN.
  * Returns [] when nothing qualifies.
  */
-export function pickVocabRound(opts: PickVocabRoundOptions): Item[] {
+export function pickVocabRound(opts: PickVocabRoundOptions): VocabCard[] {
   const { topicId, items, states, mine, now, size } = opts;
   if (!Number.isInteger(size) || size < 0) throw new Error(`pickVocabRound: size must be a non-negative integer, got ${size}`);
-  const skillStates = (item: Item) => VOCAB_SKILLS.map((s) => states.get(item.id)?.[s]);
-  /** The earliest due date among the item's due skills, or null if none is due. */
-  const dueAt = (item: Item): number | null => {
-    const due = skillStates(item)
-      .filter((s): s is SkillState => s !== undefined && s.due <= now)
-      .map((s) => s.due);
-    return due.length === 0 ? null : Math.min(...due);
-  };
-  const dueFirst = (pool: Item[]) =>
-    pool
-      .map((item) => ({ item, at: dueAt(item) }))
-      .filter((d): d is { item: Item; at: number } => d.at !== null)
-      .sort((a, b) => a.at - b.at)
-      .map((d) => d.item);
+  const pool = topicId === 'mixed' ? items.filter((i) => mine.has(i.id)) : items.filter((i) => i.topicIds.includes(topicId));
 
-  if (topicId === 'mixed') {
-    const pool = items.filter((i) => mine.has(i.id));
-    const due = dueFirst(pool);
-    const rest = pool
-      .filter((i) => dueAt(i) === null)
-      .map((item, index) => {
-        const s = skillStates(item);
-        return {
-          item,
-          index,
-          level: Math.min(...s.map((x) => x?.level ?? 0)),
-          due: Math.min(...s.map((x) => x?.due ?? 0)),
-        };
-      })
-      .sort((a, b) => a.level - b.level || a.due - b.due || a.index - b.index)
-      .map((r) => r.item);
-    return [...due, ...rest].slice(0, size);
+  type Candidate = { item: Item; due: { skill: Skill; at: number }[]; fresh: Skill[] };
+  const candidates: Candidate[] = [];
+  for (const item of pool) {
+    const c: Candidate = { item, due: [], fresh: [] };
+    for (const skill of VOCAB_SKILLS) {
+      const s = states.get(item.id)?.[skill];
+      if (s === undefined) c.fresh.push(skill);
+      else if (s.due <= now) c.due.push({ skill, at: s.due });
+    }
+    if (c.due.length > 0 || c.fresh.length > 0) candidates.push(c);
   }
+  const firstDue = (c: Candidate) => Math.min(...c.due.map((d) => d.at));
+  const due = candidates.filter((c) => c.due.length > 0).sort((a, b) => firstDue(a) - firstDue(b));
+  const fresh = candidates.filter((c) => c.due.length === 0);
 
-  const pool = items.filter((i) => i.topicIds.includes(topicId));
-  const due = dueFirst(pool);
-  const fresh = pool.filter((i) => dueAt(i) === null && skillStates(i).some((s) => s === undefined));
-  return [...due, ...fresh].slice(0, size);
+  const cards: VocabCard[] = [];
+  let previous: Skill = 'say'; // so the first free choice is understand (PT→EN)
+  for (const c of [...due, ...fresh].slice(0, size)) {
+    let skill: Skill;
+    if (c.due.length === 2) skill = c.due[0].at <= c.due[1].at ? c.due[0].skill : c.due[1].skill;
+    else {
+      const eligible = [...c.due.map((d) => d.skill), ...c.fresh];
+      const alternate: Skill = previous === 'understand' ? 'say' : 'understand';
+      skill = eligible.includes(alternate) ? alternate : eligible[0];
+    }
+    cards.push({ item: c.item, skill });
+    previous = skill;
+  }
+  return cards;
 }
 
 /**

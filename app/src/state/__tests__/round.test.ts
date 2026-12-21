@@ -1,7 +1,7 @@
 import { nodeDb } from '../../db/__fixtures__/nodeDb';
 import { getKv, initLearner, KV_ROUND, saveGrade, setKv } from '../../db/learner';
 import { item } from '../../learn/__fixtures__/item';
-import { clearRound, loadRound, startRound, type Round } from '../round';
+import { cardSkills, clearRound, loadRound, startRound, type Round } from '../round';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 
@@ -43,14 +43,37 @@ describe('round state (Ruling 20)', () => {
     expect(await load(db)).toEqual(offered(LISTEN, ['i1', 'i3']));
   });
 
-  it('Vocab rounds count a card answered in either of its skills (understand or say)', async () => {
+  it('Vocab rounds keep each card\'s skill and count a card answered only in that skill (Ruling 34)', async () => {
+    const db = await learner();
+    const vocab: Round = { activity: 'vocab', topicId: 'mixed', itemIds: ['a', 'b', 'c', 'x'], skills: ['say', 'say', 'understand', 'understand'], startedAt: 50 };
+    await startRound(db, vocab);
+    expect(JSON.parse((await getKv(db, KV_ROUND))!)).toEqual(vocab);
+    await saveGrade(db, 'a', 'say', { level: 1, due: 1 }, { at: 60, correct: true });
+    await saveGrade(db, 'b', 'understand', { level: 1, due: 1 }, { at: 61, correct: false }); // not b's skill
+    await saveGrade(db, 'c', 'understand', { level: 1, due: 1 }, { at: 62, correct: true });
+    expect(await load(db)).toEqual(offered(vocab, ['b', 'x']));
+    expect(cardSkills(vocab)).toEqual(['say', 'say', 'understand', 'understand']);
+  });
+
+  it('a Vocab round saved without skills is read as index-alternating, starting with understand', async () => {
     const db = await learner();
     const vocab: Round = { activity: 'vocab', topicId: 'mixed', itemIds: ['a', 'b', 'c'], startedAt: 50 };
     await startRound(db, vocab);
     await saveGrade(db, 'a', 'understand', { level: 1, due: 1 }, { at: 60, correct: true });
     await saveGrade(db, 'b', 'say', { level: 1, due: 1 }, { at: 61, correct: false });
-    await saveGrade(db, 'c', 'hear', { level: 1, due: 1 }, { at: 62, correct: true });
+    await saveGrade(db, 'c', 'say', { level: 1, due: 1 }, { at: 62, correct: true }); // c is an understand card
     expect(await load(db)).toEqual(offered(vocab, ['c']));
+    expect(cardSkills(vocab)).toEqual(['understand', 'say', 'understand']);
+    expect(cardSkills(LISTEN)).toEqual(['hear', 'hear', 'hear']);
+  });
+
+  it('refuses skills that do not match the cards or the activity', async () => {
+    const db = await learner();
+    const base: Round = { activity: 'vocab', topicId: 'mixed', itemIds: ['a', 'b'], startedAt: 1 };
+    await expect(startRound(db, { ...base, skills: ['say'] })).rejects.toThrow('startRound: skills must give one skill per card');
+    await expect(startRound(db, { ...base, skills: ['say', 'hear'] })).rejects.toThrow('startRound: skill "hear" is not one vocab grades');
+    await setKv(db, KV_ROUND, JSON.stringify({ ...base, skills: 'say' }));
+    await expect(load(db)).rejects.toThrow(/unreadable \(skills must give one skill per card\)/);
   });
 
   it('clears a round with nothing remaining', async () => {

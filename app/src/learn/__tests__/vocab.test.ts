@@ -1,11 +1,11 @@
 import { DAY_MS } from '../schedule';
 import type { Item, ItemStates } from '../types';
-import { gradeVocab, pickVocabRound, tallyRound, vocabDirection, vocabSkill } from '../vocab';
+import { gradeVocab, pickVocabRound, tallyRound, vocabDirection, vocabDirectionOf, vocabSkill } from '../vocab';
 import { item } from '../__fixtures__/item';
 
 const now = 1_800_000_000_000;
 
-describe('vocabDirection', () => {
+describe('vocabDirection (rounds saved without per-card skills)', () => {
   it('alternates by card index, starting PT→EN', () => {
     expect([0, 1, 2, 3, 4, 9].map(vocabDirection)).toEqual(['pt-en', 'en-pt', 'pt-en', 'en-pt', 'pt-en', 'en-pt']);
   });
@@ -16,10 +16,13 @@ describe('vocabDirection', () => {
   });
 });
 
-describe('vocabSkill', () => {
+describe('vocabSkill / vocabDirectionOf', () => {
   it('PT→EN grades understand, EN→PT grades say', () => {
     expect(vocabSkill('pt-en')).toBe('understand');
     expect(vocabSkill('en-pt')).toBe('say');
+    expect(vocabDirectionOf('understand')).toBe('pt-en');
+    expect(vocabDirectionOf('say')).toBe('en-pt');
+    expect(() => vocabDirectionOf('hear')).toThrow('Vocab does not grade "hear"');
   });
 });
 
@@ -67,44 +70,91 @@ describe('gradeVocab', () => {
   });
 });
 
-describe('pickVocabRound', () => {
+describe('pickVocabRound (Ruling 34)', () => {
   const t = (n: number, topic = 'food') => item({ id: `i${n}`, pt: `p${n}`, topicIds: [topic] });
   const items: Item[] = [t(1), t(2), t(3), t(4), t(5, 'travel')];
   const base = { items, now, size: 10 };
+  const ids = (cards: { item: Item; skill: string }[]) => cards.map((c) => `${c.item.id}:${c.skill}`);
+  const later = (level: 0 | 1 | 2 | 3 | 4 = 2) => ({ level, due: now + DAY_MS });
 
-  it('topic: items due in either skill first (earliest first), then items new in either skill, in pack order', () => {
-    const states = new Map<string, ItemStates>([
-      ['i1', { understand: { level: 2, due: now + DAY_MS }, say: { level: 2, due: now + DAY_MS } }], // nothing due, nothing new
-      ['i2', { understand: { level: 1, due: now + DAY_MS } }], // new in say
-      ['i3', { say: { level: 1, due: now - 10 }, understand: { level: 1, due: now + DAY_MS } }], // due in say
-      ['i4', { understand: { level: 1, due: now - 50 } }], // due in understand
+  it('new items in pack order, skills alternating from understand', () => {
+    expect(ids(pickVocabRound({ ...base, topicId: 'food', states: new Map(), mine: new Set() }))).toEqual([
+      'i1:understand',
+      'i2:say',
+      'i3:understand',
+      'i4:say',
     ]);
-    const round = pickVocabRound({ ...base, topicId: 'food', states, mine: new Set(['i1', 'i2', 'i3', 'i4']) });
-    expect(round.map((i) => i.id)).toEqual(['i4', 'i3', 'i2']);
+  });
+
+  it('an item is dealt only in a skill that is due or new; due cards first, earliest first', () => {
+    const states = new Map<string, ItemStates>([
+      ['i1', { understand: later(), say: later() }], // nothing eligible
+      ['i2', { understand: later() }], // new in say only
+      ['i3', { understand: later(), say: { level: 1, due: now - 10 } }], // due in say only
+      ['i4', { understand: { level: 1, due: now - 50 }, say: later() }], // due in understand only
+    ]);
+    expect(ids(pickVocabRound({ ...base, topicId: 'food', states, mine: new Set() }))).toEqual(['i4:understand', 'i3:say', 'i2:say']);
+  });
+
+  it('eligible in both: keeps directions alternating; both due: the more overdue skill', () => {
+    const states = new Map<string, ItemStates>([
+      ['i1', { understand: { level: 1, due: now - 100 } }], // due in understand, new in say: first card -> understand
+      ['i2', { understand: { level: 1, due: now - 90 } }], // due u, new s: after understand -> say
+      ['i3', { understand: { level: 1, due: now - 5 }, say: { level: 1, due: now - 80 } }], // both due -> say (more overdue)
+    ]);
+    expect(ids(pickVocabRound({ ...base, topicId: 'food', states, mine: new Set() }))).toEqual(['i1:understand', 'i2:say', 'i3:say', 'i4:understand']);
   });
 
   it('topic: nothing due or new gives an empty round', () => {
-    const later = { level: 2 as const, due: now + DAY_MS };
-    const states = new Map<string, ItemStates>(['i1', 'i2', 'i3', 'i4'].map((id) => [id, { understand: later, say: later }]));
+    const states = new Map<string, ItemStates>(['i1', 'i2', 'i3', 'i4'].map((id) => [id, { understand: later(), say: later() }]));
     expect(pickVocabRound({ ...base, topicId: 'food', states, mine: new Set() })).toEqual([]);
   });
 
-  it('mixed: only Mine; due first, then the lowest level in either skill', () => {
+  it('mixed: the same rules over Mine only', () => {
     const states = new Map<string, ItemStates>([
-      ['i1', { understand: { level: 4, due: now + 9 * DAY_MS }, say: { level: 1, due: now + 2 * DAY_MS } }],
-      ['i2', { understand: { level: 3, due: now + 5 * DAY_MS }, say: { level: 3, due: now + 5 * DAY_MS } }],
-      ['i3', { understand: { level: 2, due: now - 1 } }],
+      ['i1', { understand: later(4), say: later(1) }], // not eligible: nothing due or new
+      ['i2', { understand: later(3) }], // new in say
+      ['i5', { understand: { level: 2, due: now - 1 }, say: later() }], // due in understand
     ]);
-    const round = pickVocabRound({ ...base, topicId: 'mixed', states, mine: new Set(['i1', 'i2', 'i3']) });
-    expect(round.map((i) => i.id)).toEqual(['i3', 'i1', 'i2']);
+    const cards = pickVocabRound({ ...base, topicId: 'mixed', states, mine: new Set(['i1', 'i2', 'i5']) });
+    expect(ids(cards)).toEqual(['i5:understand', 'i2:say']);
   });
 
-  it('mixed with an empty Mine gives an empty round', () => {
+  it('mixed with an empty Mine, or nothing due or new in it, gives an empty round', () => {
     expect(pickVocabRound({ ...base, topicId: 'mixed', states: new Map(), mine: new Set() })).toEqual([]);
+    const states = new Map<string, ItemStates>([['i1', { understand: later(), say: later() }]]);
+    expect(pickVocabRound({ ...base, topicId: 'mixed', states, mine: new Set(['i1']) })).toEqual([]);
   });
 
-  it('returns at most size items', () => {
-    expect(pickVocabRound({ ...base, size: 2, topicId: 'food', states: new Map(), mine: new Set() }).map((i) => i.id)).toEqual(['i1', 'i2']);
+  it('returns at most size cards', () => {
+    expect(ids(pickVocabRound({ ...base, size: 2, topicId: 'food', states: new Map(), mine: new Set() }))).toEqual(['i1:understand', 'i2:say']);
+  });
+
+  describe('consecutive rounds on a 25-item topic with nothing due', () => {
+    const topic = Array.from({ length: 25 }, (_, n) => t(n + 1, 'big'));
+    /** Deals a round at `at` and answers every card Knew it, as the screen does. */
+    function play(states: Map<string, ItemStates>, at: number) {
+      const cards = pickVocabRound({ topicId: 'big', items: topic, states, mine: new Set(), now: at, size: 10 });
+      for (const c of cards) {
+        const before = states.get(c.item.id)?.[c.skill];
+        // Never a skill that is known and not yet due.
+        expect(before === undefined || before.due <= at).toBe(true);
+        const { skill, state } = gradeVocab(vocabDirectionOf(c.skill), states.get(c.item.id), true, at);
+        states.set(c.item.id, { ...states.get(c.item.id), [skill]: state });
+      }
+      return cards;
+    }
+
+    it('round 2 grades the skills round 1 missed, and round 3 moves past item 10', () => {
+      const states = new Map<string, ItemStates>();
+      const r1 = play(states, now);
+      const r2 = play(states, now + 60_000);
+      const r3 = play(states, now + 120_000);
+      expect(ids(r1).slice(0, 2)).toEqual(['i1:understand', 'i2:say']);
+      // Round 2: the same ten items, each in the skill it wasn't graded in.
+      expect(ids(r2)).toEqual(r1.map((c) => `${c.item.id}:${c.skill === 'understand' ? 'say' : 'understand'}`));
+      expect(r3.map((c) => c.item.id)).toEqual(topic.slice(10, 20).map((i) => i.id));
+    });
   });
 });
 
