@@ -3,10 +3,6 @@ package expo.modules.voicelab
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
-import com.k2fsa.sherpa.onnx.OfflineModelConfig
-import com.k2fsa.sherpa.onnx.OfflineRecognizer
-import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
-import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.modules.Module
@@ -19,7 +15,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.Executors
 
-// Phase 0 hearing test (dizla-99w): offline Parakeet TDT 0.6B v3 (int8) via sherpa-onnx.
+// Phase 0 hearing test (dizla-99w, dizla-9rk): offline Parakeet TDT 0.6B v3 (int8 ONNX) run with
+// onnxruntime by our own code (Parakeet.kt): free transcription plus candidate scoring.
 // Model files come unpacked from the sherpa-onnx Hugging Face mirror; sizes are the ones
 // verified on the Mac, so a truncated or changed download fails loudly instead of loading.
 private const val MODEL_NAME = "parakeet-tdt-0.6b-v3-int8"
@@ -27,6 +24,7 @@ private const val MODEL_BASE =
   "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/"
 private val MODEL_FILES = linkedMapOf(
   "tokens.txt" to 93_939L,
+  "bpe.vocab" to 117_408L,
   "decoder.int8.onnx" to 11_845_274L,
   "joiner.int8.onnx" to 6_355_277L,
   "encoder.int8.onnx" to 653_312_901L,
@@ -35,7 +33,7 @@ private val MODEL_FILES = linkedMapOf(
 class HearingModule : Module() {
   // One thread for load + decode so calls never overlap; downloads get their own thread.
   private val worker = Executors.newSingleThreadExecutor()
-  private var recognizer: OfflineRecognizer? = null
+  private var model: Parakeet? = null
   @Volatile private var downloading = false
 
   private fun modelDir(): File {
@@ -154,7 +152,7 @@ class HearingModule : Module() {
     Events("onDownloadProgress")
 
     OnDestroy {
-      worker.execute { recognizer?.release(); recognizer = null }
+      worker.execute { model?.close(); model = null }
       worker.shutdown()
     }
 
@@ -165,7 +163,7 @@ class HearingModule : Module() {
         "dir" to dir.absolutePath,
         "missing" to missing,
         "ready" to missing.isEmpty(),
-        "loaded" to (recognizer != null),
+        "loaded" to (model != null),
         "totalBytes" to MODEL_FILES.values.sum().toDouble(),
       )
     }
@@ -196,23 +194,10 @@ class HearingModule : Module() {
           val dir = modelDir()
           val missing = missingFiles(dir)
           if (missing.isNotEmpty()) throw CodedException("ModelMissing", "Missing or incomplete: $missing", null)
-          recognizer?.release()
-          recognizer = null
+          model?.close()
+          model = null
           val t0 = SystemClock.elapsedRealtime()
-          val config = OfflineRecognizerConfig(
-            modelConfig = OfflineModelConfig(
-              transducer = OfflineTransducerModelConfig(
-                encoder = File(dir, "encoder.int8.onnx").absolutePath,
-                decoder = File(dir, "decoder.int8.onnx").absolutePath,
-                joiner = File(dir, "joiner.int8.onnx").absolutePath,
-              ),
-              tokens = File(dir, "tokens.txt").absolutePath,
-              numThreads = numThreads,
-              modelType = "nemo_transducer",
-              debug = false,
-            ),
-          )
-          recognizer = OfflineRecognizer(config = config)
+          model = Parakeet(dir, numThreads)
           val (rss, hwm) = memoryMb()
           promise.resolve(mapOf("loadMs" to (SystemClock.elapsedRealtime() - t0).toDouble(), "rssMb" to rss, "peakRssMb" to hwm))
         } catch (e: CodedException) {
@@ -226,31 +211,76 @@ class HearingModule : Module() {
     AsyncFunction("transcribe") { uri: String, promise: Promise ->
       worker.execute {
         try {
-          val rec = recognizer ?: throw CodedException("NotLoaded", "Call load() first", null)
-          val path = Uri.parse(uri).path ?: throw CodedException("BadPath", uri, null)
-          val (samples, rate) = readWav(File(path))
+          val m = model ?: throw CodedException("NotLoaded", "Call load() first", null)
+          val (samples, rate) = readWav(File(Uri.parse(uri).path ?: throw CodedException("BadPath", uri, null)))
+          if (rate != ParakeetFeatures.SR) throw CodedException("BadWav", "need ${ParakeetFeatures.SR} Hz, got $rate", null)
           val t0 = SystemClock.elapsedRealtime()
-          val stream = rec.createStream()
-          try {
-            stream.acceptWaveform(samples, rate)
-            rec.decode(stream)
-            val text = rec.getResult(stream).text
-            val decodeMs = (SystemClock.elapsedRealtime() - t0).toDouble()
-            val (rss, hwm) = memoryMb()
-            promise.resolve(mapOf(
-              "text" to text,
-              "decodeMs" to decodeMs,
-              "audioSec" to samples.size.toDouble() / rate,
-              "rssMb" to rss,
-              "peakRssMb" to hwm,
-            ))
-          } finally {
-            stream.release()
-          }
+          val text = m.greedy(m.encode(samples))
+          val decodeMs = (SystemClock.elapsedRealtime() - t0).toDouble()
+          val (rss, hwm) = memoryMb()
+          promise.resolve(mapOf(
+            "text" to text,
+            "decodeMs" to decodeMs,
+            "audioSec" to samples.size.toDouble() / rate,
+            "rssMb" to rss,
+            "peakRssMb" to hwm,
+          ))
         } catch (e: CodedException) {
           promise.reject(e)
         } catch (e: Throwable) {
           promise.reject(CodedException("TranscribeFailed", "${e.javaClass.simpleName}: ${e.message}", e))
+        }
+      }
+    }
+    // Candidate scoring: log P(sentence | audio) for each candidate, from one encoder pass.
+    AsyncFunction("score") { uri: String, candidates: List<String>, promise: Promise ->
+      worker.execute {
+        try {
+          val m = model ?: throw CodedException("NotLoaded", "Call load() first", null)
+          if (candidates.isEmpty()) throw CodedException("NoCandidates", "candidates is empty", null)
+          val (samples, rate) = readWav(File(Uri.parse(uri).path ?: throw CodedException("BadPath", uri, null)))
+          if (rate != ParakeetFeatures.SR) throw CodedException("BadWav", "need ${ParakeetFeatures.SR} Hz, got $rate", null)
+          val t0 = SystemClock.elapsedRealtime()
+          val enc = m.encode(samples)
+          val encodeMs = (SystemClock.elapsedRealtime() - t0).toDouble()
+          val t1 = SystemClock.elapsedRealtime()
+          val scores = candidates.map { m.logProb(enc, it) }
+          val scoreMs = (SystemClock.elapsedRealtime() - t1).toDouble()
+          val (rss, hwm) = memoryMb()
+          promise.resolve(mapOf(
+            "scores" to scores,
+            "encodeMs" to encodeMs,
+            "scoreMs" to scoreMs,
+            "audioSec" to samples.size.toDouble() / rate,
+            "rssMb" to rss,
+            "peakRssMb" to hwm,
+          ))
+        } catch (e: CodedException) {
+          promise.reject(e)
+        } catch (e: Throwable) {
+          promise.reject(CodedException("ScoreFailed", "${e.javaClass.simpleName}: ${e.message}", e))
+        }
+      }
+    }
+
+    // Parity check against spikes/hearing-eval/onnx_scorer.py: feature stats and token ids.
+    AsyncFunction("parity") { uri: String, texts: List<String>, promise: Promise ->
+      worker.execute {
+        try {
+          val m = model ?: throw CodedException("NotLoaded", "Call load() first", null)
+          val (samples, _) = readWav(File(Uri.parse(uri).path ?: throw CodedException("BadPath", uri, null)))
+          val (feats, t) = ParakeetFeatures.compute(samples)
+          promise.resolve(mapOf(
+            "frames" to t,
+            "featSum" to feats.sumOf { it.toDouble() },
+            "featAbsSum" to feats.sumOf { kotlin.math.abs(it.toDouble()) },
+            "featHead" to feats.take(5).map { it.toDouble() },
+            "tokens" to texts.map { m.tokenizer.encode(it).toList() },
+          ))
+        } catch (e: CodedException) {
+          promise.reject(e)
+        } catch (e: Throwable) {
+          promise.reject(CodedException("ParityFailed", "${e.javaClass.simpleName}: ${e.message}", e))
         }
       }
     }

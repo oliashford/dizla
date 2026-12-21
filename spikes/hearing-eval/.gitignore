@@ -2,3 +2,4 @@ data/
 .venv/
 results/
 models/
+__pycache__/

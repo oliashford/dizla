@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { hearing, type ModelStatus } from '../modules/voice-lab/src/HearingModule';
+import { PAIRS, expectedFor } from './pairs';
 import { recordingsDir } from './RecordScreen';
 import { wer } from './wer';
 
@@ -87,6 +88,54 @@ export function HearScreen(props: { log: (text: string) => void }) {
       log(`${out.length} takes (${threads} threads): mean WER ${(meanWer * 100).toFixed(1)}% · mean decode ${meanMs.toFixed(0)} ms`);
     });
 
+  // Candidate scoring (dizla-9rk): which of [correct, learner variant] does the audio match?
+  const [which, setWhich] = useState<{ name: string; picked: string; expected: string | null; margin: number; ms: number }[]>([]);
+
+  const takeWavs = () =>
+    recordingsDir()
+      .list()
+      .filter((f): f is File => f instanceof File && f.name.endsWith('.wav'))
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+  const scoreTakes = () =>
+    run('score', async () => {
+      const out: typeof which = [];
+      let right = 0;
+      let labelled = 0;
+      for (const wav of takeWavs()) {
+        const id = wav.name.replace('.wav', '').split('_')[1];
+        const pair = PAIRS[id];
+        if (!pair) continue;
+        const r = await hearing().score(wav.uri, pair);
+        setPeakMb(r.peakRssMb);
+        const picked = r.scores[0] > r.scores[1] ? 'correct' : 'variant';
+        const expected = expectedFor(id);
+        const margin = Math.abs(r.scores[0] - r.scores[1]);
+        if (expected) {
+          labelled += 1;
+          right += picked === expected ? 1 : 0;
+        }
+        const name = wav.name.replace('.wav', '');
+        out.push({ name, picked, expected, margin, ms: r.encodeMs + r.scoreMs });
+        setWhich([...out]);
+        log(
+          `which ${name}: picked ${picked}${expected ? ` (expected ${expected} ${picked === expected ? 'OK' : 'WRONG'})` : ''} · margin ${margin.toFixed(2)} · ` +
+            `scores ${r.scores.map((x) => x.toFixed(2)).join(' / ')} · encode ${r.encodeMs.toFixed(0)} ms + score ${r.scoreMs.toFixed(0)} ms for ${r.audioSec.toFixed(1)} s`,
+        );
+      }
+      log(`which: ${right}/${labelled} labelled takes correct (${threads} threads)`);
+    });
+
+  const parity = () =>
+    run('parity', async () => {
+      const wav = takeWavs().find((f) => f.name === 'oli_p22.wav');
+      if (!wav) throw new Error('oli_p22.wav not recorded');
+      const texts = Array.from(new Set(Object.values(PAIRS).flat()));
+      const r = await hearing().parity(wav.uri, texts);
+      log(`parity oli_p22: frames ${r.frames} · featSum ${r.featSum.toFixed(4)} · featAbsSum ${r.featAbsSum.toFixed(4)} · head ${r.featHead.map((x) => x.toFixed(5)).join(',')}`);
+      texts.forEach((t, i) => log(`parity tokens ${JSON.stringify(t)} = ${r.tokens[i].join(',')}`));
+    });
+
   // Live push-to-talk: latency is measured from button release to text on screen.
   const { stream } = useAudioStream({ sampleRate: 16000, channels: 1, encoding: 'int16' });
   const [recording, setRecording] = useState(false);
@@ -131,7 +180,7 @@ export function HearScreen(props: { log: (text: string) => void }) {
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.h2}>1 · Model (Parakeet v3 int8, ~672 MB)</Text>
+      <Text style={styles.h2}>1 · Model (Parakeet v3 int8 ONNX, ~672 MB)</Text>
       <Text style={styles.small}>
         {status == null ? 'checking…' : ready ? `downloaded${loaded ? ' · loaded' : ''}` : `not downloaded (${status.missing.length} files missing) · use Wi-Fi`}
       </Text>
@@ -155,6 +204,18 @@ export function HearScreen(props: { log: (text: string) => void }) {
           <Text>said: {r.said}</Text>
           <Text style={styles.heard}>heard: {r.heard}</Text>
         </View>
+      ))}
+
+      <Text style={styles.h2}>4 · Which did I say? (candidate scoring)</Text>
+      <View style={styles.row}>
+        <Chip label={busy === 'score' ? 'Scoring…' : 'Score recorded takes'} onPress={scoreTakes} disabled={!loaded || !!busy} />
+        <Chip label={busy === 'parity' ? 'Checking…' : 'Parity check'} onPress={parity} disabled={!loaded || !!busy} />
+      </View>
+      {which.map((w) => (
+        <Text key={w.name} style={styles.small}>
+          {w.name}: heard {w.picked.toUpperCase()}
+          {w.expected ? (w.picked === w.expected ? ' ✓' : ` ✗ (expected ${w.expected})`) : ''} · margin {w.margin.toFixed(1)} · {w.ms.toFixed(0)} ms
+        </Text>
       ))}
 
       <Text style={styles.h2}>3 · Hold to talk (say anything)</Text>
