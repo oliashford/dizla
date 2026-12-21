@@ -1,5 +1,8 @@
+import { OPEN_DISSIMILAR } from '../config';
 import { ITEMS } from '../content/packs';
 import { displayPt } from './display';
+import { senseKeys } from './listen';
+import { levenshtein, squash } from './open';
 import { fold } from './search';
 import type { Item } from './types';
 
@@ -238,8 +241,54 @@ function verbVariants(target: string, forms: { form: string; tags: string }[]): 
   return [...persons.slice(0, MAX_VERB_VARIANTS - 1), ...(infinitive ? [infinitive] : [])];
 }
 
+/** What Speak says for an item: the noun as displayed, or the bare word of an mf noun ("o/a" can't be said). */
+function sayable(item: Item): string {
+  return item.kind === 'word' && item.pos === 'noun' && item.gender === 'mf' ? item.pt : displayPt(item);
+}
+
+/** levenshtein over the longer length, squashed (spaces, accents, case and punctuation ignored). */
+function squashDissimilarity(a: string, b: string): number {
+  const x = squash(a);
+  const y = squash(b);
+  const len = Math.max([...x].length, [...y].length);
+  return len === 0 ? 0 : levenshtein(x, y) / len;
+}
+
 /**
- * What Speak scores a take against: `[target, ...likely pt-PT mistakes]`, at most 6, target
+ * Whether two items share an English sense ("the goal (scored)" and "the goal (posts and net)"
+ * are both "goal"). Whole senses only: "the butcher's shop" is not "the butcher", nor is
+ * "it's a goal!" "the goal".
+ */
+function meaningsOverlap(a: Item, b: Item): boolean {
+  const keys = senseKeys(a);
+  return [...senseKeys(b)].some((k) => keys.has(k));
+}
+
+/**
+ * Every other pack item as it is said, unless it shares the target's English (for "goal", o golo
+ * and a baliza are both right) or is said the same. Saying one of these is never right (Ruling 48).
+ */
+export function wrongAnswers(item: Item, items: readonly Item[] = ITEMS): string[] {
+  const target = squash(sayable(item));
+  return items.filter((o) => o.id !== item.id && squash(sayable(o)) !== target && !meaningsOverlap(item, o)).map(sayable);
+}
+
+/**
+ * Confusable pack neighbours (Ruling 48): the wrongAnswers said like the target (squashed
+ * dissimilarity ≤ OPEN_DISSIMILAR: "o golo" for "o jogo", "o talhante" for "o talho"), closest
+ * first. Saying a neighbour is a mistake, heard = that neighbour.
+ */
+export function neighbours(item: Item, items: readonly Item[] = ITEMS): string[] {
+  const target = sayable(item);
+  return wrongAnswers(item, items)
+    .map((text, index) => ({ text, index, d: squashDissimilarity(target, text) }))
+    .filter(({ d }) => d <= OPEN_DISSIMILAR)
+    .sort((a, b) => a.d - b.d || a.index - b.index)
+    .map(({ text }) => text);
+}
+
+/**
+ * The generated mistakes for a take: `[target, ...likely pt-PT mistakes]`, at most 6, target
  * first, no two equal once folded (accents/case), no variant equal to the target once folded.
  * - Nouns: the target is the noun as displayed; the variant is the opposite-gender article
  *   ("o ementa"), plus the singular article for a plural item ("a malas"). Unknown gender: none.
@@ -252,14 +301,14 @@ function verbVariants(target: string, forms: { form: string; tags: string }[]): 
  * `nounGenders`: dictionary gender by word, keyed exactly as `nounsNeedingGender(item)` lists the
  *   words (lowercased, accents kept: 'pão', not 'pao'); see NounGenders.
  * - Adjectives and other words: none ("magra" for "lean" isn't wrong).
- * No variants -> `[target]` (Speak then uses SINGLE_FLOOR).
+ * No variants -> `[target]` (Speak then uses SINGLE_FLOOR). Speak adds pack neighbours: speakCandidates.
  */
 export function candidates(
   item: Item,
   forms: { form: string; tags: string }[],
   nounGenders: NounGenders,
 ): string[] {
-  const target = item.kind === 'word' && item.pos === 'noun' && item.gender === 'mf' ? item.pt : displayPt(item);
+  const target = sayable(item);
   let variants: string[] = [];
   if (item.kind === 'phrase') variants = phraseVariants(target, nounGenders);
   else if (item.pos === 'noun') variants = item.gender === null || item.gender === 'mf' ? [] : nounVariants(target, nounGenders);
@@ -272,6 +321,22 @@ export function candidates(
     if (seen.has(fold(v))) continue;
     seen.add(fold(v));
     out.push(v);
+  }
+  return out;
+}
+
+/**
+ * What Speak scores a take against (Ruling 48): candidates(), then every confusable pack
+ * neighbour (see neighbours) not already among them, beyond candidates' cap of 6: a wrong word
+ * left out would be scored as if the target had been said.
+ */
+export function speakCandidates(item: Item, forms: { form: string; tags: string }[], nounGenders: NounGenders): string[] {
+  const out = candidates(item, forms, nounGenders);
+  const seen = new Set(out.map(fold));
+  for (const n of neighbours(item)) {
+    if (seen.has(fold(n))) continue;
+    seen.add(fold(n));
+    out.push(n);
   }
   return out;
 }

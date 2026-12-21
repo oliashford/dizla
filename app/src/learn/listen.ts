@@ -63,6 +63,15 @@ function splitSenses(gloss: string): string[] {
 }
 
 /**
+ * An item's English senses as compared for sameness: split on commas/semicolons outside
+ * parentheses, the parenthetical notes dropped, then normalised as typed text is ("the goal
+ * (scored)" -> "goal", "it's a goal!" -> "it a goal").
+ */
+export function senseKeys(item: Item): Set<string> {
+  return new Set(item.en.flatMap(splitSenses).map((sense) => normalise(sense.replace(/\([^)]*\)/g, ' '))).filter((k) => k !== ''));
+}
+
+/**
  * Whether what the learner typed is an acceptable English meaning of `item`.
  * Folded, punctuation ignored, leading the/a/an/to stripped, clitics dropped (where's -> where,
  * i'm -> i). Trailing s/es is tolerated per word, never when the singular is 3 letters or fewer.

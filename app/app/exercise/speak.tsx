@@ -6,19 +6,19 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { hearing } from '../../modules/voice-lab/src/HearingModule';
-import { OPEN_DISSIMILAR, OPEN_MARGIN, ROUND_SIZE, SPEAK_MARGIN } from '../../src/config';
+import { ROUND_SIZE } from '../../src/config';
 import { ITEMS } from '../../src/content/packs';
 import { formsOf, lookupLemma, openDictionary } from '../../src/db/dictionary';
 import { getMine } from '../../src/db/learner';
 import { ModelPanel } from '../../src/hearing/ModelPanel';
 import { takeTooShort, TOO_SHORT } from '../../src/hearing/take';
-import { candidates, nounsNeedingGender } from '../../src/learn/candidates';
+import { nounsNeedingGender, speakCandidates, wrongAnswers } from '../../src/learn/candidates';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
-import { heardNothing, openCheck, withTranscript } from '../../src/learn/open';
+import { callTake, type Call } from '../../src/learn/judge';
+import { heardNothing, withTranscript } from '../../src/learn/open';
 import { pickRound } from '../../src/learn/round';
 import { grade } from '../../src/learn/schedule';
 import type { Item, ItemStates, SkillState } from '../../src/learn/types';
-import { verdict, type Verdict } from '../../src/learn/verdict';
 import type { Round } from '../../src/state/round';
 import {
   ActionButtons,
@@ -229,7 +229,7 @@ async function deal(db: SQLiteDatabase, p: Params, key: string, states: Map<stri
 
 const ARTICLE = /^(o|a|os|as|um|uma|uns|umas)\s+/i;
 
-/** What a take is scored against: candidates() with the item's noun genders and verb forms from the dictionary. */
+/** What a take is scored against: speakCandidates() (generated mistakes, pack neighbours) with the item's noun genders and verb forms from the dictionary. */
 async function candidatesFor(item: Item): Promise<string[]> {
   const dict = await openDictionary();
   const genders = new Map<string, 'm' | 'f' | 'mf'>();
@@ -238,18 +238,14 @@ async function candidatesFor(item: Item): Promise<string[]> {
     if (g === 'm' || g === 'f' || g === 'mf') genders.set(w, g);
   }
   const forms = item.kind === 'word' && item.pos === 'verb' ? await formsOf(dict, item.pt.replace(ARTICLE, ''), 'verb') : [];
-  return candidates(item, forms, genders);
+  return speakCandidates(item, forms, genders);
 }
 
-/** A take's call: verdict's, or 'other' when the open competitor says it was something else (Ruling 46). */
-type Call = Verdict | { kind: 'other'; heard: null };
-
 /**
- * Judges the take at `uri` for `item` (Ruling 46): transcribe it; nothing transcribed -> unsure,
- * unscored. Else score the candidates plus the normalised transcript (unless it squashes to one
- * of them) in one call; a transcript beating the best candidate by more than OPEN_MARGIN and
- * unlike every candidate (OPEN_DISSIMILAR, Ruling 47) -> other; else verdict() on the candidate
- * scores. Logs the numbers for tuning in dev builds.
+ * Judges the take at `uri` for `item` (Rulings 46–48): transcribe it; nothing transcribed ->
+ * unsure, unscored. Else score the candidates plus the normalised transcript (unless it squashes
+ * to one of them) in one call, and make the call with callTake (open check, verdict, guards).
+ * Logs the numbers for tuning in dev builds.
  */
 async function judge(item: Item, uri: string): Promise<Call> {
   const cands = await candidatesFor(item);
@@ -268,11 +264,9 @@ async function judge(item: Item, uri: string): Promise<Call> {
     const transcriptScore = texts.length > cands.length ? all[cands.length] : null;
     const sorted = [...scores].sort((a, b) => b - a);
     Object.assign(info, { scores, margin: sorted.length > 1 ? sorted[0] - sorted[1] : null, transcriptScore });
-    // verdict first: it names a bad score (NaN) best; the open check then may overrule it.
-    const v = verdict(scores, SPEAK_MARGIN, cands);
-    const open = openCheck(transcript, cands, scores, transcriptScore, OPEN_MARGIN, OPEN_DISSIMILAR);
-    if (open.kind !== 'empty') Object.assign(info, { openGap: open.openGap, dissimilarity: open.dissimilarity });
-    call = open.kind === 'other' ? { kind: 'other', heard: null } : v;
+    const taken = callTake(transcript, cands, scores, transcriptScore, wrongAnswers(item));
+    if (taken.open.kind !== 'empty') Object.assign(info, { openGap: taken.open.openGap, dissimilarity: taken.open.dissimilarity });
+    call = taken.call;
     return call;
   } finally {
     if (__DEV__) console.log('[dizla] speak', { ...info, verdict: call?.kind ?? 'error', heard: call?.heard ?? null });

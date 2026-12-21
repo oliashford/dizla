@@ -16,7 +16,9 @@ import { ITEMS } from '../content/packs';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
 import { openDictionary } from '../db/dictionary';
 import { getKv, getMine, getStates, initLearner, KV_ROUND, openLearner, saveGrade } from '../db/learner';
+import { neighbours } from '../learn/candidates';
 import { displayEn, displayPt } from '../learn/display';
+import { plain, squash } from '../learn/open';
 import { DAY_MS } from '../learn/schedule';
 import NOUN_GENDERS from '../learn/__fixtures__/noun-genders.json';
 import VERB_FORMS from '../learn/__fixtures__/verb-forms.json';
@@ -116,9 +118,15 @@ const mockHearingModule = {
   score: jest.fn(async (uri: string, texts: string[]) => {
     mockHearing.scoredExisting.push(mockFiles.has(uri));
     if (mockHearing.next instanceof Error) throw mockHearing.next;
-    // An extra last entry is the transcript (Ruling 46).
-    const scores = texts.length === mockHearing.next.length + 1 ? [...mockHearing.next, mockHearing.transcriptScore] : mockHearing.next;
-    if (scores.length !== texts.length) throw new Error(`test: ${mockHearing.next.length} scores for ${texts.join(' | ')}`);
+    // An extra last entry is the transcript (Ruling 46). `next` scores the generated candidates;
+    // pack neighbours after them (Ruling 48) fit badly unless `next` covers them too.
+    const t = mockHearing.transcript;
+    const last = texts[texts.length - 1];
+    const isTranscript = typeof t === 'string' && last === plain(t) && !texts.slice(0, -1).some((x) => squash(x) === squash(t));
+    const nCands = texts.length - (isTranscript ? 1 : 0);
+    if (mockHearing.next.length > nCands) throw new Error(`test: ${mockHearing.next.length} scores for ${texts.join(' | ')}`);
+    const cands = [...mockHearing.next, ...Array<number>(nCands - mockHearing.next.length).fill(-200)];
+    const scores = isTranscript ? [...cands, mockHearing.transcriptScore] : cands;
     return { scores, encodeMs: 1, scoreMs: 1, audioSec: 1, rssMb: 1, peakRssMb: 1 };
   }),
   addListener: jest.fn(() => ({ remove: () => {} })),
@@ -247,14 +255,24 @@ async function pressOut() {
   await act(async () => fireEvent(screen.getByLabelText(HOLD), 'pressOut'));
 }
 
-/** One take: hold, speak (score() will answer `scores`), release, and let it be scored. */
-async function take(scores: number[] | Error, seconds = 1.2) {
+/**
+ * One take: hold, speak (score() will answer `scores`, transcribe() `said` if given), release,
+ * and let it be scored. A transcript should agree with the scores: one equal to the target is
+ * never a mistake, one equal to another candidate or pack word never correct (Ruling 48).
+ */
+async function take(scores: number[] | Error, seconds = 1.2, said?: string) {
+  const before = mockHearing.transcript;
   mockHearing.next = scores;
+  if (said !== undefined) mockHearing.transcript = said;
   mockMic.duration = seconds;
-  await tick();
-  await pressIn();
-  await pressOut();
-  await tick(0);
+  try {
+    await tick();
+    await pressIn();
+    await pressOut();
+    await tick(0);
+  } finally {
+    mockHearing.transcript = before;
+  }
 }
 
 const attempts = () => db.raw.prepare('SELECT item_id, skill, correct, heard FROM attempt ORDER BY id').all();
@@ -268,7 +286,10 @@ async function resumeWith(ids: string[]) {
 
 const spoke = (text: string) => expect(VoiceLab.speakSsml).toHaveBeenCalledWith(expect.any(String), `<speak>${text}</speak>`, 'pt-voice', 1.0);
 
-// a conta: candidates ['a conta', 'o conta'].
+// a conta: generated candidates ['a conta', 'o conta'], then its pack neighbours (Ruling 48).
+const CONTA_CANDIDATES = ['a conta', 'o conta', ...neighbours(CONTA)];
+/** `next` scores as score() answers them: neighbours past `next` fit badly (see mockHearingModule). */
+const padded = (next: number[], cands: string[]) => [...next, ...Array<number>(cands.length - next.length).fill(-200)];
 const RIGHT = [-0.5, -9];
 const WRONG = [-9, -0.5];
 const UNCLEAR = [-2.0, -2.4];
@@ -290,7 +311,7 @@ describe('Speak card', () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
     await take(RIGHT);
-    expect(mockHearingModule.score).toHaveBeenCalledWith(expect.stringMatching(/^file:\/\/\/cache\//), ['a conta', 'o conta']);
+    expect(mockHearingModule.score).toHaveBeenCalledWith(expect.stringMatching(/^file:\/\/\/cache\//), CONTA_CANDIDATES);
     expect(mockHearing.scoredExisting).toEqual([true]);
     expect(await card().findByText('Right')).toBeTruthy();
     expect(card().getByText(displayPt(CONTA))).toBeTruthy();
@@ -339,14 +360,14 @@ describe('Speak card', () => {
   it('a first mistake says try again and records nothing; the second shows and plays the answer, then grades wrong with what was heard', async () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     expect(await card().findByText('Not quite, try again')).toBeTruthy();
     expect(card().queryByText(displayPt(CONTA))).toBeNull();
     expect(card().queryByText('Next')).toBeNull();
     expect(attemptCount()).toBe(0);
     expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
 
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     expect(await card().findByText(displayPt(CONTA))).toBeTruthy();
     expect(card().getByText('You said "o conta"')).toBeTruthy();
     await waitFor(() => spoke('a conta'));
@@ -367,7 +388,7 @@ describe('Speak card', () => {
   it('a mistake then a correct take grades correct, once', async () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     await card().findByText('Not quite, try again');
     await take(RIGHT);
     expect(await card().findByText('Right')).toBeTruthy();
@@ -384,12 +405,12 @@ describe('Speak card', () => {
     expect(attemptCount()).toBe(0);
     expect(mockFiles.size).toBe(0);
 
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     expect(await card().findByText('Not quite, try again')).toBeTruthy();
     expect(card().queryByText(displayPt(CONTA))).toBeNull();
     await take(UNCLEAR);
     expect(await card().findByText("Didn't catch that clearly, try again")).toBeTruthy();
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     expect(await card().findByText('You said "o conta"')).toBeTruthy();
   });
 
@@ -412,7 +433,7 @@ describe('Speak card', () => {
     expect(attemptCount()).toBe(0);
     expect(mockFiles.size).toBe(0);
     // Not a miss: the next mistake is still the first.
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     expect(await card().findByText('Not quite, try again')).toBeTruthy();
   });
 
@@ -450,7 +471,7 @@ describe('Speak card', () => {
       expect(cands.length).toBeGreaterThan(1);
       return { scores: cands.map((_, i) => (i === 0 ? -0.5 : -9)), encodeMs: 1, scoreMs: 1, audioSec: 1, rssMb: 1, peakRssMb: 1 };
     });
-    await take(RIGHT);
+    await take(RIGHT, 1.2, 'pedir');
     expect(await card().findByText('Right')).toBeTruthy();
     expect(mockHearingModule.score.mock.calls[0][1]).toContain('peço');
   });
@@ -462,7 +483,7 @@ describe('Speak card', () => {
     await card().findByText('Right');
     const calls = log.mock.calls.filter((c) => c[0] === '[dizla] speak');
     expect(calls).toEqual([
-      ['[dizla] speak', expect.objectContaining({ item: CONTA.id, candidates: ['a conta', 'o conta'], scores: RIGHT, margin: 8.5, verdict: 'correct' })],
+      ['[dizla] speak', expect.objectContaining({ item: CONTA.id, candidates: CONTA_CANDIDATES, scores: padded(RIGHT, CONTA_CANDIDATES), margin: 8.5, verdict: 'correct' })],
     ]);
     expect(JSON.stringify(calls)).not.toContain('file://');
   });
@@ -556,7 +577,7 @@ describe("I don't know (Ruling 42)", () => {
     await screen.findByText('At the restaurant · card 1 of 1');
     await act(async () => fireEvent.press(screen.getByText("I don't know")));
     expect(card().queryByText(displayPt(CONTA))).toBeNull();
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     await card().findByText('Not quite, try again');
     await tap("I don't know");
     expect(await card().findByText(displayPt(CONTA))).toBeTruthy();
@@ -594,8 +615,8 @@ describe('One attempt per card', () => {
     await screen.findByText('At the restaurant · card 1 of 2');
     await take(UNCLEAR);
     await take(RIGHT, 0.1);
-    await take(WRONG);
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
+    await take(WRONG, 1.2, 'O conta.');
     await card().findByText('You said "o conta"');
     expect(attemptCount()).toBe(1);
     // A tap landing as Next appears (the second half of a double tap) is ignored.
@@ -604,7 +625,7 @@ describe('One attempt per card', () => {
     await tap('Next');
     await screen.findByText('At the restaurant · card 2 of 2');
     // a ementa: candidates ['a ementa', 'o ementa'].
-    await take(RIGHT);
+    await take(RIGHT, 1.2, 'A ementa.');
     await tap('Next');
     await screen.findByText('Done: 1 of 2 said right');
     expect(attempts()).toEqual([
@@ -723,9 +744,9 @@ describe('No pt-PT voice', () => {
     (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValue([]);
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     await card().findByText('Not quite, try again');
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     expect(await card().findByText(displayPt(CONTA))).toBeTruthy();
     expect(card().getByText('No pt-PT voice installed')).toBeTruthy();
     expect(card().queryByText('▶︎ Hear it')).toBeNull();
@@ -757,7 +778,7 @@ describe('Open competitor (Ruling 46)', () => {
     expect(await card().findByText('Right')).toBeTruthy();
     expect(mockHearingModule.transcribe).toHaveBeenCalledTimes(1);
     expect(mockHearingModule.score).toHaveBeenCalledTimes(1);
-    expect(mockHearingModule.score).toHaveBeenCalledWith(expect.any(String), ['a conta', 'o conta', 'a contra']);
+    expect(mockHearingModule.score).toHaveBeenCalledWith(expect.any(String), [...CONTA_CANDIDATES, 'a contra']);
     expect(mockHearingModule.transcribe.mock.invocationCallOrder[0]).toBeLessThan(mockHearingModule.score.mock.invocationCallOrder[0]);
     const logged = log.mock.calls.filter((c) => c[0] === '[dizla] speak').map((c) => c[1]);
     expect(logged).toEqual([expect.objectContaining({
@@ -765,7 +786,7 @@ describe('Open competitor (Ruling 46)', () => {
         transcriptScore: -20,
         openGap: -19.5,
         dissimilarity: expect.closeTo(1 / 7, 5),
-        scores: RIGHT,
+        scores: padded(RIGHT, CONTA_CANDIDATES),
         verdict: 'correct',
       }),]);
   });
@@ -878,12 +899,12 @@ describe('Fix round 1', () => {
   it('the miss count starts again on the next card', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
     await screen.findByText('At the restaurant · card 1 of 2');
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     await card().findByText('Not quite, try again');
     await take(RIGHT);
     await tap('Next');
     await screen.findByText('At the restaurant · card 2 of 2');
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O ementa.');
     expect(await card().findByText('Not quite, try again')).toBeTruthy();
     expect(card().queryByText(displayPt(EMENTA))).toBeNull();
   });
@@ -892,13 +913,13 @@ describe('Fix round 1', () => {
     await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
     await screen.findByText('At the restaurant · card 1 of 10');
     // TEN[0] is a ementa: candidates ['a ementa', 'o ementa'].
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O ementa.');
     await card().findByText('Not quite, try again');
     await testRouter.navigate('/activities');
     await testRouter.navigate('/exercise/speak?topic=restaurant&resume=1');
     await screen.findByText('At the restaurant · card 1 of 10');
     expect(card().queryByText('Not quite, try again')).toBeNull();
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O ementa.');
     expect(await card().findByText('Not quite, try again')).toBeTruthy();
     expect(card().queryByText(displayPt(TEN[0]))).toBeNull();
     expect(attemptCount()).toBe(0);
@@ -907,7 +928,7 @@ describe('Fix round 1', () => {
   it('leaving while a take is being scored deletes it and grades nothing', async () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
-    await take(WRONG);
+    await take(WRONG, 1.2, 'O conta.');
     await card().findByText('Not quite, try again');
     let finishScore: () => void = () => {};
     mockHearingModule.score.mockImplementationOnce(
