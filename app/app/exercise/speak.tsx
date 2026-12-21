@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { hearing } from '../../modules/voice-lab/src/HearingModule';
-import { ROUND_SIZE, SPEAK_MARGIN } from '../../src/config';
+import { OPEN_MARGIN, ROUND_SIZE, SPEAK_MARGIN } from '../../src/config';
 import { ITEMS } from '../../src/content/packs';
 import { formsOf, lookupLemma, openDictionary } from '../../src/db/dictionary';
 import { getMine } from '../../src/db/learner';
@@ -14,6 +14,7 @@ import { ModelPanel } from '../../src/hearing/ModelPanel';
 import { takeTooShort, TOO_SHORT } from '../../src/hearing/take';
 import { candidates, nounsNeedingGender } from '../../src/learn/candidates';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
+import { heardNothing, openCheck, withTranscript } from '../../src/learn/open';
 import { pickRound } from '../../src/learn/round';
 import { grade } from '../../src/learn/schedule';
 import type { Item, ItemStates } from '../../src/learn/types';
@@ -179,7 +180,7 @@ export default function Speak() {
  */
 type Face = {
   misses: number;
-  note: null | 'mistake' | 'unsure' | 'short' | { error: string };
+  note: null | 'mistake' | 'unsure' | 'other' | 'short' | { error: string };
   /** `heard`: what was heard; null for I don't know (Ruling 42). */
   result: null | { correct: boolean; heard: string | null };
 };
@@ -216,24 +217,47 @@ async function candidatesFor(item: Item): Promise<string[]> {
   return candidates(item, forms, genders);
 }
 
-/** Scores the take at `uri` for `item`, logs the numbers for tuning (dev logging), and calls it. */
-async function judge(item: Item, uri: string): Promise<Verdict> {
+/** A take's call: verdict's, or 'other' when the open competitor says it was something else (Ruling 46). */
+type Call = Verdict | { kind: 'other'; heard: null };
+
+/**
+ * Judges the take at `uri` for `item` (Ruling 46): transcribe it; nothing transcribed -> unsure,
+ * unscored. Else score the candidates plus the transcript (unless it is one of them) in one call;
+ * a transcript beating the best candidate by more than OPEN_MARGIN -> other; else verdict() on
+ * the candidate scores. Logs the numbers for tuning in dev builds.
+ */
+async function judge(item: Item, uri: string): Promise<Call> {
   const cands = await candidatesFor(item);
-  const { scores } = await hearing().score(uri, cands);
-  const sorted = [...scores].sort((a, b) => b - a);
-  const margin = sorted.length > 1 ? sorted[0] - sorted[1] : null;
-  let v: Verdict | null = null;
+  const { text: transcript } = await hearing().transcribe(uri);
+  const info: Record<string, unknown> = { item: item.id, candidates: cands, transcript };
+  let call: Call | null = null;
   try {
-    v = verdict(scores, SPEAK_MARGIN, cands);
-    return v;
+    if (heardNothing(transcript)) {
+      call = { kind: 'unsure', heard: null };
+      return call;
+    }
+    const texts = withTranscript(cands, transcript);
+    const { scores: all } = await hearing().score(uri, texts);
+    if (all.length !== texts.length) throw new Error(`score() gave ${all.length} scores for ${texts.length} texts`);
+    const scores = all.slice(0, cands.length);
+    const transcriptScore = texts.length > cands.length ? all[cands.length] : null;
+    const sorted = [...scores].sort((a, b) => b - a);
+    Object.assign(info, { scores, margin: sorted.length > 1 ? sorted[0] - sorted[1] : null, transcriptScore });
+    // verdict first: it names a bad score (NaN) best; the open check then may overrule it.
+    const v = verdict(scores, SPEAK_MARGIN, cands);
+    const open = openCheck(transcript, scores, transcriptScore, OPEN_MARGIN);
+    info.openGap = open.kind === 'empty' ? null : open.openGap;
+    call = open.kind === 'other' ? { kind: 'other', heard: null } : v;
+    return call;
   } finally {
-    console.log('[dizla] speak', { item: item.id, candidates: cands, scores, margin, verdict: v?.kind ?? 'error', heard: v?.heard ?? null });
+    if (__DEV__) console.log('[dizla] speak', { ...info, verdict: call?.kind ?? 'error', heard: call?.heard ?? null });
   }
 }
 
 /** What a scored take does to the card: a second clear mistake ends it with the answer. */
-function outcomeOf(v: Verdict): (f: Face) => Face {
+function outcomeOf(v: Call): (f: Face) => Face {
   if (v.kind === 'unsure') return (f) => ({ ...f, note: 'unsure' });
+  if (v.kind === 'other') return (f) => ({ ...f, note: 'other' });
   const heard = v.heard as string;
   if (v.kind === 'correct') return (f) => ({ ...f, note: null, result: { correct: true, heard } });
   return (f) => (f.misses >= 1 ? { ...f, note: null, result: { correct: false, heard } } : { ...f, misses: f.misses + 1, note: 'mistake' });
@@ -241,17 +265,23 @@ function outcomeOf(v: Verdict): (f: Face) => Face {
 
 type Phase = 'idle' | 'starting' | 'recording' | 'scoring';
 
-const NOTE_TEXT = { mistake: 'Not quite, try again', unsure: "Didn't catch that clearly, try again", short: TOO_SHORT } as const;
+const NOTE_TEXT = {
+  mistake: 'Not quite, try again',
+  unsure: "Didn't catch that clearly, try again",
+  other: "That didn't sound like it, try again",
+  short: TOO_SHORT,
+} as const;
 
 /**
  * One take per hold: recording starts on press and stops on release, or on leaving the screen
- * (then nothing is scored). It is scored (candidates, Hearing.score, verdict with SPEAK_MARGIN) and
+ * (then nothing is scored). It is judged (see judge: transcript, candidates, Hearing.score) and
  * deleted, whatever the outcome.
  * - Correct: "Right" and the Portuguese; Next saves say correct (uncapped; Ruling 35 applies).
  * - First mistake: "Not quite, try again"; nothing saved yet.
  * - Second mistake: the answer is shown and spoken; Next saves say wrong, with the variant heard
  *   as the attempt's `heard` and the last mistake (the entry's 'you said "…"').
- * - Unclear, too short, or any failure: says so; nothing saved, and it isn't a miss.
+ * - Unclear (nothing transcribed, or no clear winner), something else (Ruling 46), too short, or
+ *   any failure: says so; nothing saved, and it isn't a miss.
  * - I don't know (Ruling 42; not while a take runs): the answer is shown and spoken; Next saves
  *   say wrong with nothing heard and no last mistake.
  * One attempt row per card. Rounds, resume and the end are as in Vocab and Listen (useRound).

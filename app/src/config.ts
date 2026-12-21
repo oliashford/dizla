@@ -19,3 +19,12 @@ export const SINGLE_FLOOR = -30;
 
 /** A round is up to this many cards. */
 export const ROUND_SIZE = 10;
+
+/**
+ * Open-competitor margin (Ruling 46), log P: the free transcript of a take is scored alongside
+ * the candidates, and if it beats the best candidate by more than this, the take was something
+ * else ("That didn't sound like it, try again"; nothing recorded, not a miss). This is what stops
+ * nonsense winning a closed set ("skibbedy bibbedy" scored CORRECT for o talho on the Pixel).
+ * PROVISIONAL: calibrate on device from the '[dizla] speak' log (openGap), then tune.
+ */
+export const OPEN_MARGIN = 4;

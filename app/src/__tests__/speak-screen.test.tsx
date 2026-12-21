@@ -91,6 +91,13 @@ jest.mock('expo-audio', () => ({
 const mockHearing = {
   status: { dir: '/m', missing: [], ready: true, loaded: true, totalBytes: 671_724_799 } as ModelStatus,
   next: [] as number[] | Error,
+  /**
+   * What transcribe() hears. 'A conta.' folds to a conta's target, so it isn't scored as an
+   * extra entry on that card; on other cards it is, and scores transcriptScore.
+   */
+  transcript: 'A conta.' as string | Error,
+  /** The transcript's score, when it is scored as an extra last entry. */
+  transcriptScore: -99,
   /** Whether the take's file existed when it was scored. */
   scoredExisting: [] as boolean[],
 };
@@ -101,11 +108,18 @@ const mockHearingModule = {
     mockHearing.status = { ...mockHearing.status, loaded: true };
     return { loadMs: 1, rssMb: 1, peakRssMb: 1 };
   }),
-  score: jest.fn(async (uri: string, cands: string[]) => {
+  transcribe: jest.fn(async (_uri: string) => {
+    const t = mockHearing.transcript;
+    if (t instanceof Error) throw t;
+    return { text: t, decodeMs: 1, audioSec: 1, rssMb: 1, peakRssMb: 1 };
+  }),
+  score: jest.fn(async (uri: string, texts: string[]) => {
     mockHearing.scoredExisting.push(mockFiles.has(uri));
     if (mockHearing.next instanceof Error) throw mockHearing.next;
-    if (mockHearing.next.length !== cands.length) throw new Error(`test: ${mockHearing.next.length} scores for ${cands.join(' | ')}`);
-    return { scores: mockHearing.next, encodeMs: 1, scoreMs: 1, audioSec: 1, rssMb: 1, peakRssMb: 1 };
+    // An extra last entry is the transcript (Ruling 46).
+    const scores = texts.length === mockHearing.next.length + 1 ? [...mockHearing.next, mockHearing.transcriptScore] : mockHearing.next;
+    if (scores.length !== texts.length) throw new Error(`test: ${mockHearing.next.length} scores for ${texts.join(' | ')}`);
+    return { scores, encodeMs: 1, scoreMs: 1, audioSec: 1, rssMb: 1, peakRssMb: 1 };
   }),
   addListener: jest.fn(() => ({ remove: () => {} })),
 };
@@ -188,6 +202,8 @@ beforeEach(async () => {
   mockStream.isStreaming = false;
   mockHearing.status = { dir: '/m', missing: [], ready: true, loaded: true, totalBytes: 671_724_799 };
   mockHearing.next = [];
+  mockHearing.transcript = 'A conta.';
+  mockHearing.transcriptScore = -99;
   mockHearing.scoredExisting = [];
   db = nodeDb();
   await initLearner(db);
@@ -723,6 +739,64 @@ describe('Errors', () => {
     await screen.findByText('At the restaurant · card 1 of 1');
     await take(RIGHT);
     expect(await card().findByText(/^Couldn't score your take: Could not open the dictionary/)).toBeTruthy();
+    expect(attemptCount()).toBe(0);
+    expect(mockFiles.size).toBe(0);
+  });
+});
+
+describe('Open competitor (Ruling 46)', () => {
+  it('transcribes first, then scores the transcript with the candidates in one call', async () => {
+    mockHearing.transcript = 'a contra';
+    mockHearing.transcriptScore = -20;
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await take(RIGHT);
+    expect(await card().findByText('Right')).toBeTruthy();
+    expect(mockHearingModule.transcribe).toHaveBeenCalledTimes(1);
+    expect(mockHearingModule.score).toHaveBeenCalledTimes(1);
+    expect(mockHearingModule.score).toHaveBeenCalledWith(expect.any(String), ['a conta', 'o conta', 'a contra']);
+    expect(mockHearingModule.transcribe.mock.invocationCallOrder[0]).toBeLessThan(mockHearingModule.score.mock.invocationCallOrder[0]);
+    const logged = log.mock.calls.filter((c) => c[0] === '[dizla] speak').map((c) => c[1]);
+    expect(logged).toEqual([expect.objectContaining({ transcript: 'a contra', transcriptScore: -20, openGap: -19.5, scores: RIGHT, verdict: 'correct' })]);
+  });
+
+  it('nothing transcribed (silence): unsure, not scored, nothing recorded, file deleted', async () => {
+    mockHearing.transcript = '';
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await take(RIGHT);
+    expect(await card().findByText("Didn't catch that clearly, try again")).toBeTruthy();
+    expect(mockHearingModule.score).not.toHaveBeenCalled();
+    expect(attemptCount()).toBe(0);
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('a transcript far better than any candidate: "That didn\'t sound like it", nothing recorded, not a miss', async () => {
+    // The Pixel's numbers: the closed set alone calls this a clear mistake / correct.
+    mockHearing.transcript = 'skibbedy bibbedy bibbedy';
+    mockHearing.transcriptScore = -9.4;
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await take([-36.5, -33.4]);
+    expect(await card().findByText("That didn't sound like it, try again")).toBeTruthy();
+    expect(attemptCount()).toBe(0);
+    expect(mockFiles.size).toBe(0);
+    await take([-33.4, -36.5]);
+    expect(await card().findByText("That didn't sound like it, try again")).toBeTruthy();
+    mockHearing.transcript = 'o conta';
+    await take(WRONG);
+    // The first real miss.
+    expect(await card().findByText('Not quite, try again')).toBeTruthy();
+    expect(card().queryByText(displayPt(CONTA))).toBeNull();
+  });
+
+  it('a failed transcribe() is shown, records nothing, and deletes the recording', async () => {
+    mockHearing.transcript = new Error('decoder crashed');
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await take(RIGHT);
+    expect(await card().findByText(/^Couldn't score your take: decoder crashed/)).toBeTruthy();
+    expect(mockHearingModule.score).not.toHaveBeenCalled();
     expect(attemptCount()).toBe(0);
     expect(mockFiles.size).toBe(0);
   });
