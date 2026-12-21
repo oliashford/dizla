@@ -60,15 +60,58 @@ def display_sense(sense: dict) -> str:
     return BRACKETS.sub("", glosses[-1]).strip()
 
 
-def gender_of(entry: dict, senses: list) -> str | None:
-    head = (entry.get("head_templates") or [{}])[0]
-    arg = str((head.get("args") or {}).get("1", ""))
-    if arg in ("mf", "m-f"):
+GENDER_CODES = {
+    "mf": {"m", "f"}, "mfbysense": {"m", "f"}, "mfequiv": {"m", "f"},
+    "m": {"m"}, "m-p": {"m"},
+    "f": {"f"}, "f-p": {"f"},
+}
+DROP_QUALIFIERS = ("obsolete", "nonstandard", "rare", "less common")
+
+
+def _keep_qualifier(qualifier: str) -> bool:
+    q = qualifier.lower()
+    if "brazil" in q and "portugal" not in q:
+        return False
+    return not any(word in q for word in DROP_QUALIFIERS)
+
+
+def parse_gender(spec_values: list[str]) -> str | None:
+    """Gender from Wiktionary gender specs like 'm', 'f-p', 'm<l:Brazil>,f<l:Portugal>'.
+
+    Parts qualified as Brazil-only, obsolete, nonstandard, rare or less common
+    are ignored. Codes other than m/f/mf variants (n, ?, pt, ...) give nothing.
+    """
+    genders: set[str] = set()
+    for value in spec_values:
+        for part in str(value).split(","):
+            part = part.strip()
+            base, _, qualifier = part.partition("<")
+            if qualifier and not _keep_qualifier(qualifier):
+                continue
+            genders |= GENDER_CODES.get(base.strip(), set())
+    if genders == {"m", "f"}:
         return "mf"
-    if arg.startswith("m"):
-        return "m"
-    if arg.startswith("f"):
-        return "f"
+    if genders:
+        return genders.pop()
+    return None
+
+
+def gender_specs(entry: dict) -> list[str]:
+    head = (entry.get("head_templates") or [{}])[0]
+    args = head.get("args") or {}
+    if head.get("name") == "pt-noun":
+        keys = ("1", "g2")
+    elif head.get("name") == "head":
+        keys = ("g", "g2")
+    else:
+        return []
+    return [args[k] for k in keys if k in args]
+
+
+def gender_of(entry: dict, senses: list) -> str | None:
+    gender = parse_gender(gender_specs(entry))
+    if gender:
+        return gender
     tags = {t for s in senses for t in (s.get("tags") or [])}
     if "masculine" in tags and "feminine" in tags:
         return "mf"
@@ -106,7 +149,9 @@ def lemma_row(entry: dict):
     forms = [
         (f["form"], json.dumps(f.get("tags") or [], ensure_ascii=False))
         for f in entry.get("forms") or []
-        if f.get("form") and not SKIP_FORM_TAGS.intersection(f.get("tags") or [])
+        if f.get("form")
+        and not SKIP_FORM_TAGS.intersection(f.get("tags") or [])
+        and "Brazil" not in (f.get("tags") or [])
     ]
     row = (word, pos, gender, json.dumps(display[:MAX_SENSES], ensure_ascii=False), search_en, fold(word))
     return row, forms
@@ -116,11 +161,15 @@ def build(jsonl_path: Path, out_db: Path) -> dict:
     jsonl_path, out_db = Path(jsonl_path), Path(out_db)
     if not jsonl_path.is_file():
         raise FileNotFoundError(f"kaikki extract not found: {jsonl_path}")
-    if out_db.exists():
-        out_db.unlink()
+    # Build into <out>.tmp and rename on success, so a failed run never
+    # leaves a partial dictionary.db behind.
+    tmp_db = out_db.with_name(out_db.name + ".tmp")
+    if tmp_db.exists():
+        tmp_db.unlink()
 
     stats = {"lemmas": 0, "forms": 0, "dropped_brazil": 0, "bytes": 0}
-    conn = sqlite3.connect(out_db)
+    conn = sqlite3.connect(tmp_db)
+    ok = False
     try:
         conn.executescript(SCHEMA)
         with jsonl_path.open(encoding="utf-8") as f:
@@ -152,8 +201,12 @@ def build(jsonl_path: Path, out_db: Path) -> dict:
                 stats["forms"] += len(forms)
         conn.commit()
         conn.execute("VACUUM")
+        ok = True
     finally:
         conn.close()
+        if not ok:
+            tmp_db.unlink(missing_ok=True)
+    tmp_db.replace(out_db)
     stats["bytes"] = out_db.stat().st_size
     return stats
 
