@@ -72,12 +72,24 @@ def run(db_path: Path) -> int:
         check(not usage, f"senses are Brazilian-usage markers: {usage[:5]}")
         # Brazilian lemmas Wiktionary leaves untagged are gone (Task 2b);
         # their pt-PT counterparts, and tu, stay.
-        for word in ("contato", "recepção", "pênalti", "ônibus", "xícara"):
+        for word in ("contato", "recepção", "pênalti", "ônibus", "xícara", "trem", "torcedor"):
             n = conn.execute("SELECT COUNT(*) FROM lemma WHERE word = ?", (word,)).fetchone()[0]
             check(n == 0, f"{word}: Brazilian lemma present ({n} rows)")
         for word in ("contacto", "receção", "penálti", "tu"):
             n = conn.execute("SELECT COUNT(*) FROM lemma WHERE word = ?", (word,)).fetchone()[0]
             check(n > 0, f"{word}: pt-PT lemma missing")
+
+        # Ruling 13: pre-AO90 spellings are forms of the current word; Brazilian
+        # spellings are no form at all; dropped nouns stay verb forms (anime).
+        def form_of(form):
+            return conn.execute(
+                "SELECT lemma.word, form.tags FROM form JOIN lemma ON lemma.id = form.lemma_id WHERE form.form = ?",
+                (form,),
+            ).fetchall()
+        check(("detetar", '["pre-AO90"]') in form_of("detectar"), f"detectar: not a pre-AO90 form of detetar: {form_of('detectar')}")
+        check(("receção", '["pre-AO90"]') in form_of("recepção"), f"recepção: not a pre-AO90 form of receção: {form_of('recepção')}")
+        check(not form_of("econômico"), f"econômico: stored as a form: {form_of('econômico')}")
+        check(any(w == "animar" for w, _ in form_of("anime")), "anime: no longer a form of animar")
 
         # Pointers resolve within their POS only (noun<->adj allowed): no homographs.
         for word, bad in (("tou", "hello"), ("fêz", "faeces")):

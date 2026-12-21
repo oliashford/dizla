@@ -10,6 +10,7 @@ import re
 import sqlite3
 import sys
 import unicodedata
+from itertools import combinations
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also under python -I
@@ -65,6 +66,25 @@ MAX_HOPS = 2
 # spelling of recepção", "European Portuguese form of gêiser", "Portugal form
 # of anime". Their target is the Brazilian counterpart (see Resolver).
 PT_STANDARD_GLOSS = re.compile(r"^(?:European Portuguese(?: standard)?|Portugal) (?:form|spelling) of ", re.I)
+# Silent consonants AO90 removed from pt-PT spelling (detectar -> detetar,
+# acção -> ação, óptica -> ótica): a c or p before c, ç or t.
+SILENT_CONSONANT = re.compile(r"[cp](?=[cçt])")
+
+
+def is_pre_ao90(current: str, older: str) -> bool:
+    """True if `older` is `current` with one or more silent c/p put back, i.e.
+    the pt-PT spelling before AO90. Brazilian counterparts differ otherwise
+    (econômico, dezessete, registrar) and give False."""
+    spots = [m.start() for m in SILENT_CONSONANT.finditer(older)]
+    if not spots or len(older) - len(current) not in range(1, len(spots) + 1):
+        return False
+    for k in range(1, len(spots) + 1):
+        for drop in combinations(spots, k):
+            if "".join(ch for i, ch in enumerate(older) if i not in drop) == current:
+                return True
+    return False
+
+
 # Tags of senses that are only history. An entry whose main (first) sense was
 # dropped as Brazilian and that is left with only these (ônibus -> "horse bus")
 # is dropped too. Requiring the first sense keeps tu ("you; thou" is tagged
@@ -269,9 +289,14 @@ class Resolver:
         self.counterparts: set[tuple[str, str]] = set()
         # (word, pos) with a Portugal/Azores/Madeira-tagged sense: never a Brazilian counterpart.
         self.portugal: set[tuple[str, str]] = set()
+        # (word, pos) of entries whose word is in BRAZILIAN_LEMMAS.
+        self.listed: set[tuple[str, str]] = set()
 
     def add(self, entry: dict) -> None:
         word, pos = entry.get("word"), entry.get("pos")
+        if word in BRAZILIAN_LEMMAS:
+            for p in self.COMPATIBLE_POS.get(pos, (pos,)):
+                self.listed.add((word, p))
         for s in entry.get("senses") or []:
             if PORTUGAL_TAGS.intersection(s.get("tags") or []):
                 self.portugal.add((word, pos))
@@ -306,8 +331,11 @@ class Resolver:
         """Named by a pt-PT-standard pointer, and without a Portugal-tagged sense."""
         return (word, pos) in self.counterparts and (word, pos) not in self.portugal
 
-    def counterpart_words(self) -> set[str]:
-        return {w for w, p in self.counterparts if (w, p) not in self.portugal}
+    def drops_form(self, form: str, pos: str) -> bool:
+        """A form row `form` of a lemma in `pos` is left out when `form` is a
+        dropped Brazilian word of the same POS group (noun/adj together). A
+        verb inflection that shares the spelling (anime, of animar) stays."""
+        return self.is_counterpart(form, pos) or (form, pos) in self.listed
 
     def resolve(self, word: str, pos: str, hop: int = 1) -> list[tuple[str, list[str]]]:
         """Real senses of `word` in `pos` (or a compatible POS), following
@@ -324,7 +352,7 @@ class Resolver:
         return []
 
 
-def lemma_row(entry: dict, resolver: Resolver | None = None, dropped_words: set[str] | None = None):
+def lemma_row(entry: dict, resolver: Resolver | None = None):
     """Turn one kaikki entry into (row, forms, unresolved), or a reason string
     if it isn't a lemma. `unresolved` is True when the display still holds
     pointer text because no target sense could be found."""
@@ -396,8 +424,15 @@ def lemma_row(entry: dict, resolver: Resolver | None = None, dropped_words: set[
         if f.get("form")
         and not SKIP_FORM_TAGS.intersection(f.get("tags") or [])
         and not is_brazil_tagged(f.get("tags"))
-        and not (dropped_words and f["form"] in dropped_words)
+        and not (resolver and resolver.drops_form(f["form"], entry.get("pos")))
     ]
+    # Ruling 13: the pre-AO90 spelling this pt-PT word replaced (detectar for
+    # detetar) is dropped as a lemma but kept as a form, so lookups find it.
+    for s in kept:
+        if PT_STANDARD_GLOSS.match(display_sense(s)):
+            older = pointer_target(s)
+            if older and is_pre_ao90(word, older):
+                forms.append((older, json.dumps(["pre-AO90"])))
     row = (word, pos, gender, json.dumps(display[:MAX_SENSES], ensure_ascii=False), search_en, fold(word))
     return row, forms, unresolved
 
@@ -444,13 +479,10 @@ def build(jsonl_path: Path, out_db: Path) -> dict:
         resolver = Resolver()
         for entry in _pt_entries(jsonl_path):
             resolver.add(entry)
-        # Words that must not be stored as forms either: listed Brazilian
-        # lemmas and Brazilian counterparts of pt-PT-standard pointers.
-        dropped_words = set(BRAZILIAN_LEMMAS) | resolver.counterpart_words()
         # Pass 2: the lemmas.
         conn.executescript(SCHEMA)
         for entry in _pt_entries(jsonl_path):
-            result = lemma_row(entry, resolver, dropped_words)
+            result = lemma_row(entry, resolver)
             if isinstance(result, str):
                 stats[reasons[result]] += 1
                 continue

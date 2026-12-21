@@ -91,7 +91,7 @@ def test_search_pt_folded(db):
 
 def test_stats(db):
     conn, stats = db
-    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 57
+    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 61
     assert stats["forms"] == conn.execute("SELECT COUNT(*) FROM form").fetchone()[0]
     assert stats["bytes"] > 0
 
@@ -420,7 +420,7 @@ def test_form_of_inside_a_real_gloss_is_not_a_pointer(db):
 def test_caipira_eye_dialect_is_brazilian_usage(db):
     # animar (noun): "eye dialect spelling of animal, representing Caipira Portuguese"
     conn, _ = db
-    assert lemmas(conn, "animar") == []
+    assert [r for r in lemmas(conn, "animar") if r[2] == "noun"] == []
     # pô (verb): the Caipira sense goes, the apocopic one stays.
     rows = [r for r in lemmas(conn, "pô") if r[2] == "verb"]
     assert len(rows) == 1
@@ -438,7 +438,10 @@ def test_pt_pt_standard_target_dropped(db, br, pt, english):
     # X = "European Portuguese standard form/spelling of Y" -> Y is the Brazilian word.
     conn, _ = db
     assert lemmas(conn, br) == []
-    assert conn.execute("SELECT COUNT(*) FROM form WHERE form = ?", (br,)).fetchone()[0] == 0
+    # Brazilian spellings are no form at all; recepção, the pre-AO90 pt-PT
+    # spelling of receção, is kept as a form of it (Ruling 13).
+    expected = [(pt, "noun", '["pre-AO90"]')] if br == "recepção" else []
+    assert form_lemmas(conn, br) == expected
     senses, _ = senses_of(conn, pt)
     assert any(english in s for s in senses), senses
 
@@ -467,8 +470,8 @@ def test_historical_remnant_after_brazil_dropped(db):
 
 def test_brazilian_drop_stats(db):
     _, stats = db
-    assert stats["dropped_brazil_listed"] == 1  # xícara (only what no other rule caught)
-    assert stats["dropped_brazil_counterpart"] == 5  # contato, recepção, pênalti, gol (via golo), zzadjtarget
+    assert stats["dropped_brazil_listed"] == 2  # xícara, trem (only what no other rule caught)
+    assert stats["dropped_brazil_counterpart"] == 8  # contato, recepção, pênalti, gol, zzadjtarget, anime, detectar, econômico
 
 
 def test_obsolete_only_without_brazil_kept(db):
@@ -494,3 +497,44 @@ def test_brazil_plus_portuguese_region_is_pt_pt(db):
     # Like lapinha: tagged Azores + Brazil (Azores and Madeira are Portugal).
     conn, _ = db
     assert senses_of(conn, "zzazores")[0] == ["synthetic Azores and Brazil sense", "synthetic archaic sense"]
+
+
+# --- Task 2b fix round 1 (Ruling 13 and review minors). ---
+
+
+def form_lemmas(conn, form):
+    return conn.execute(
+        "SELECT lemma.word, lemma.pos, form.tags FROM form JOIN lemma ON lemma.id = form.lemma_id WHERE form.form = ?",
+        (form,),
+    ).fetchall()
+
+
+def test_pre_ao90_spelling_stored_as_form(db):
+    # detetar: "European Portuguese standard spelling of detectar"; detectar is
+    # detetar with the silent c, i.e. the pre-AO90 pt-PT spelling.
+    conn, _ = db
+    assert lemmas(conn, "detectar") == []
+    assert form_lemmas(conn, "detectar") == [("detetar", "verb", '["pre-AO90"]')]
+    assert any("detect" in s for s in senses_of(conn, "detetar")[0])
+
+
+def test_brazilian_spelling_not_stored_as_form(db):
+    # económico -> econômico differs by accent: Brazilian, not pre-AO90.
+    conn, _ = db
+    assert lemmas(conn, "econômico") == []
+    assert form_lemmas(conn, "econômico") == []
+    assert any("economic" in s for s in senses_of(conn, "económico")[0])
+
+
+def test_dropped_counterpart_still_a_verb_form(db):
+    # animé: "Portugal form of anime" drops the noun anime, but "anime" stays a
+    # (subjunctive) form of the verb animar.
+    conn, _ = db
+    assert lemmas(conn, "anime") == []
+    assert {w for w, p, _ in form_lemmas(conn, "anime")} == {"animar"}
+
+
+def test_trem_dropped(db):
+    # Its untagged senses "train", "thingy" are Brazilian usage.
+    conn, _ = db
+    assert lemmas(conn, "trem") == []

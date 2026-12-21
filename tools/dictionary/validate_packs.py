@@ -37,7 +37,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
-from brazilian import BRAZILIAN  # shared with build.py
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # also under python -I
+from brazilian import BRAZILIAN  # noqa: E402  (shared with build.py)
 
 ARTICLE_GENDER = {"o": "m", "os": "m", "um": "m", "a": "f", "as": "f", "uma": "f"}
 POS = {"noun", "verb", "adj", "other"}

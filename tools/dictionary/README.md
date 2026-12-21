@@ -45,7 +45,9 @@ senses for pointer resolution) and prints stats as JSON: `lemmas`, `forms`,
 golo (m) with a non-pointer sense containing "goal", contacto (m) with
 "contact", jogar (verb) with form joguei, tou without "hello" and fêz without
 "faeces" (no cross-POS homographs), contato, recepção, pênalti, ônibus and
-xícara absent while contacto, receção, penálti and tu are present, no display sense that is a
+xícara, trem and torcedor absent while contacto, receção, penálti and tu are
+present, detectar and recepção pre-AO90 forms of detetar and receção, econômico
+no form, anime still a form of animar, no display sense that is a
 Brazilian-usage marker (`BRAZIL_USAGE_GLOSS`), capoeira with a martial-art
 sense, and at most 1% of lemmas whose first sense is still a pointer (it prints
 that count).
@@ -90,10 +92,20 @@ the hearing model.
   - Counterparts: if an entry has a sense "European Portuguese [standard]
     form/spelling of Y" or "Portugal form of Y" (`PT_STANDARD_GLOSS`), Y is the
     Brazilian counterpart and is dropped in that POS (noun/adj together),
-    unless Y has a sense tagged Portugal/Azores/Madeira. contacto → contato,
+    unless Y has a sense tagged Portugal/Azores/Madeira (on the real data this
+    guard spared 0 words; it is exercised by fixtures only). contacto → contato,
     receção → recepção, penálti → pênalti, golo → gol. AO90 note: this also
     drops pre-AO90 spellings that Portugal used before 2009 (detectar,
     óptica), since Wiktionary points from the current pt-PT standard to them.
+  - Pre-AO90 spellings as forms (Ruling 13): when Y is X with one or more
+    silent c/p put back before c, ç or t (`is_pre_ao90`: detectar → detetar,
+    recepção → receção, perspectiva → perspetiva), Y is stored as a form of X
+    with tags `["pre-AO90"]`, so an older spelling finds the current word.
+    Wiktionary has no tag or category for this (checked: none on detectar,
+    recepção, perspectiva), so the signal is the spelling itself. Brazilian
+    counterparts differ otherwise (econômico, dezessete, registrar, contato)
+    and are not added. Real data: 44 of 355 pt-PT-standard pointers are
+    pre-AO90, 311 Brazilian.
   - Remnants: an entry whose first sense was dropped as Brazilian and that is
     left only with senses tagged historical/obsolete/archaic is dropped
     (ônibus → "horse bus"). Requiring the first sense keeps tu ("you; thou" is
@@ -102,11 +114,12 @@ the hearing model.
     shared with `validate_packs.py` (its `BRAZILIAN` map minus
     `PT_PT_HOMONYMS`, plus pedágio). **Known limit:** untagged vocabulary
     differences (xícara, sorvete, pedágio) are only caught when listed there.
-    `PT_PT_HOMONYMS` (trem, banheiro, suco, açougue, torcedor, geladeira) stay:
-    their Brazilian sense is tagged and already dropped, and what remains is
-    a pt-PT meaning (trem = set, banheiro = lifeguard, torcedor = garrote).
-  - Counterparts and listed words are not stored as forms of other lemmas
-    either.
+    `PT_PT_HOMONYMS` (banheiro, suco, açougue, geladeira) stay: their
+    Brazilian sense is tagged and already dropped, and what remains is a pt-PT
+    meaning (banheiro = lifeguard). trem and torcedor are dropped.
+  - Counterparts and listed words are not stored as forms of lemmas in their
+    own POS group (noun/adj together) either; a verb inflection with the same
+    spelling stays (anime, subjunctive of animar).
 - Entries whose every display sense is a pointer (tagged `alt-of` or
   `misspelling`: "alternative form of czar", "obsolete spelling of querosene")
   are dropped. Not pointers: senses also tagged `contraction` (ao, pela),
@@ -157,7 +170,8 @@ and carioca (Brazilian things, kept), acharam (untagged inflection),
 golo/gol and contacto/contato (pointer resolution), rótulo ("form of" inside a
 real gloss), animar and pô (Caipira eye dialect), Natal, Páscoa (+ surname),
 Brasil (+ surname) and Mekong (names), os (pronoun, not an inflection),
-aspecto, recepção/receção, pênalti/penálti, xícara and ônibus (Task 2b).
+aspecto, recepção/receção, pênalti/penálti, xícara and ônibus (Task 2b),
+animé/anime/animar, detectar/detetar, económico/econômico and trem.
 Synthetic lines carry `"_synthetic": true`: `ônibus` (Brazil-only), the
 `zzgen*` gender cases, `feio` (adjective), `zzbrazilsense`, `zzbrazilwood`,
 `zzformbrpt`, `zzunbalanced`, `zzchain0`–`zzchain3`, `zzorphan`, `zzmixedptr`,

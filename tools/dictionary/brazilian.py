@@ -42,9 +42,11 @@ BRAZILIAN = {
 }
 # Keys of BRAZILIAN that stay in dictionary.db: their Brazilian sense is
 # Brazil-tagged in Wiktionary (so already dropped), and what remains is a
-# pt-PT meaning (trem = set, banheiro = lifeguard, suco = gland secretion,
-# açougue = slaughterhouse, torcedor = garrote, geladeira = ice-cream maker).
-PT_PT_HOMONYMS = frozenset({"trem", "banheiro", "suco", "açougue", "torcedor", "geladeira"})
+# pt-PT meaning (banheiro = lifeguard, suco = gland secretion, açougue =
+# slaughterhouse, geladeira = ice-cream maker). Not trem (its untagged
+# "train"/"thingy" senses are Brazilian) nor torcedor (only a historical
+# "garrote" would remain).
+PT_PT_HOMONYMS = frozenset({"banheiro", "suco", "açougue", "geladeira"})
 
 # Lemmas build.py drops: the Brazilian choices above, minus the pt-PT
 # homonyms, plus Brazilian words no pack is likely to reach for.
