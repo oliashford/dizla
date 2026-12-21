@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>dizla app structure prototype (21 Dec 2026)</title>
+<style>body{font-family:-apple-system,system-ui,sans-serif;max-width:1000px;margin:30px auto;padding:0 20px;color:#111}.subtitle{color:#666}</style></head><body>
+<style>
+  .wrap { display:flex; gap:32px; justify-content:center; align-items:flex-start; flex-wrap:wrap; }
+  .phone { width:300px; height:600px; border:2px solid #444; border-radius:30px; padding:16px 14px 10px; display:flex; flex-direction:column; background:#fff; color:#111; font-family:-apple-system,system-ui,sans-serif; font-size:14px; box-sizing:border-box; }
+  .scr { flex:1; overflow-y:auto; }
+  .title { font-weight:700; font-size:22px; margin:4px 2px 12px; display:flex; align-items:center; gap:8px; }
+  .back { font-size:14px; color:#0a5; cursor:pointer; font-weight:500; }
+  .muted { color:#777; font-size:12px; }
+  .door { border:1px solid #ccc; border-radius:16px; padding:18px 16px; margin:10px 0; cursor:pointer; }
+  .door:hover, .act:hover, .row:hover, .tile:hover { background:#f3faf6; }
+  .door b { font-size:20px; display:block; }
+  .act { border:1px solid #ddd; border-radius:12px; padding:12px; margin:8px 0; cursor:pointer; }
+  .act b { font-size:16px; }
+  .chip { display:inline-block; border:1px solid #ccc; border-radius:14px; padding:4px 10px; margin:3px 2px; font-size:12px; cursor:pointer; }
+  .chip.on { background:#0a5; color:#fff; border-color:#0a5; }
+  .search { border:1px solid #ccc; border-radius:10px; padding:8px 10px; color:#999; margin:6px 0; }
+  .row { display:flex; justify-content:space-between; padding:9px 4px; border-bottom:1px solid #eee; cursor:pointer; }
+  .row span:first-child { font-weight:600; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .tile { border:1px solid #ddd; border-radius:12px; padding:14px 10px; cursor:pointer; min-height:62px; }
+  .tile b { display:block; }
+  .tabbar { display:flex; border-top:1px solid #ddd; padding-top:8px; }
+  .tabbar div { flex:1; text-align:center; font-size:12px; color:#888; cursor:pointer; padding:4px 0; }
+  .tabbar div.on { color:#0a5; font-weight:700; }
+  .big { font-size:26px; font-weight:700; margin:10px 0 2px; }
+  .mic { width:84px; height:84px; border-radius:50%; background:#0a5; color:#fff; display:flex; align-items:center; justify-content:center; margin:22px auto 8px; font-weight:700; }
+  .notes { max-width:360px; font-size:14px; line-height:1.5; }
+  .notes li { margin-bottom:6px; }
+  .tag { font-size:11px; color:#0a5; font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+</style>
+
+<h2>v4 · Agreed structure: Home + three tabs</h2>
+<p class="subtitle">Everything with a border is tappable. The tab bar is on every screen, Home included (no tab lit on Home). ⌂ at the top left goes back to Home.</p>
+
+<div class="wrap">
+  <div class="phone"><div class="scr" id="scr"></div><div class="tabbar" id="tabs"></div></div>
+  <div class="notes">
+    <h3>My calls in this version</h3>
+    <ul>
+      <li><b>Home</b> = Continue + (later) a short Tonight summary. No doors: the tabs are the way in.</li><li><b>3 tabs, always visible:</b> Activities · Topics · Library. Home is where the app opens; no tab is lit there.</li><li><b>"Continue"</b> also shows at the top of Activities, so resuming never needs Home.</li>
+      <li><b>One current topic</b>, shared everywhere: picking it in Activities or opening it in Topics sets the same thing.</li>
+      <li><b>Activities</b> = how (pick a skill, then a topic or Mixed). <b>Topics</b> = what (pick a topic, then a skill, and see its words).</li>
+      <li><b>Library</b> = only words you've met. Tap one for its entry: article + English meanings, topics it's in, and how well you know it to hear and to say.</li>
+      <li>Exercise screens are placeholders here. They're the next thing to design.</li>
+    </ul>
+    <p class="muted">Try: Home → Topics → At the restaurant → Speak, or Library → o comboio.</p>
+  </div>
+</div>
+
+<script>
+(function(){
+  const S = { tab:'home', stack:[], topic:'At the restaurant', filter:'All' };
+  const TOPICS = { 'At the restaurant':{n:24, words:[['a conta','the bill','Noun'],['o empregado','the waiter','Noun'],['pedir','to order · to ask for','Verb'],['a ementa','the menu','Noun'],['picante','spicy','Adj'],['a conta, por favor','the bill, please','Other']]},
+                   'Playing football':{n:18, words:[['jogar','to play (a game) · to throw','Verb'],['a bola','the ball','Noun'],['o golo','the goal','Noun'],['marcar','to score · to book','Verb'],['o árbitro','the referee','Noun']]},
+                   'At the butcher':{n:20, words:[['o talho','the butcher\'s shop','Noun'],['a carne picada','minced meat','Noun'],['cortar','to cut','Verb'],['fresco','fresh','Adj']]},
+                   'Travel':{n:15, words:[['o comboio','train','Noun'],['o autocarro','bus','Noun'],['a paragem','the stop','Noun'],['atrasado','late','Adj']]} };
+  const ALL = []; Object.entries(TOPICS).forEach(([t,v])=>v.words.forEach(w=>{ if(!ALL.find(a=>a[0]===w[0])) ALL.push([...w,t]); }));
+  const scr = document.getElementById('scr'), tabs = document.getElementById('tabs');
+  const esc = s => s.replace(/'/g,"\\'");
+  window.P = {
+    tab(t){ S.tab=t; S.stack=[]; draw(); },
+    go(v){ S.stack.push(v); draw(); },
+    back(){ S.stack.pop(); draw(); },
+    topic(t){ S.topic=t; draw(); },
+    filter(f){ S.filter=f; draw(); },
+  };
+  function title(t){ return `<div class="title">${S.stack.length?'<span class="back" onclick="P.back()">‹ Back</span>':(S.tab!=='home'?'<span class="back" onclick="P.tab(\'home\')">⌂</span>':'')}${t}</div>`; }
+  function topicChips(){ return [...Object.keys(TOPICS),'Mixed'].map(t=>`<span class="chip ${S.topic===t?'on':''}" onclick="P.topic('${esc(t)}')">${t}</span>`).join(''); }
+  const ACTS = {Listen:'Hear Portuguese, say or type what it meant', Speak:'Say it in Portuguese, get word-by-word feedback', Vocab:'Words and phrases, both directions'};
+  function view(v){
+    if(v.kind==='exercise') return title(v.skill) + `<div class="tag">${v.topic}</div>` + (v.skill==='Speak'
+      ? `<div class="muted" style="margin-top:14px">Say in Portuguese:</div><div class="big">"The bill, please."</div><div class="mic">Hold</div><div class="muted" style="text-align:center">Exercise screen: designed next</div>`
+      : v.skill==='Listen' ? `<div class="mic">▶︎</div><div class="muted" style="text-align:center">Plays: "Queria a conta, por favor."<br>Then: say or type what it meant.<br><br>Exercise screen: designed next</div>`
+      : `<div class="big">a ementa</div><div class="muted">Say the English, or flip to say the Portuguese</div><div class="muted" style="margin-top:30px;text-align:center">Exercise screen: designed next</div>`);
+    if(v.kind==='topic'){ const T=TOPICS[v.t]; return title(v.t) + `<div class="muted">Practise this topic</div>` + Object.keys(ACTS).map(a=>`<span class="chip" onclick="P.go({kind:'exercise',skill:'${a}',topic:'${esc(v.t)}'})">${a}</span>`).join('') + `<div class="muted" style="margin-top:12px">Words you've met here (${T.words.length} of ${T.n})</div>` + T.words.map(w=>`<div class="row" onclick="P.go({kind:'word',w:'${esc(w[0])}'})"><span>${w[0]}</span><span class="muted">${w[1]}</span></div>`).join(''); }
+    if(v.kind==='word'){ const w=ALL.find(a=>a[0]===v.w); return title('') + `<div class="big">${w[0]}</div><div style="font-size:16px;margin-bottom:10px">${w[1]}</div><div class="muted">${w[2]} · in topic: ${w[3]}</div><div class="act" style="margin-top:14px">▶︎ Hear it</div><div class="muted" style="margin-top:12px">How well you know it</div><div class="row"><span>Hearing it</span><span class="muted">●●●○</span></div><div class="row"><span>Saying it</span><span class="muted">${w[0]==='a ementa' ? '●○○○ · you said "a imenta"' : '●●○○'}</span></div><div class="act">Practise this word</div>`; }
+  }
+  function root(){
+    if(S.tab==='home') return `<div class="title">Olá, Oli</div>
+      <div class="muted">Continue</div>
+      <div class="act" onclick="P.tab('activities');P.go({kind:'exercise',skill:'Speak',topic:'At the restaurant'})"><b>Speak · At the restaurant</b><div class="muted">8 of 10 · stopped at "a conta, por favor"</div></div>
+      <div class="muted" style="margin-top:16px">Tonight (later)</div>
+      <div class="act" style="border-style:dashed;cursor:default"><div class="muted">What's due, how you're doing, one suggested next step. Designed later.</div></div>`;
+    if(S.tab==='activities') return title('Activities') + `<div class="act" onclick="P.go({kind:'exercise',skill:'Speak',topic:'At the restaurant'})">Continue · Speak · At the restaurant<div class="muted">8 of 10</div></div><div class="muted">Topic</div><div>${topicChips()}</div>` + Object.entries(ACTS).map(([a,d])=>`<div class="act" onclick="P.go({kind:'exercise',skill:'${a}',topic:'${esc(S.topic)}'})"><b>${a}</b><div class="muted">${d}</div></div>`).join('');
+    if(S.tab==='topics') return title('Topics') + `<div class="tiles">` + Object.entries(TOPICS).map(([t,v])=>`<div class="tile" onclick="P.topic('${esc(t)}');P.go({kind:'topic',t:'${esc(t)}'})"><b>${t}</b><span class="muted">${v.words.length} of ${v.n} met</span></div>`).join('') + `</div>`;
+    if(S.tab==='library'){ const rows = ALL.filter(w=>S.filter==='All'||w[2]===S.filter); return title('Library') + `<div class="search">Search English or Portuguese</div>` + ['All','Noun','Verb','Adj','Other'].map(f=>`<span class="chip ${S.filter===f?'on':''}" onclick="P.filter('${f}')">${f}</span>`).join('') + `<span class="chip">Topic ▾</span>` + rows.map(w=>`<div class="row" onclick="P.go({kind:'word',w:'${esc(w[0])}'})"><span>${w[0]}</span><span class="muted">${w[1]}</span></div>`).join(''); }
+  }
+  function draw(){
+    scr.innerHTML = S.stack.length ? view(S.stack[S.stack.length-1]) : root();
+    tabs.innerHTML = [['activities','Activities'],['topics','Topics'],['library','Library']].map(([k,l])=>`<div class="${S.tab===k?'on':''}" onclick="P.tab('${k}')">${l}</div>`).join('');
+  }
+  draw();
+})();
+</script>
+
+</body></html>
