@@ -1,5 +1,5 @@
 import { nodeDb } from '../__fixtures__/nodeDb';
-import { answeredSince, attemptsSince, getKv, getMine, getStates, initLearner, KV_ROUND, lastAttempt, markMet, saveGrade, SCHEMA_VERSION, setKv } from '../learner';
+import { answeredSince, attemptsSince, getKv, getMine, getStates, initLearner, KV_ROUND, lastAttempt, markMet, saveGrade, SCHEMA_VERSION, setKv, updateGrade } from '../learner';
 import { V1_SCHEMA } from '../__fixtures__/v1Schema';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
@@ -45,6 +45,18 @@ describe('learner db', () => {
       { item_id: 'i1', skill: 'hear', at: 20, correct: 0, heard: 'bread' },
       { item_id: 'i1', skill: 'say', at: 30, correct: 1, heard: null },
     ]);
+  });
+
+  it('updateGrade replaces that attempt row and the state; no second row; a wrong row changes nothing', async () => {
+    const db = await learner();
+    const id = await saveGrade(db, 'i1', 'hear', { level: 0, due: 2000, lastWrong: 'bread' }, { at: 20, correct: false, heard: 'bread' });
+    await updateGrade(db, id, 'i1', 'hear', { level: 3, due: 9000 }, { at: 20, correct: true, heard: 'bread' });
+    expect(await getStates(db)).toEqual(new Map([['i1', { hear: { level: 3, due: 9000 } }]]));
+    expect(db.raw.prepare('SELECT id, at, correct, heard, helped FROM attempt').all()).toEqual([{ id, at: 20, correct: 1, heard: 'bread', helped: 0 }]);
+    await expect(updateGrade(db, id, 'i1', 'say', { level: 1, due: 1 }, { at: 20, correct: true })).rejects.toThrow(/no attempt/);
+    await expect(updateGrade(db, id + 1, 'i1', 'hear', { level: 1, due: 1 }, { at: 20, correct: true })).rejects.toThrow(/no attempt/);
+    await expect(updateGrade(db, id, 'i1', 'hear', { level: 1, due: 1 }, { at: 20, correct: true, helped: true })).rejects.toThrow(/helped/);
+    expect(await getStates(db)).toEqual(new Map([['i1', { hear: { level: 3, due: 9000 } }]]));
   });
 
   it('saveGrade is one transaction: a failed attempt insert leaves the state unchanged', async () => {

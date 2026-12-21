@@ -202,17 +202,17 @@ describe('Listen round', () => {
     expect(checkButton().props.accessibilityState).toMatchObject({ disabled: false });
     await tap('Check');
     expect(card().getByText(displayPt(CONTA))).toBeTruthy();
-    expect(attemptCount()).toBe(0);
+    expect(attemptCount()).toBe(1);
   });
 
-  it('marks "bill" right for a conta and saves it on Next, with what was typed (trimmed)', async () => {
+  it('marks "bill" right for a conta and saves it when shown, with what was typed (trimmed)', async () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
     await check('  bill ');
     expect(card().getByText('Right')).toBeTruthy();
     expect(card().getByText('I was wrong')).toBeTruthy();
     expect(card().queryByText('I was right')).toBeNull();
-    expect(attemptCount()).toBe(0);
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, heard: 'bill' }]);
 
     await tap('Next');
     expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, heard: 'bill' }]);
@@ -244,7 +244,7 @@ describe('Listen round', () => {
     await tap('I was right');
     expect(card().getByText('Right (your call)')).toBeTruthy();
     expect(card().getByText('I was wrong')).toBeTruthy();
-    expect(attemptCount()).toBe(0);
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, heard: 'the check' }]);
 
     await tap('Next');
     expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, heard: 'the check' }]);
@@ -392,14 +392,15 @@ describe('No pt-PT voice', () => {
 });
 
 describe('Double taps', () => {
-  it('a second tap on Check, landing on Next, records nothing', async () => {
+  it('a second tap on Check, landing on Next, does not move on (Check saved the one row)', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
     await screen.findByText('At the restaurant · card 1 of 2');
     await check('bill');
     await tapNow('Next');
-    expect(attemptCount()).toBe(0);
+    expect(attemptCount()).toBe(1);
     expect(screen.getByText('At the restaurant · card 1 of 2')).toBeTruthy();
     await tap('Next');
+    expect(await screen.findByText('At the restaurant · card 2 of 2')).toBeTruthy();
     expect(attemptCount()).toBe(1);
   });
 
@@ -481,15 +482,32 @@ describe('Errors', () => {
   it('shows a failed save and keeps the checked card and its verdict, so Next can be tapped again', async () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
-    await check('train');
-    await tap('I was right');
     const spy = jest.spyOn(learner, 'saveGrade').mockRejectedValueOnce(new Error('disk I/O error'));
-    await tap('Next');
+    await check('train');
     expect(await screen.findByText(/^Couldn't save your answer: disk I\/O error\. Close and reopen dizla/)).toBeTruthy();
+    expect(card().getByText('Not quite')).toBeTruthy();
+    expect(attemptCount()).toBe(0);
+    // Not saved yet: the flip only changes what Next will save.
+    await tap('I was right');
     expect(card().getByText('Right (your call)')).toBeTruthy();
     expect(attemptCount()).toBe(0);
     await tap('Next');
     expect(await screen.findByText('Done: 1 of 1 understood')).toBeTruthy();
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, heard: 'train' }]);
+    spy.mockRestore();
+  });
+
+  it('shows a failed flip and keeps the saved verdict on screen and in the database', async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await check('train');
+    const spy = jest.spyOn(learner, 'updateGrade').mockRejectedValueOnce(new Error('disk I/O error'));
+    await tap('I was right');
+    expect(await screen.findByText(/^Couldn't change your answer: disk I\/O error/)).toBeTruthy();
+    expect(card().getByText('Not quite')).toBeTruthy();
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 0, heard: 'train' }]);
+    await tap('I was right');
+    expect(card().getByText('Right (your call)')).toBeTruthy();
     expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, heard: 'train' }]);
     spy.mockRestore();
   });
@@ -532,7 +550,7 @@ describe('"I don\'t know" (Ruling 42)', () => {
     expect((VoiceLab.speakSsml as jest.Mock).mock.calls[1][1]).toBe(`<speak>${spokenPt(CONTA)}</speak>`);
     await tick(5000);
     expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(2);
-    expect(attemptCount()).toBe(0);
+    expect(attemptCount()).toBe(1);
   });
 
   it('on Next grades hear wrong with nothing heard and no last mistake (an older one is cleared), in one row, counted as not understood', async () => {
@@ -583,14 +601,15 @@ describe('"I don\'t know" (Ruling 42)', () => {
     expect((await getStates(db)).get(EMENTA.id)).toEqual({ hear: { level: 0, due: expect.any(Number) } });
   });
 
-  it("a second tap on I don't know, landing on Next, records nothing", async () => {
+  it("a second tap on I don't know, landing on Next, does not move on (I don't know saved the one row)", async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
     await screen.findByText('At the restaurant · card 1 of 2');
     await tap(IDK);
     await tapNow('Next');
-    expect(attemptCount()).toBe(0);
+    expect(attemptCount()).toBe(1);
     expect(screen.getByText('At the restaurant · card 1 of 2')).toBeTruthy();
     await tap('Next');
+    expect(await screen.findByText('At the restaurant · card 2 of 2')).toBeTruthy();
     expect(attemptCount()).toBe(1);
   });
 
@@ -636,7 +655,7 @@ describe('A card that never played is never answered (Ruling 41)', () => {
     expect(disabled(SHOW)).toBe(false);
     await tap('Check');
     expect(card().getByText('Right')).toBeTruthy();
-    expect(attemptCount()).toBe(0);
+    expect(attemptCount()).toBe(1);
   });
 
   it('a play cut off before the end does not count; ▶︎ playing it through does', async () => {
@@ -808,5 +827,79 @@ describe('Show the word (Ruling 43)', () => {
     expect(card().queryByText(displayPt(EMENTA))).toBeNull();
     await tap(SHOW);
     expect(card().getByText(displayPt(EMENTA))).toBeTruthy();
+  });
+});
+
+describe('Saved at the moment of reveal (final review M1)', () => {
+  const rows = () => db.raw.prepare('SELECT item_id, skill, at, correct, heard, helped FROM attempt ORDER BY id').all() as {
+    item_id: string; skill: string; at: number; correct: number; heard: string | null; helped: number;
+  }[];
+  /** A state before the card, with no attempt row of its own. */
+  const preState = (id: string, level: number, due: number) =>
+    db.raw.prepare("INSERT INTO skill (item_id, skill, level, due, last_wrong) VALUES (?, 'hear', ?, ?, NULL)").run(id, level, due);
+
+  it("I don't know saves at once", async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap(IDK);
+    await waitFor(() => expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 0, heard: null }]));
+    expect((await getStates(db)).get(CONTA.id)).toEqual({ hear: { level: 0, due: expect.any(Number) } });
+  });
+
+  it('a kill (unmount) after Check keeps the miss', async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await check('train');
+    expect(card().getByText('Not quite')).toBeTruthy();
+    screen.unmount();
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 0, heard: 'train' }]);
+    expect((await getStates(db)).get(CONTA.id)).toEqual({ hear: { level: 0, due: expect.any(Number), lastWrong: 'train' } });
+  });
+
+  it('a flip updates the same row; the state is the flipped verdict graded from the state before the card', async () => {
+    preState(CONTA.id, 2, 1); // due: a right answer advances to 3
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await check('the check');
+    expect(rows()).toEqual([expect.objectContaining({ item_id: CONTA.id, correct: 0, heard: 'the check', helped: 0 })]);
+    const at = rows()[0].at;
+    expect((await getStates(db)).get(CONTA.id)?.hear).toEqual({ level: 0, due: at + DAY_MS, lastWrong: 'the check' });
+
+    await tap('I was right');
+    expect(card().getByText('Right (your call)')).toBeTruthy();
+    expect(rows()).toEqual([{ item_id: CONTA.id, skill: 'hear', at, correct: 1, heard: 'the check', helped: 0 }]);
+    expect((await getStates(db)).get(CONTA.id)?.hear).toEqual({ level: 3, due: at + 7 * DAY_MS });
+
+    await tap('I was wrong');
+    expect(rows()).toEqual([{ item_id: CONTA.id, skill: 'hear', at, correct: 0, heard: 'the check', helped: 0 }]);
+    expect((await getStates(db)).get(CONTA.id)?.hear).toEqual({ level: 0, due: at + DAY_MS, lastWrong: 'the check' });
+
+    await tap('I was right');
+    await tap('Next');
+    await screen.findByText('At the restaurant · card 2 of 2');
+    expect(rows()).toHaveLength(1);
+    expect((await getStates(db)).get(CONTA.id)?.hear).toEqual({ level: 3, due: at + 7 * DAY_MS });
+  });
+
+  it('a flip to helped (word shown) updates the row and keeps the level from before the card', async () => {
+    preState(CONTA.id, 2, 1);
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap(SHOW);
+    await check('xyzzy');
+    await tap('I was right');
+    const at = rows()[0].at;
+    expect(rows()).toEqual([{ item_id: CONTA.id, skill: 'hear', at, correct: 0, heard: 'xyzzy', helped: 1 }]);
+    expect((await getStates(db)).get(CONTA.id)?.hear).toEqual({ level: 2, due: at + DAY_MS });
+  });
+
+  it('resume skips a checked card', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await check('bill');
+    await testRouter.navigate('/activities');
+    await testRouter.navigate('/exercise/listen?topic=restaurant&resume=1');
+    expect(await screen.findByText('At the restaurant · card 2 of 2')).toBeTruthy();
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, heard: 'bill' }]);
   });
 });

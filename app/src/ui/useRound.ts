@@ -3,7 +3,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { ITEMS } from '../content/packs';
-import { attemptsSince, getStates, markMet, openLearner, saveGrade, type Attempt } from '../db/learner';
+import { attemptsSince, getStates, markMet, openLearner, saveGrade, updateGrade, type Attempt } from '../db/learner';
 import { activityInfo, type Activity } from '../learn/activities';
 import type { ItemStates, SkillState, Skill } from '../learn/types';
 import { helpedInRound, tallyRound } from '../learn/vocab';
@@ -96,6 +96,9 @@ export function useRound<F>(opts: RoundOptions<F>) {
   const tapsFrom = useRef(0);
   // markMet per card shown (`startedAt:id`): run once when first shown, awaited before grading.
   const met = useRef(new Map<string, Promise<void>>());
+  // Answers saved with `stay` (`startedAt:id`): the attempt row, its time, and the skill's state
+  // before the card, so `resave` can replace that answer instead of adding one.
+  const stayed = useRef(new Map<string, { attemptId: number; at: number; previous: SkillState | undefined }>());
 
   const card = useCallback(
     (k: string, round: Round, states: Map<string, ItemStates>, remaining: string[], note: string | null): Card<F> => ({
@@ -304,17 +307,20 @@ export function useRound<F>(opts: RoundOptions<F>) {
         }
         // Never before the round's start (a clock set back would hide the answer from resume).
         const now = Math.max(Date.now(), s.round.startedAt);
-        const { state, attempt } = answer(now, s.states.get(id)?.[skill]);
+        const previous = s.states.get(id)?.[skill];
+        const { state, attempt } = answer(now, previous);
         let db: SQLiteDatabase;
+        let attemptId: number;
         try {
           db = await openLearner();
-          await saveGrade(db, id, skill, state, { ...attempt, at: now });
+          attemptId = await saveGrade(db, id, skill, state, { ...attempt, at: now });
         } catch (e) {
           setSession({ ...s, problem: `Couldn't save your answer: ${dbErrorText(e)}` });
           return;
         }
         const states = new Map(s.states).set(id, { ...s.states.get(id), [skill]: state });
         if (then !== undefined) {
+          stayed.current.set(mark, { attemptId, at: now, previous });
           setSession({ ...s, states, face: then.stay, problem: null });
           return;
         }
@@ -324,6 +330,40 @@ export function useRound<F>(opts: RoundOptions<F>) {
       }
     },
     [ensureMet, setSession, moveOn],
+  );
+
+  /**
+   * Replaces the answer saved with `save(…, { stay })` for the card on screen (Listen's flip): the
+   * same attempt row is updated, never a second added, and the state is recomputed by `answer`
+   * from the skill's state before the card, at the first save's time. Then shows `then.stay`.
+   * A failure leaves the saved answer and the face as they were, with the problem shown.
+   */
+  const resave = useCallback(
+    async (s: Card<F>, answer: (now: number, previous: SkillState | undefined) => Answer, then: { stay: F }) => {
+      if (busy.current) return;
+      busy.current = true;
+      try {
+        const id = s.remaining[0];
+        const skill = s.skills[s.round.itemIds.indexOf(id)];
+        const first = stayed.current.get(`${s.round.startedAt}:${id}`);
+        if (first === undefined) {
+          setSession({ ...s, problem: `Couldn't change your answer: it was not saved yet (${id}). Tap Next to save it.` });
+          return;
+        }
+        const { state, attempt } = answer(first.at, first.previous);
+        try {
+          await updateGrade(await openLearner(), first.attemptId, id, skill, state, { ...attempt, at: first.at });
+        } catch (e) {
+          setSession({ ...s, problem: `Couldn't change your answer: ${dbErrorText(e)}` });
+          return;
+        }
+        const states = new Map(s.states).set(id, { ...s.states.get(id), [skill]: state });
+        setSession({ ...s, states, face: then.stay, problem: null });
+      } finally {
+        busy.current = false;
+      }
+    },
+    [setSession],
   );
 
   /** Moves on from a card already saved with `save(…, { stay })`, saving nothing. */
@@ -340,7 +380,7 @@ export function useRound<F>(opts: RoundOptions<F>) {
     [moveOn],
   );
 
-  return { session, tappedCard, cardNow, setFace, save, advance };
+  return { session, tappedCard, cardNow, setFace, save, resave, advance };
 }
 
 /** Whether this version has a card with this id (for CardHeading). */

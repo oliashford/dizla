@@ -11,7 +11,7 @@ import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { matchesMeaning } from '../../src/learn/listen';
 import { pickRound } from '../../src/learn/round';
 import { grade, gradeHelped } from '../../src/learn/schedule';
-import type { ItemStates } from '../../src/learn/types';
+import type { ItemStates, SkillState } from '../../src/learn/types';
 import type { Round } from '../../src/state/round';
 import {
   badTopic,
@@ -26,7 +26,7 @@ import {
   type Message,
 } from '../../src/ui/exercise';
 import { HearIt } from '../../src/ui/HearIt';
-import { isKnownCard, useRound, type Params } from '../../src/ui/useRound';
+import { isKnownCard, useRound, type Answer, type Params } from '../../src/ui/useRound';
 import { bestPtVoice } from '../../src/voice/voice';
 
 const ITEM_BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
@@ -44,10 +44,37 @@ type Face = {
   typed: string;
   played: boolean;
   shown: boolean;
-  checked: null | { kind: 'typed'; auto: boolean; verdict: boolean } | { kind: 'idk' };
+  /** `saved`: the answer is in the database (saved when revealed); a flip then updates that row. */
+  checked: null | { kind: 'typed'; auto: boolean; verdict: boolean; saved: boolean } | { kind: 'idk'; saved: boolean };
 };
 
 const BLANK: Face = { typed: '', played: false, shown: false, checked: null };
+
+/**
+ * What an answered face saves: hear graded, the attempt with what was typed. I don't know: wrong,
+ * nothing heard, no last mistake. Right with the word shown: helped (gradeHelped). Wrong: what
+ * was typed is the last mistake.
+ */
+function answerOf(face: Face): (now: number, previous: SkillState | undefined) => Answer {
+  const { typed, shown, checked } = face;
+  if (checked === null) throw new Error('answerOf: the card is not answered');
+  if (checked.kind === 'idk') return (now, previous) => ({ state: grade(previous, false, now), attempt: { correct: false, heard: null } });
+  const { verdict } = checked;
+  if (verdict && shown) {
+    return (now, previous) => ({ state: gradeHelped(previous, now), attempt: { correct: false, heard: typed, helped: true } });
+  }
+  return (now, previous) => {
+    const state = grade(previous, verdict, now);
+    if (!verdict) state.lastWrong = typed;
+    return { state, attempt: { correct: verdict, heard: typed } };
+  };
+}
+
+/** The same face, marked saved. */
+function savedFace(face: Face): Face {
+  if (face.checked === null) throw new Error('savedFace: the card is not answered');
+  return { ...face, checked: { ...face.checked, saved: true } };
+}
 
 /** The verdict line after Check: a right answer with the word shown is "helped" (Ruling 43). */
 function verdictText(verdict: boolean, auto: boolean, shown: boolean): string {
@@ -94,10 +121,12 @@ async function deal(db: SQLiteDatabase, p: Params, key: string, states: Map<stri
  * I don't know (Ruling 42): the Portuguese and English are shown, the audio plays once more, and
  * there is nothing to flip. Show the word (Ruling 43) shows the Portuguese above the input; a
  * right answer after it is "helped".
- * Next saves it, once, with the final verdict: an attempt on hear with what was typed (`heard`),
- * and on a wrong answer the same as the last mistake (the entry's 'you typed "…"'); I don't know
- * is wrong with nothing heard and no last mistake; helped keeps the level, due tomorrow
- * (gradeHelped). Params: `topic` (a topic id or 'mixed') and `resume=1` (Continue). Rounds,
+ * The answer is saved the moment it is revealed (Check or I don't know), so leaving or a kill
+ * can't lose it: an attempt on hear with what was typed (`heard`), and on a wrong answer the same
+ * as the last mistake (the entry's 'you typed "…"'); I don't know is wrong with nothing heard and
+ * no last mistake; helped keeps the level, due tomorrow (gradeHelped). A flip updates that same
+ * row and regrades from the state before the card (useRound's resave), so one row per card.
+ * Next only moves on (or retries a save that failed). Params: `topic` (a topic id or 'mixed') and `resume=1` (Continue). Rounds,
  * resume and the end are as in Vocab (useRound); the end says "Done: K of N understood", plus
  * " · H with the word shown" when any card was helped.
  */
@@ -105,7 +134,7 @@ export default function Listen() {
   const params = useLocalSearchParams<Params>();
   const navigation = useNavigation();
   const headerHeight = useHeaderHeight();
-  const { session, tappedCard, cardNow, setFace, save } = useRound<Face>({
+  const { session, tappedCard, cardNow, setFace, save, resave, advance } = useRound<Face>({
     activity: 'listen',
     name: 'Listen',
     params,
@@ -151,41 +180,36 @@ export default function Listen() {
     const typed = s.face.typed.trim();
     if (item === undefined || typed === '') return;
     const auto = matchesMeaning(typed, item);
-    setFace(s, { ...s.face, typed, checked: { kind: 'typed', auto, verdict: auto } });
+    reveal(s, { ...s.face, typed, checked: { kind: 'typed', auto, verdict: auto, saved: false } });
+  };
+
+  /** Shows the answered face and saves it at once (a failure is shown; Next retries it). */
+  const reveal = (s: NonNullable<ReturnType<typeof tappedCard>>, face: Face) => {
+    setFace(s, face);
+    void save({ ...s, face }, answerOf(face), { stay: savedFace(face) });
   };
 
   // What was typed is dropped: nothing was answered.
   const dontKnow = () => {
     const s = tappedCard();
     if (s === null || s.face.checked !== null || !s.face.played) return;
-    setFace(s, { ...s.face, typed: '', checked: { kind: 'idk' } });
+    reveal(s, { ...s.face, typed: '', checked: { kind: 'idk', saved: false } });
   };
 
   const flip = () => {
     const s = tappedCard();
     if (s === null || s.face.checked?.kind !== 'typed') return;
-    setFace(s, { ...s.face, checked: { ...s.face.checked, verdict: !s.face.checked.verdict } });
+    const face: Face = { ...s.face, checked: { ...s.face.checked, verdict: !s.face.checked.verdict } };
+    if (s.face.checked.saved) void resave(s, answerOf(face), { stay: face });
+    else setFace(s, face);
   };
 
+  /** Moves on: an answer saved when revealed is not saved again (one attempt row per card). */
   const next = async () => {
     const s = tappedCard();
     if (s === null || s.face.checked === null) return;
-    const { typed, shown, checked } = s.face;
-    if (checked.kind === 'idk') {
-      // Wrong, with nothing heard and no last mistake: there is no typo to show.
-      await save(s, (now, previous) => ({ state: grade(previous, false, now), attempt: { correct: false, heard: null } }));
-      return;
-    }
-    const { verdict } = checked;
-    if (verdict && shown) {
-      await save(s, (now, previous) => ({ state: gradeHelped(previous, now), attempt: { correct: false, heard: typed, helped: true } }));
-      return;
-    }
-    await save(s, (now, previous) => {
-      const state = grade(previous, verdict, now);
-      if (!verdict) state.lastWrong = typed;
-      return { state, attempt: { correct: verdict, heard: typed } };
-    });
+    if (s.face.checked.saved) await advance(s);
+    else await save(s, answerOf(s.face));
   };
 
   if (session.kind === 'loading') return <View style={styles.screen} />;

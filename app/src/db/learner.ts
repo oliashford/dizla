@@ -157,27 +157,59 @@ export type Attempt = {
   helped?: boolean;
 };
 
-/** Stores a skill's new state and the attempt that produced it, in one transaction. */
+const UPSERT_SKILL = `INSERT INTO skill (item_id, skill, level, due, last_wrong) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (item_id, skill) DO UPDATE SET level = excluded.level, due = excluded.due, last_wrong = excluded.last_wrong`;
+
+/**
+ * Stores a skill's new state and the attempt that produced it, in one transaction. Returns the
+ * attempt row's id (for updateGrade).
+ */
 export async function saveGrade(
   db: SQLiteDatabase,
   itemId: string,
   skill: Skill,
   state: SkillState,
   attempt: Attempt,
-): Promise<void> {
+): Promise<number> {
   if (attempt.helped === true && attempt.correct) {
     throw new Error(`saveGrade: a helped answer cannot also be correct (${itemId}, ${skill})`);
   }
+  let id = -1;
   await db.withExclusiveTransactionAsync(async (txn) => {
-    await txn.runAsync(
-      `INSERT INTO skill (item_id, skill, level, due, last_wrong) VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT (item_id, skill) DO UPDATE SET level = excluded.level, due = excluded.due, last_wrong = excluded.last_wrong`,
-      itemId, skill, state.level, state.due, state.lastWrong ?? null,
-    );
-    await txn.runAsync(
+    await txn.runAsync(UPSERT_SKILL, itemId, skill, state.level, state.due, state.lastWrong ?? null);
+    const r = await txn.runAsync(
       'INSERT INTO attempt (item_id, skill, at, correct, heard, helped) VALUES (?, ?, ?, ?, ?, ?)',
       itemId, skill, attempt.at, attempt.correct ? 1 : 0, attempt.heard ?? null, attempt.helped === true ? 1 : 0,
     );
+    id = r.lastInsertRowId;
+  });
+  return id;
+}
+
+/**
+ * Replaces a saved answer (Listen's I was right / I was wrong after the answer was saved): the
+ * skill's state and attempt row `attemptId` (its correct, heard and helped; `at` as given), in
+ * one transaction, so a changed mind never adds a second row. Throws, changing nothing, if that
+ * row isn't this item's attempt in this skill.
+ */
+export async function updateGrade(
+  db: SQLiteDatabase,
+  attemptId: number,
+  itemId: string,
+  skill: Skill,
+  state: SkillState,
+  attempt: Attempt,
+): Promise<void> {
+  if (attempt.helped === true && attempt.correct) {
+    throw new Error(`updateGrade: a helped answer cannot also be correct (${itemId}, ${skill})`);
+  }
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    const r = await txn.runAsync(
+      'UPDATE attempt SET at = ?, correct = ?, heard = ?, helped = ? WHERE id = ? AND item_id = ? AND skill = ?',
+      attempt.at, attempt.correct ? 1 : 0, attempt.heard ?? null, attempt.helped === true ? 1 : 0, attemptId, itemId, skill,
+    );
+    if (r.changes !== 1) throw new Error(`updateGrade: no attempt ${attemptId} for ${itemId} in ${skill} to change`);
+    await txn.runAsync(UPSERT_SKILL, itemId, skill, state.level, state.due, state.lastWrong ?? null);
   });
 }
 
