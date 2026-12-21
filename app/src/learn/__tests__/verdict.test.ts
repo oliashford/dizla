@@ -18,10 +18,11 @@ describe('verdict (brief cases)', () => {
 
   describe('a single candidate never returns mistake', () => {
     it('correct only if score > SINGLE_FLOOR per word', () => {
-      const phrase = 'quem ganhou?'; // 2 words -> floor -10
-      expect(verdict([-9.9], SPEAK_MARGIN, [phrase])).toEqual({ kind: 'correct', heard: phrase });
-      expect(verdict([-10], SPEAK_MARGIN, [phrase])).toEqual({ kind: 'unsure', heard: null });
-      expect(verdict([-40], SPEAK_MARGIN, [phrase])).toEqual({ kind: 'unsure', heard: null });
+      const phrase = 'quem ganhou?'; // 2 words -> floor 2 * SINGLE_FLOOR
+      const floor = 2 * SINGLE_FLOOR;
+      expect(verdict([floor + 0.1], SPEAK_MARGIN, [phrase])).toEqual({ kind: 'correct', heard: phrase });
+      expect(verdict([floor], SPEAK_MARGIN, [phrase])).toEqual({ kind: 'unsure', heard: null });
+      expect(verdict([floor - 30], SPEAK_MARGIN, [phrase])).toEqual({ kind: 'unsure', heard: null });
     });
 
     it('one word: floor is SINGLE_FLOOR', () => {
@@ -30,8 +31,9 @@ describe('verdict (brief cases)', () => {
     });
 
     it('punctuation does not count as a word', () => {
-      expect(verdict([-5.5], SPEAK_MARGIN, ['faz favor!']).kind).toBe('correct');
-      expect(verdict([-5.5], SPEAK_MARGIN, ['faz , favor !']).kind).toBe('correct');
+      // Below one word's floor, above two words'.
+      expect(verdict([1.1 * SINGLE_FLOOR], SPEAK_MARGIN, ['faz favor!']).kind).toBe('correct');
+      expect(verdict([1.1 * SINGLE_FLOOR], SPEAK_MARGIN, ['faz , favor !']).kind).toBe('correct');
     });
   });
 });
@@ -78,17 +80,21 @@ describe('verdict edge cases', () => {
   });
 
   it('the floor applies with several candidates too (Ruling 40): margin >= 1 but winner below floor -> unsure', () => {
-    // 'a conta' is 2 words -> floor -10.
-    expect(verdict([-10.5, -20], 1, PAIR)).toEqual({ kind: 'unsure', heard: null });
-    expect(verdict([-20, -10.5], 1, PAIR)).toEqual({ kind: 'unsure', heard: null });
-    expect(verdict([-10, -20], 1, PAIR)).toEqual({ kind: 'unsure', heard: null });
-    expect(verdict([-9.9, -20], 1, PAIR)).toEqual({ kind: 'correct', heard: 'a conta' });
-    expect(verdict([-20, -9.9], 1, PAIR)).toEqual({ kind: 'mistake', heard: 'o conta' });
+    // 'a conta' is 2 words -> floor 2 * SINGLE_FLOOR.
+    const floor = 2 * SINGLE_FLOOR;
+    const far = floor - 10;
+    expect(verdict([floor - 0.5, far], 1, PAIR)).toEqual({ kind: 'unsure', heard: null });
+    expect(verdict([far, floor - 0.5], 1, PAIR)).toEqual({ kind: 'unsure', heard: null });
+    expect(verdict([floor, far], 1, PAIR)).toEqual({ kind: 'unsure', heard: null });
+    expect(verdict([floor + 0.1, far], 1, PAIR)).toEqual({ kind: 'correct', heard: 'a conta' });
+    expect(verdict([far, floor + 0.1], 1, PAIR)).toEqual({ kind: 'mistake', heard: 'o conta' });
   });
 
   it('the floor is per word of the winner, not the target', () => {
-    // Winner 'b c d' has 3 words -> floor -15.
-    expect(verdict([-30, -14, -30], 1, ['a', 'b c d', 'e'])).toEqual({ kind: 'mistake', heard: 'b c d' });
-    expect(verdict([-30, -16, -30], 1, ['a', 'b c d', 'e'])).toEqual({ kind: 'unsure', heard: null });
+    // Winner 'b c d' has 3 words -> floor 3 * SINGLE_FLOOR, below the 1-word target's floor.
+    const floor = 3 * SINGLE_FLOOR;
+    const far = floor - 30;
+    expect(verdict([far, floor + 1, far], 1, ['a', 'b c d', 'e'])).toEqual({ kind: 'mistake', heard: 'b c d' });
+    expect(verdict([far, floor - 1, far], 1, ['a', 'b c d', 'e'])).toEqual({ kind: 'unsure', heard: null });
   });
 });

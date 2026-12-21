@@ -11,8 +11,11 @@ export const SPEAK_MARGIN = 1.0;
  * it is "not sure" and nothing is recorded. It is the whole test when there is a single
  * candidate (no runner-up), and with several it stops a mumble that is merely "less bad" for one
  * candidate from being called (Ruling 40).
+ * PROVISIONAL (Ruling 45): measured on the Pixel on 21 Dec 2026, clear 2-word takes scored
+ * -8…-24 per word (-16…-48 a phrase) while the target still won by 1.3–8.8, so the old -5 made
+ * every clear take "unsure". Silence and mumble scores are still to be measured; retune then.
  */
-export const SINGLE_FLOOR = -5;
+export const SINGLE_FLOOR = -30;
 
 /** A round is up to this many cards. */
 export const ROUND_SIZE = 10;

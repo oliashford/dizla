@@ -5,8 +5,8 @@ describe('config', () => {
     expect(SPEAK_MARGIN).toBe(1.0);
   });
 
-  it('a single-candidate take must score above -5 per word to be called correct', () => {
-    expect(SINGLE_FLOOR).toBe(-5);
+  it('a take must score above -30 per word to be called (provisional, Ruling 45)', () => {
+    expect(SINGLE_FLOOR).toBe(-30);
   });
 
   it('a round is up to 10 cards', () => {
