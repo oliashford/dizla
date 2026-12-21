@@ -94,3 +94,9 @@ def test_stats(db):
     assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 4
     assert stats["forms"] == conn.execute("SELECT COUNT(*) FROM form").fetchone()[0]
     assert stats["bytes"] > 0
+
+
+def test_class_forms_skipped(db):
+    conn, _ = db
+    assert conn.execute("SELECT COUNT(*) FROM form WHERE form = 'g-gu alternation'").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM form WHERE tags LIKE '%\"class\"%'").fetchone()[0] == 0

@@ -13,7 +13,7 @@ import unicodedata
 from pathlib import Path
 
 POS_MAP = {"noun": "noun", "verb": "verb", "adj": "adj"}
-SKIP_FORM_TAGS = {"table-tags", "inflection-template", "romanization"}
+SKIP_FORM_TAGS = {"table-tags", "inflection-template", "romanization", "class"}
 MAX_SENSES = 3
 BRACKETS = re.compile(r"\s*\([^)]*\)")
 

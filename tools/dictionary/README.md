@@ -30,7 +30,7 @@ Keep the downloaded extract in `tools/dictionary/data/` (git-ignored).
 - Gender (nouns only): `head_templates[0].args["1"]` (`mf`/`m-f` → `mf`, else
   leading `m`/`f`), falling back to `masculine`/`feminine` sense tags.
 - `form` rows come from `forms[]`, skipping `table-tags`, `inflection-template`,
-  `romanization`. A form can have several rows with different tag sets.
+  `romanization`, `class`. A form can have several rows with different tag sets.
 - `search_pt`: NFD, combining marks stripped, lowercased. `search_en`: all kept
   glosses, lowercased, newline-separated.
 
