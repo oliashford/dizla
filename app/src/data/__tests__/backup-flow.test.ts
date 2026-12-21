@@ -9,7 +9,18 @@ import { backupDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
 
 import { nodeDb } from '../../db/__fixtures__/nodeDb';
 import { getMine, initLearner, LEARNER_COLUMNS, markMet, openLearner, saveGrade } from '../../db/learner';
-import { backupSummary, discardBackup, exportLearner, MAX_BACKUP_BYTES, pickBackup, removeImportCopy, restoreBackup } from '../backup';
+import {
+  backupSummary,
+  discardBackup,
+  exportLearner,
+  MAX_BACKUP_BYTES,
+  pickBackup,
+  removeImportCopy,
+  restoreBackup,
+  RestoreError,
+  safetyCopiesNewestFirst,
+  shareSafetyCopy,
+} from '../backup';
 
 /**
  * The backup orchestration against real SQLite files (node:sqlite) in a temp dir. expo-file-system
@@ -31,6 +42,10 @@ jest.mock('expo-file-system', () => {
     constructor(uri: string) {
       this.uri = uri.startsWith('file://') ? uri : `file://${uri}`;
     }
+    list() {
+      // eslint-disable-next-line @typescript-eslint/no-use-before-define
+      return fs.readdirSync(toPath(this.uri)).map((n: string) => new File(this, n));
+    }
   }
   class File {
     uri: string;
@@ -39,6 +54,9 @@ jest.mock('expo-file-system', () => {
     }
     get path() {
       return toPath(this.uri);
+    }
+    get name() {
+      return path.basename(this.path);
     }
     get exists() {
       return fs.existsSync(this.path);
@@ -216,7 +234,7 @@ describe('pickBackup', () => {
     const path = join(dir('cache'), 'big.db');
     writeFileSync(path, 'x');
     picks(path, 'big.db', MAX_BACKUP_BYTES + 1);
-    await expect(pickBackup()).rejects.toThrow(/isn't a dizla backup \(it is 50 MB; a backup is well under 50 MB\)/);
+    await expect(pickBackup()).rejects.toThrow(/isn't a dizla backup \(it is 50.1 MB; a backup is well under 50 MB\)/);
     expect(scratchFiles()).toEqual([]);
   });
 
@@ -251,8 +269,9 @@ describe('restoreBackup', () => {
     picks(path);
     return (await pickBackup())!;
   }
-  const NOW = new Date(2026, 11, 21, 23, 5);
-  const SAFETY = 'dizla-before-restore-2026-12-21-2305.db';
+  const NOW = new Date(2026, 11, 21, 23, 5, 0);
+  const safetyFiles = () => readdirSync(dir('documents')).sort();
+  const SAFETY = 'dizla-before-restore-2026-12-21-230500.db';
 
   it('writes a safety copy of the current data, then replaces it with the backup', async () => {
     const picked = await pickValid();
@@ -262,6 +281,84 @@ describe('restoreBackup', () => {
     expect(await mineOf(safety)).toEqual(['o-comboio']);
     safety.raw.close();
     expect(scratchFiles()).toEqual([]);
+  });
+
+  it('never overwrites a safety copy: two restores in the same second keep both, with the right contents', async () => {
+    expect(await restoreBackup(await pickValid(), NOW)).toEqual({ safetyCopy: SAFETY });
+    // Now learner.db holds a-conta; restore a different backup at the same moment.
+    const path = await backupFile('c.db', async (db) => markMet(db, 'pedir', 1));
+    picks(path);
+    const second = await restoreBackup((await pickBackup())!, NOW);
+    expect(second).toEqual({ safetyCopy: 'dizla-before-restore-2026-12-21-230500-2.db' });
+    expect(await mineOf(learner)).toEqual(['pedir']);
+    const first = nodeDb(join(dir('documents'), SAFETY));
+    const next = nodeDb(join(dir('documents'), second.safetyCopy));
+    expect(await mineOf(first)).toEqual(['o-comboio']);
+    expect(await mineOf(next)).toEqual(['a-conta']);
+    first.raw.close();
+    next.raw.close();
+  });
+
+  it('keeps only the newest 3 safety copies, leaving other files alone', async () => {
+    for (const name of [
+      'dizla-before-restore-2026-12-01-100000.db',
+      'dizla-before-restore-2026-12-02-100000.db',
+      'dizla-before-restore-2026-12-03-100000.db',
+      'dizla-before-restore-2026-12-03-100000-2.db',
+      'notes.txt',
+    ]) {
+      writeFileSync(join(dir('documents'), name), 'x');
+    }
+    await restoreBackup(await pickValid(), NOW);
+    expect(safetyFiles()).toEqual([
+      'dizla-before-restore-2026-12-03-100000-2.db',
+      'dizla-before-restore-2026-12-03-100000.db',
+      SAFETY,
+      'notes.txt',
+    ]);
+  });
+
+  it('orders safety copies newest first, -n after its base name', () => {
+    expect(
+      safetyCopiesNewestFirst([
+        'dizla-before-restore-2026-12-03-100000.db',
+        'other.db',
+        'dizla-before-restore-2026-12-03-100000-2.db',
+        'dizla-before-restore-2026-12-03-100000-10.db',
+        'dizla-before-restore-2026-12-04-000000.db',
+      ]),
+    ).toEqual([
+      'dizla-before-restore-2026-12-04-000000.db',
+      'dizla-before-restore-2026-12-03-100000-10.db',
+      'dizla-before-restore-2026-12-03-100000-2.db',
+      'dizla-before-restore-2026-12-03-100000.db',
+    ]);
+  });
+
+  it('a failure after the copy says the copy was restored and where the earlier data is', async () => {
+    const picked = await pickValid();
+    (backupDatabaseAsync as jest.Mock).mockImplementation(async (args: { sourceDatabase: Db; destDatabase: Db }) => {
+      await copyRows(args);
+      args.destDatabase.raw.exec('PRAGMA user_version = 99'); // initLearner then refuses it
+    });
+    const err = await restoreBackup(picked, NOW).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(RestoreError);
+    expect((err as RestoreError).message).toBe(
+      `The copy was restored, but learner.db has schema version 99; this app knows up to 1. Your progress from before is in "${SAFETY}". Close and reopen dizla. If it keeps happening, tell Oli.`,
+    );
+    expect((err as RestoreError).safetyCopy).toBe(SAFETY);
+    expect((err as RestoreError).message).not.toMatch(/unchanged/);
+  });
+
+  it('shares a safety copy through the share sheet', async () => {
+    await restoreBackup(await pickValid(), NOW);
+    (Sharing.isAvailableAsync as jest.Mock).mockResolvedValue(true);
+    await shareSafetyCopy(SAFETY);
+    expect(Sharing.shareAsync).toHaveBeenCalledWith(
+      `file://${join(dir('documents'), SAFETY)}`,
+      expect.objectContaining({ mimeType: 'application/vnd.sqlite3' }),
+    );
+    await expect(shareSafetyCopy('dizla-before-restore-2000-01-01-000000.db')).rejects.toThrow(/no longer on this phone/);
   });
 
   it('a page-size mismatch is refused: unchanged, scratch copy removed', async () => {
@@ -278,7 +375,7 @@ describe('restoreBackup', () => {
   it('a failing copy leaves the data unchanged and says so', async () => {
     const picked = await pickValid();
     (backupDatabaseAsync as jest.Mock).mockRejectedValue(new Error('SQLITE_BUSY'));
-    await expect(restoreBackup(picked, NOW)).rejects.toThrow('SQLITE_BUSY Your progress on this phone is unchanged.');
+    await expect(restoreBackup(picked, NOW)).rejects.toThrow('SQLITE_BUSY. Your progress on this phone is unchanged.');
     expect(await mineOf(learner)).toEqual(['o-comboio']);
     expect(scratchFiles()).toEqual([]);
   });

@@ -2,13 +2,22 @@ import { useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { backupSummary, discardBackup, exportLearner, pickBackup, restoreBackup, type PickedBackup } from '../src/data/backup';
+import {
+  backupSummary,
+  discardBackup,
+  exportLearner,
+  pickBackup,
+  restoreBackup,
+  RestoreError,
+  shareSafetyCopy,
+  type PickedBackup,
+} from '../src/data/backup';
 
 type Status =
   | { kind: 'idle' }
   | { kind: 'busy'; what: string }
-  | { kind: 'done'; message: string }
-  | { kind: 'error'; message: string };
+  | { kind: 'done'; message: string; safetyCopy?: string | null }
+  | { kind: 'error'; message: string; safetyCopy?: string | null };
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -21,6 +30,7 @@ function errorText(e: unknown): string {
 export default function Backup() {
   const navigation = useNavigation();
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
+  const [shareError, setShareError] = useState<string | null>(null);
 
   useLayoutEffect(() => navigation.setOptions({ title: 'Back up my progress' }), [navigation]);
 
@@ -41,9 +51,10 @@ export default function Backup() {
       setStatus({
         kind: 'done',
         message: `Restored from "${picked.name}". Your progress from before is kept on this phone as "${safetyCopy}".`,
+        safetyCopy,
       });
     } catch (e) {
-      setStatus({ kind: 'error', message: `Couldn't restore: ${errorText(e)}` });
+      setStatus({ kind: 'error', message: `Couldn't restore: ${errorText(e)}`, safetyCopy: e instanceof RestoreError ? e.safetyCopy : null });
     }
   };
 
@@ -57,6 +68,7 @@ export default function Backup() {
   };
 
   const pick = async () => {
+    setShareError(null);
     setStatus({ kind: 'busy', what: 'Checking the copy…' });
     let picked: PickedBackup | null;
     try {
@@ -81,7 +93,17 @@ export default function Backup() {
     );
   };
 
+  const saveSafetyCopy = async (name: string) => {
+    setShareError(null);
+    try {
+      await shareSafetyCopy(name);
+    } catch (e) {
+      setShareError(`Couldn't save the copy from before: ${errorText(e)}`);
+    }
+  };
+
   const busy = status.kind === 'busy';
+  const safetyCopy = status.kind === 'done' || status.kind === 'error' ? (status.safetyCopy ?? null) : null;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -118,6 +140,16 @@ export default function Backup() {
       )}
       {status.kind === 'done' && <Text style={styles.done}>{status.message}</Text>}
       {status.kind === 'error' && <Text style={styles.error}>{status.message}</Text>}
+      {safetyCopy !== null && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => void saveSafetyCopy(safetyCopy)}
+          style={({ pressed }) => [styles.act, pressed && styles.pressed]}
+        >
+          <Text style={styles.actText}>Save the copy from before</Text>
+        </Pressable>
+      )}
+      {shareError !== null && <Text style={styles.error}>{shareError}</Text>}
     </ScrollView>
   );
 }

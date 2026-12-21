@@ -41,7 +41,10 @@ export type SavedRoundState =
   | { kind: 'ready'; loaded: LoadedRound }
   | { kind: 'error'; message: string };
 
-/** The saved round, reloaded on every visit (an exercise may have moved it on), and a way to discard it. */
+/**
+ * The saved round, reloaded on every visit (an exercise may have moved it on), and a way to discard it.
+ * Host screens must show their own learner.db open error: this hook leaves it to them ('unavailable').
+ */
 export function useSavedRound(): { state: SavedRoundState; discard: () => Promise<void> } {
   const [state, setState] = useState<SavedRoundState>({ kind: 'loading' });
 
@@ -50,6 +53,8 @@ export function useSavedRound(): { state: SavedRoundState; discard: () => Promis
     try {
       db = await openLearner();
     } catch {
+      // Not swallowed: every host screen (Home, Activities) opens learner.db for its own content
+      // and shows this same error there; the slot stays empty rather than repeat it.
       if (live()) setState({ kind: 'unavailable' });
       return;
     }

@@ -104,12 +104,69 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+/** `text` as a sentence: a full stop added only if it doesn't already end with one (no "..""). */
+function sentence(text: string): string {
+  return /[.!?…]$/.test(text) ? text : `${text}.`;
+}
+
+/**
+ * A restore failure. `safetyCopy` is set when the safety copy of the earlier data was written, so
+ * the screen can offer to save it ("Save the copy from before").
+ */
+export class RestoreError extends Error {
+  readonly safetyCopy: string | null;
+  constructor(message: string, safetyCopy: string | null) {
+    super(message);
+    this.name = 'RestoreError';
+    this.safetyCopy = safetyCopy;
+  }
+}
+
 const pad = (n: number) => String(n).padStart(2, '0');
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** The safety copy of learner.db written before a restore: 'dizla-before-restore-2026-12-21-2305.db' (local time). */
-export function safetyCopyName(now: Date): string {
-  return `dizla-before-restore-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.db`;
+const SAFETY_PREFIX = 'dizla-before-restore-';
+/** 'dizla-before-restore-2026-12-21-230507.db', or with '-2', '-3'… when that name is taken. */
+const SAFETY_NAME = /^dizla-before-restore-(\d{4}-\d{2}-\d{2}-\d{6})(?:-(\d+))?\.db$/;
+/** How many safety copies are kept; older ones are deleted after a new one is written. */
+export const SAFETY_COPIES_KEPT = 3;
+
+/** The safety copy's name for `now` (local time, to the second); `n` > 1 for a name already taken. */
+export function safetyCopyName(now: Date, n = 1): string {
+  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  return `${SAFETY_PREFIX}${stamp}${n > 1 ? `-${n}` : ''}.db`;
+}
+
+/** Safety-copy names among `names`, newest first (by time, then by -n). Other names are ignored. */
+export function safetyCopiesNewestFirst(names: readonly string[]): string[] {
+  const keyed = names.flatMap((name) => {
+    const m = SAFETY_NAME.exec(name);
+    return m === null ? [] : [{ name, stamp: m[1], n: m[2] === undefined ? 1 : Number(m[2]) }];
+  });
+  keyed.sort((a, b) => (a.stamp < b.stamp ? 1 : a.stamp > b.stamp ? -1 : b.n - a.n));
+  return keyed.map((k) => k.name);
+}
+
+/** Keeps the newest SAFETY_COPIES_KEPT safety copies; deletes the rest. Never throws (warns). */
+function pruneSafetyCopies(): void {
+  let names: string[];
+  try {
+    names = Paths.document.list().filter((entry) => entry instanceof File).map((f) => f.name);
+  } catch (e) {
+    console.warn(`[dizla] could not list the safety copies to prune them: ${errorText(e)}`);
+    return;
+  }
+  for (const name of safetyCopiesNewestFirst(names).slice(SAFETY_COPIES_KEPT)) {
+    deleteQuietly(new File(Paths.document, name), 'old safety copy');
+  }
+}
+
+/** Shares a safety copy (e.g. to Drive), so it can be kept off the phone or restored later. */
+export async function shareSafetyCopy(name: string): Promise<void> {
+  const file = new File(Paths.document, name);
+  if (!file.exists) throw new Error(`The copy from before ("${name}") is no longer on this phone.`);
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this phone, so the copy cannot be saved.');
+  await Sharing.shareAsync(file.uri, { mimeType: 'application/vnd.sqlite3', dialogTitle: 'Save the copy from before' });
 }
 
 /** What a picked backup holds, for the confirm: '12 words met · last practised 3 Dec 2026'. */
@@ -120,9 +177,9 @@ export function backupSummary(b: { met: number; lastPractised: number | null }):
   return `${met} · last practised ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** Writes `bytes` to `file` and checks the size on disk. Throws on any failure. */
-async function writeChecked(file: File, bytes: Uint8Array): Promise<void> {
-  file.create({ overwrite: true });
+/** Writes `bytes` to `file` and checks the size on disk. Throws on any failure. `overwrite: false` throws if it exists. */
+async function writeChecked(file: File, bytes: Uint8Array, overwrite = true): Promise<void> {
+  file.create({ overwrite });
   await file.write(bytes);
   if (file.size !== bytes.length) throw new Error(`only ${file.size} of ${bytes.length} bytes were written`);
 }
@@ -154,7 +211,7 @@ export async function exportLearner(now: Date = new Date()): Promise<void> {
   try {
     await writeChecked(file, bytes);
   } catch (e) {
-    throw new Error(`Writing the copy failed: ${errorText(e)}.`);
+    throw new Error(`Writing the copy failed: ${sentence(errorText(e))}`);
   }
   await Sharing.shareAsync(file.uri, { mimeType: 'application/vnd.sqlite3', dialogTitle: 'Back up my progress' });
 }
@@ -188,7 +245,9 @@ export function removeImportCopy(strict: boolean): void {
 }
 
 function tooBig(bytes: number): Error {
-  return new Error(`${NOT_BACKUP} (it is ${(bytes / 1024 / 1024).toFixed(0)} MB; a backup is well under ${MAX_BACKUP_BYTES / 1024 / 1024} MB).`);
+  // Rounded up to 0.1 MB, so a file just over the cap never reads as "50 MB".
+  const mb = (Math.ceil((bytes / 1024 / 1024) * 10) / 10).toFixed(1);
+  return new Error(`${NOT_BACKUP} (it is ${mb} MB; a backup is well under ${MAX_BACKUP_BYTES / 1024 / 1024} MB).`);
 }
 
 /**
@@ -235,12 +294,13 @@ export async function pickBackup(): Promise<PickedBackup | null> {
 /**
  * Replaces the learning data in learner.db with the checked backup. Call only after the learner
  * confirmed. Before copying, the current learner.db is saved as a safety copy in the app's
- * documents; if that fails, nothing is restored. Returns the safety copy's name. Throws with a
- * message for the learner that says whether their data changed.
+ * documents under a name never used before (never overwriting an earlier one); if that fails,
+ * nothing is restored. Then only the newest SAFETY_COPIES_KEPT are kept. Returns the safety copy's
+ * name. Throws a RestoreError for the learner that says whether their data changed.
  */
 export async function restoreBackup(_picked: PickedBackup, now: Date = new Date()): Promise<{ safetyCopy: string }> {
   const learner = await openLearner();
-  const safetyCopy = safetyCopyName(now);
+  let safetyCopy: string | null = null;
   let copied = false;
   try {
     const source = await openDatabaseAsync(IMPORT_NAME);
@@ -256,13 +316,17 @@ export async function restoreBackup(_picked: PickedBackup, now: Date = new Date(
         );
       }
       const current = await learner.serializeAsync();
-      const safety = new File(Paths.document, safetyCopy);
+      let n = 1;
+      while (new File(Paths.document, safetyCopyName(now, n)).exists) n += 1;
+      const safety = new File(Paths.document, safetyCopyName(now, n));
       try {
-        await writeChecked(safety, current);
+        await writeChecked(safety, current, false);
       } catch (e) {
         deleteQuietly(safety, 'the unfinished safety copy');
         throw new Error(`Couldn't save a safety copy of your current progress first (${errorText(e)}), so nothing was restored.`);
       }
+      safetyCopy = safety.name;
+      pruneSafetyCopies();
       // SQLite's backup API: one write transaction on learner.db; on error it is left as it was.
       await backupDatabaseAsync({ sourceDatabase: source, destDatabase: learner });
       copied = true;
@@ -271,8 +335,8 @@ export async function restoreBackup(_picked: PickedBackup, now: Date = new Date(
       removeImportCopy(false);
     }
   } catch (e) {
-    if (copied) throw new Error(`The copy was restored, but ${errorText(e)}. ${DB_HELP}`);
-    throw new Error(`${errorText(e)} Your progress on this phone is unchanged.`);
+    if (copied) throw afterCopy(e, safetyCopy!);
+    throw new RestoreError(`${sentence(errorText(e))} Your progress on this phone is unchanged.`, safetyCopy);
   }
   // From here learner.db holds the backup. An older one is brought up to this version's schema.
   try {
@@ -281,9 +345,17 @@ export async function restoreBackup(_picked: PickedBackup, now: Date = new Date(
     const result = check.map((c) => c.quick_check).join('\n');
     if (result !== 'ok') throw new Error(`your learning data now fails its check (${result.split('\n')[0]})`);
   } catch (e) {
-    throw new Error(`The copy was restored, but ${errorText(e)}. Your progress from before is in "${safetyCopy}". ${DB_HELP}`);
+    throw afterCopy(e, safetyCopy!);
   }
-  return { safetyCopy };
+  return { safetyCopy: safetyCopy! };
+}
+
+/** A failure once learner.db already holds the backup. */
+function afterCopy(e: unknown, safetyCopy: string): RestoreError {
+  return new RestoreError(
+    `The copy was restored, but ${sentence(errorText(e))} Your progress from before is in "${safetyCopy}". ${DB_HELP}`,
+    safetyCopy,
+  );
 }
 
 /** Drops a picked backup the learner chose not to restore. */

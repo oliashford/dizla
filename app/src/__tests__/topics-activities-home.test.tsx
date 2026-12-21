@@ -13,7 +13,7 @@ import Listen from '../../app/exercise/listen';
 import Speak from '../../app/exercise/speak';
 import Backup from '../../app/backup';
 import { ITEMS, TOPICS } from '../content/packs';
-import { discardBackup, exportLearner, pickBackup, restoreBackup } from '../data/backup';
+import { discardBackup, exportLearner, pickBackup, restoreBackup, RestoreError, shareSafetyCopy } from '../data/backup';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
 import { getKv, getMine, initLearner, KV_CURRENT_TOPIC, KV_ROUND, markMet, openLearner, saveGrade, setKv } from '../db/learner';
 import { displayPt } from '../learn/display';
@@ -24,6 +24,8 @@ jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), open
 jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
 jest.mock('../data/backup', () => ({
   backupSummary: jest.requireActual('../data/backup').backupSummary,
+  RestoreError: jest.requireActual('../data/backup').RestoreError,
+  shareSafetyCopy: jest.fn(),
   exportLearner: jest.fn(),
   pickBackup: jest.fn(),
   restoreBackup: jest.fn(),
@@ -279,6 +281,35 @@ describe('Back up my progress', () => {
         'Restored from "dizla-progress-2026-12-01.db". Your progress from before is kept on this phone as "dizla-before-restore-2026-12-21-2305.db".',
       ),
     ).toBeTruthy();
+    alert.mockRestore();
+  });
+
+  it('offers "Save the copy from before" after a restore, and reports a share failure in red', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    (pickBackup as jest.Mock).mockResolvedValue({ name: 'b.db', met: 1, lastPractised: null });
+    (restoreBackup as jest.Mock).mockResolvedValue({ safetyCopy: 'dizla-before-restore-2026-12-21-230500.db' });
+    (shareSafetyCopy as jest.Mock).mockRejectedValue(new Error('Sharing is not available on this phone, so the copy cannot be saved.'));
+    await renderRouter(routes, { initialUrl: '/backup' });
+    expect(screen.queryByText('Save the copy from before')).toBeNull();
+    await act(async () => fireEvent.press(await screen.findByText('Restore from a copy')));
+    await act(async () => alertButtons(alert).buttons[1].onPress!());
+    await act(async () => fireEvent.press(await screen.findByText('Save the copy from before')));
+    expect(shareSafetyCopy).toHaveBeenCalledWith('dizla-before-restore-2026-12-21-230500.db');
+    expect(
+      await screen.findByText("Couldn't save the copy from before: Sharing is not available on this phone, so the copy cannot be saved."),
+    ).toBeTruthy();
+    alert.mockRestore();
+  });
+
+  it('offers the copy from before when a restore fails after copying', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    (pickBackup as jest.Mock).mockResolvedValue({ name: 'b.db', met: 1, lastPractised: null });
+    (restoreBackup as jest.Mock).mockRejectedValue(new RestoreError('The copy was restored, but boom.', 'dizla-before-restore-x.db'));
+    await renderRouter(routes, { initialUrl: '/backup' });
+    await act(async () => fireEvent.press(await screen.findByText('Restore from a copy')));
+    await act(async () => alertButtons(alert).buttons[1].onPress!());
+    expect(await screen.findByText("Couldn't restore: The copy was restored, but boom.")).toBeTruthy();
+    expect(screen.getByText('Save the copy from before')).toBeTruthy();
     alert.mockRestore();
   });
 

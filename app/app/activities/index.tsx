@@ -21,7 +21,8 @@ const TOPIC_CHIPS = [...TOPICS, { id: 'mixed', name: 'Mixed' }];
 export default function Activities() {
   const [data, setData] = useState<Data>({ kind: 'loading' });
   const [saveError, setSaveError] = useState<string | null>(null);
-  // Loaded on its own: an unreadable saved round must not hide the chips and rows.
+  // Loaded on its own: an unreadable saved round must not hide the chips and rows. If learner.db
+  // fails to open, the slot stays empty: this screen shows that error from its own load.
   const saved = useSavedRound();
 
   // Reload on every visit: Topics may have changed the current topic.

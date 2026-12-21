@@ -17,6 +17,7 @@ type Integrity = { kind: 'loading' } | { kind: 'ready'; orphans: string[] } | { 
  */
 export default function Home() {
   const [data, setData] = useState<Integrity>({ kind: 'loading' });
+  // If learner.db fails to open, the slot stays empty: this screen shows that error from its own load.
   const saved = useSavedRound();
 
   useFocusEffect(
