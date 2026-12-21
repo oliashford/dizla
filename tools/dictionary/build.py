@@ -28,8 +28,15 @@ KEEP_NAMES = {
 }
 # In a kept name, senses that are people's names ("a surname") are dropped.
 PERSON_NAME_GLOSS = re.compile(r"^an? (?:[\w-]+ ){0,3}(?:surname|given name)\b", re.I)
-# The one sense allowed to say "Brazil": the country's name itself.
-BRAZIL_TEXT_EXEMPT = {("Brasil", "Brazil")}
+# Glosses that mark Brazilian *usage* (a Brazilian word or spelling), as
+# found in the extract. Senses merely *about* Brazil (capoeira, carioca,
+# Brazilian dishes or parties) don't match and are kept.
+BRAZIL_USAGE_GLOSS = re.compile(
+    r"Brazil(?:ian)? (?:Portuguese )?(?:standard )?(?:spelling|form) of"  # "Brazilian Portuguese standard spelling of oxigénio", "Brazil spelling of skatista"
+    r"|representing (?:rural )?Brazil(?:ian)? (?:rural )?Portuguese"      # eye dialect / pronunciation spellings
+    r"|of Brazilian usage"                                                # "a male given name of Brazilian usage"
+    r"|Brazilian variant of"                                              # "Brazilian variant of Jerónimo"
+)
 # Display text that only points at another word: "European Portuguese
 # standard form of gol", "alternative spelling of X", "obsolete form of X".
 # Up to 5 words before "form/spelling of"; not "a form of ...".
@@ -91,9 +98,13 @@ def is_brazil_tagged(tags: list | None) -> bool:
 
 
 def is_brazil(sense: dict) -> bool:
-    """Brazil-only by tag, or its display text is about Brazil
-    ("Brazilian Portuguese standard spelling of ...", "a Brazilian dessert")."""
-    return is_brazil_tagged(sense.get("tags")) or "Brazil" in display_sense(sense)
+    """Brazilian usage: Brazil-only by tag, or its gloss is a Brazilian-usage
+    marker ("Brazilian Portuguese standard spelling of ..."). A sense that is
+    only about a Brazilian thing ("a martial art developed in Brazil") is not."""
+    if is_brazil_tagged(sense.get("tags")):
+        return True
+    glosses = sense.get("glosses") or []
+    return bool(glosses) and bool(BRAZIL_USAGE_GLOSS.search(glosses[-1]))
 
 
 def is_pointer(sense: dict) -> bool:
@@ -216,7 +227,7 @@ class Resolver:
     Built in a first pass over all pt entries (dropped ones too: a pt-PT form
     may point at a Brazil-only lemma such as gol). Holds, per word and POS,
     the real senses (display, full glosses) and the pointer targets.
-    Brazil-only senses and senses whose display mentions Brazil are left out.
+    Brazilian-usage senses (see is_brazil) are left out.
     """
 
     def __init__(self):
@@ -273,11 +284,7 @@ def lemma_row(entry: dict, resolver: Resolver | None = None):
     real = [s for s in senses if not is_form_of(s)]
     if not real:
         return "form-of"
-    kept = [
-        s for s in real
-        if not is_brazil(s)
-        or ((entry.get("word"), display_sense(s)) in BRAZIL_TEXT_EXEMPT and not is_brazil_tagged(s.get("tags")))
-    ]
+    kept = [s for s in real if not is_brazil(s)]
     if not kept:
         return "brazil"
 

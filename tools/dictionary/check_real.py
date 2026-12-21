@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build import POINTER_GLOSS  # noqa: E402  (one definition of "pointer gloss")
+from build import BRAZIL_USAGE_GLOSS, POINTER_GLOSS  # noqa: E402  (one definition each)
 
 MAX_POINTER_FIRST = 0.01  # at most 1% of lemmas may still show a pointer first
 
@@ -62,12 +62,17 @@ def run(db_path: Path) -> int:
         ).fetchone()[0]
         check(joguei > 0, "jogar: form 'joguei' missing")
 
-        # The country's name (Brasil -> "Brazil") is the one allowed mention.
-        brazil = conn.execute(
-            "SELECT word, senses FROM lemma WHERE instr(senses, 'Brazil') > 0 "
-            "AND NOT (word = 'Brasil' AND senses = '[\"Brazil\"]') LIMIT 5"
-        ).fetchall()
-        check(not brazil, f"senses mention Brazil: {brazil}")
+        # Brazilian *usage* is gone; Brazilian *things* stay (Oli's call).
+        usage = [
+            (word, sense)
+            for word, senses in conn.execute("SELECT word, senses FROM lemma")
+            for sense in json.loads(senses)
+            if BRAZIL_USAGE_GLOSS.search(sense)
+        ]
+        check(not usage, f"senses are Brazilian-usage markers: {usage[:5]}")
+        capoeira = [json.loads(s) for (s,) in conn.execute("SELECT senses FROM lemma WHERE word = 'capoeira'")]
+        check(any("martial art" in x for senses in capoeira for x in senses),
+              f"capoeira: no martial-art sense; got {capoeira}")
 
         total = conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0]
         pointer_first = sum(

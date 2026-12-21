@@ -66,7 +66,7 @@ def test_brazil_only_word_dropped(db):
     conn, stats = db
     assert lemmas(conn, "ônibus") == []
     assert conn.execute("SELECT COUNT(*) FROM form WHERE form = 'ônibus'").fetchone()[0] == 0
-    assert stats["dropped_brazil"] == 2  # ônibus (tagged) and berinjela (text)
+    assert stats["dropped_brazil"] == 3  # ônibus (tagged), berinjela and fumo (usage markers)
 
 
 def test_brackets_stripped(db):
@@ -91,7 +91,7 @@ def test_search_pt_folded(db):
 
 def test_stats(db):
     conn, stats = db
-    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 44
+    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 46
     assert stats["forms"] == conn.execute("SELECT COUNT(*) FROM form").fetchone()[0]
     assert stats["bytes"] > 0
 
@@ -224,19 +224,39 @@ def test_brazil_and_portugal_forms_kept(db):
     assert forms == {"zzformbrpts"}
 
 
-def test_brazil_in_display_text_dropped(db):
+def test_brazilian_usage_dropped_brazilian_things_kept(db):
+    # Oli: "we don't want to remove Brazilian things, just Brazilian words".
     conn, stats = db
-    # "Brazilian Portuguese standard spelling of beringela": the whole entry goes.
+    # Usage marker: "Brazilian Portuguese standard spelling of beringela" -> whole entry goes.
     assert lemmas(conn, "berinjela") == []
-    # A sense about a Brazilian thing goes; the pt-PT sense stays.
-    rows = lemmas(conn, "zzbrazilsense")
-    assert json.loads(rows[0][4]) == ["synthetic pt-PT sense"]
-    assert "brazilian" not in rows[0][5]
-    # "Brazil" only inside a stripped bracketed note doesn't count.
+    # Usage marker: "pronunciation spelling of fomos, representing rural Brazilian Portuguese".
+    assert lemmas(conn, "fumo") == []  # only that verb line of fumo is in the fixture
+    # A sense about a Brazilian thing stays.
+    assert senses_of(conn, "zzbrazilsense")[0] == ["synthetic pt-PT sense", "a Brazilian dessert made with milk"]
     assert json.loads(lemmas(conn, "zzbrazilwood")[0][4]) == ["brazilwood"]
-    assert stats["dropped_brazil"] == 2  # ônibus, berinjela
-    for word, senses in conn.execute("SELECT word, senses FROM lemma"):
-        assert "Brazil" not in senses or (word, senses) == ("Brasil", '["Brazil"]'), (word, senses)
+    assert stats["dropped_brazil"] == 3  # ônibus (tagged), berinjela and fumo (usage markers)
+    for (senses,) in conn.execute("SELECT senses FROM lemma"):
+        for sense in json.loads(senses):
+            assert not BRAZIL_USAGE_GLOSS.search(sense), sense
+
+
+def test_capoeira_keeps_martial_art(db):
+    conn, _ = db
+    senses = senses_of(conn, "capoeira")[0]
+    assert any("martial art" in s for s in senses), senses
+
+
+def test_carioca_keeps_rio_sense(db):
+    conn, _ = db
+    senses = senses_of(conn, "carioca")[0]
+    assert any("Rio de Janeiro" in s for s in senses), senses
+
+
+def test_brazil_tagged_sense_still_dropped(db):
+    # puxar's Brazil-tagged sense "to initiate" is gone (see test_brazil_sense_dropped);
+    # ônibus (Brazil-tagged only) is gone entirely.
+    conn, _ = db
+    assert lemmas(conn, "ônibus") == []
 
 
 @pytest.mark.parametrize("word, gender", [("síndrome", "f"), ("bicha", "f")])
@@ -292,7 +312,7 @@ def test_untagged_inflection_senses_are_form_of(db):
 
 # --- Fix round 1 (Task 2 review). ---
 
-from build import POINTER_GLOSS  # noqa: E402
+from build import BRAZIL_USAGE_GLOSS, POINTER_GLOSS  # noqa: E402
 
 
 def senses_of(conn, word):
@@ -313,7 +333,7 @@ def test_pt_pt_standard_form_resolved(db, word, english):
 
 def test_pointer_chain_resolved_within_two_hops(db):
     # zzchain1 -> zzchain2 (pointer) -> zzchain3: two hops; zzchain3's
-    # Brazil-only and Brazil-text senses are not borrowed.
+    # Brazil-tagged and Brazilian-usage senses are not borrowed.
     conn, _ = db
     senses, search_en = senses_of(conn, "zzchain1")
     assert senses == ["synthetic chain sense"]
