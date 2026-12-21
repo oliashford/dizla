@@ -25,7 +25,7 @@ describe('HIDDEN_ROUTES', () => {
     expect([...HIDDEN_ROUTES].sort()).toEqual(hidden);
   });
 
-  it('includes the word entry and the Vocab placeholder', () => {
+  it('includes the word entry and the Vocab screen', () => {
     expect(HIDDEN_ROUTES).toEqual(expect.arrayContaining(['word/[id]', 'exercise/vocab']));
   });
 });

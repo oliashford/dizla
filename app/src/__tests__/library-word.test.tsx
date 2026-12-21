@@ -225,7 +225,7 @@ describe('Word entry', () => {
     await act(async () => fireEvent.press(await screen.findByText('Practise this word')));
     expect(screen).toHavePathname('/exercise/vocab');
     expect(screen).toHaveSearchParams({ item: 'a-ementa' });
-    expect(screen.getByText("Vocab isn't built yet.")).toBeTruthy();
+    expect(await screen.findByText('At the restaurant · card 1 of 1')).toBeTruthy();
   });
 
   it('has Back to where it was opened from, and ⌂ to Home', async () => {

@@ -4,20 +4,14 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ITEMS, TOPICS } from '../../src/content/packs';
 import { getStates, openLearner } from '../../src/db/learner';
-import { displayEn, displayPt } from '../../src/learn/display';
+import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { topicsLine } from '../../src/learn/library';
-import type { Item, ItemStates } from '../../src/learn/types';
+import type { ItemStates } from '../../src/learn/types';
 import { Dots, SKILL_ROWS, wrongNote } from '../../src/ui/Dots';
 import { HearIt } from '../../src/ui/HearIt';
 import { DB_HELP } from '../../src/ui/messages';
 
 type EntryRecord = { kind: 'loading' } | { kind: 'ready'; states: ItemStates } | { kind: 'error'; message: string };
-
-/** What TTS reads: the displayed Portuguese, but never the written-out "o/a" of an mf noun. */
-function spoken(item: Item): string {
-  const shown = displayPt(item);
-  return shown.startsWith('o/a ') ? item.pt : shown;
-}
 
 /**
  * Word entry: the Portuguese, its English, its topics, ▶︎ Hear it, the dots per skill with the
@@ -61,7 +55,7 @@ export default function WordEntry() {
       <Text style={styles.en}>{displayEn(item)}</Text>
       <Text style={styles.muted}>{topicsLine(item.topicIds, TOPICS)}</Text>
 
-      <HearIt key={item.id} text={spoken(item)} />
+      <HearIt key={item.id} text={spokenPt(item)} />
 
       <Text style={[styles.muted, styles.heading]}>How well you know it</Text>
       {record.kind === 'error' && <Text style={styles.error}>{record.message}</Text>}

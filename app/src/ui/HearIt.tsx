@@ -1,5 +1,5 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { NoVoiceError, openInstallVoice, say, stopSpeech } from '../voice/voice';
@@ -15,8 +15,9 @@ function message(e: unknown): string {
  * the engine's install screen; any other failure is shown with its reason. Never silent.
  * Leaving the screen (blur or unmount) stops speech it started. Give it `key={item id}` so its
  * state never carries over from one word to another.
+ * `autoPlay`: speak once as soon as it appears (Vocab's EN→PT Show), with the same notices.
  */
-export function HearIt({ text }: { text: string }) {
+export function HearIt({ text, autoPlay = false }: { text: string; autoPlay?: boolean }) {
   const [state, setState] = useState<State>({ kind: 'idle' });
   // Guards a double tap before the disabled state renders.
   const busy = useRef(false);
@@ -44,6 +45,11 @@ export function HearIt({ text }: { text: string }) {
       busy.current = false;
     }
   };
+
+  useEffect(() => {
+    // Once, on mount: a new text gets a new HearIt (key), so this is not re-run on re-renders.
+    if (autoPlay) void play();
+  }, []);
 
   const install = async () => {
     try {

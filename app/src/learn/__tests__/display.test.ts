@@ -1,4 +1,4 @@
-import { displayEn, displayPt } from '../display';
+import { displayEn, displayPt, spokenPt } from '../display';
 import { item } from '../__fixtures__/item';
 
 describe('displayPt', () => {
@@ -39,5 +39,13 @@ describe('displayEn', () => {
   });
   it('shows a single sense as is', () => {
     expect(displayEn(item({ id: '1', pt: 'a conta', en: ['the bill'] }))).toBe('the bill');
+  });
+});
+
+describe('spokenPt', () => {
+  it('speaks what is shown, but never the written-out o/a of an mf noun', () => {
+    expect(spokenPt(item({ id: '1', pt: 'comboio', gender: 'm' }))).toBe('o comboio');
+    expect(spokenPt(item({ id: '1', pt: 'a ementa', gender: 'f' }))).toBe('a ementa');
+    expect(spokenPt(item({ id: '1', pt: 'estudante', gender: 'mf' }))).toBe('estudante');
   });
 });

@@ -1,5 +1,5 @@
 import { nodeDb } from '../__fixtures__/nodeDb';
-import { answeredSince, getKv, getMine, getStates, initLearner, KV_ROUND, markMet, saveGrade, setKv } from '../learner';
+import { answeredSince, attemptsSince, getKv, getMine, getStates, initLearner, KV_ROUND, markMet, saveGrade, setKv } from '../learner';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 
@@ -64,6 +64,20 @@ describe('learner db', () => {
     await saveGrade(db, 'i9', 'hear', { level: 1, due: 1 }, { at: 140, correct: true }); // not in the round
     expect(await answeredSince(db, 'hear', ['i1', 'i2', 'i3', 'i4', 'i5'], 100)).toEqual(new Set(['i2', 'i4']));
     expect(await answeredSince(db, 'hear', [], 0)).toEqual(new Set());
+  });
+
+  it('attemptsSince: the answers in these skills to these items at or after the start, oldest first', async () => {
+    const db = await learner();
+    await saveGrade(db, 'i1', 'understand', { level: 1, due: 1 }, { at: 99, correct: true }); // before the round
+    await saveGrade(db, 'i2', 'say', { level: 0, due: 1 }, { at: 110, correct: false });
+    await saveGrade(db, 'i1', 'understand', { level: 2, due: 1 }, { at: 100, correct: true }); // at the start
+    await saveGrade(db, 'i2', 'hear', { level: 1, due: 1 }, { at: 120, correct: true }); // other skill
+    await saveGrade(db, 'i9', 'say', { level: 1, due: 1 }, { at: 130, correct: true }); // not in the round
+    expect(await attemptsSince(db, ['understand', 'say'], ['i1', 'i2'], 100)).toEqual([
+      { itemId: 'i1', skill: 'understand', at: 100, correct: true },
+      { itemId: 'i2', skill: 'say', at: 110, correct: false },
+    ]);
+    expect(await attemptsSince(db, ['say'], [], 0)).toEqual([]);
   });
 
   it('getKv/setKv store and overwrite values', async () => {

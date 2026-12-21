@@ -159,6 +159,26 @@ export async function answeredSince(db: SQLiteDatabase, skill: Skill, itemIds: s
   return new Set(rows.map((r) => r.item_id));
 }
 
+/**
+ * The answers in `skills` to any of `itemIds` at or after `since`, oldest first: a round's
+ * results come from its attempt rows (Ruling 20), so nothing like a score is stored.
+ */
+export async function attemptsSince(
+  db: SQLiteDatabase,
+  skills: readonly Skill[],
+  itemIds: string[],
+  since: number,
+): Promise<{ itemId: string; skill: Skill; at: number; correct: boolean }[]> {
+  if (itemIds.length === 0 || skills.length === 0) return [];
+  const rows = await db.getAllAsync<{ item_id: string; skill: Skill; at: number; correct: number }>(
+    `SELECT item_id, skill, at, correct FROM attempt
+     WHERE at >= ? AND skill IN (${skills.map(() => '?').join(', ')}) AND item_id IN (${itemIds.map(() => '?').join(', ')})
+     ORDER BY at, id`,
+    since, ...skills, ...itemIds,
+  );
+  return rows.map((r) => ({ itemId: r.item_id, skill: r.skill, at: r.at, correct: r.correct === 1 }));
+}
+
 /** A kv value, or null if unset. */
 export async function getKv(db: SQLiteDatabase, key: string): Promise<string | null> {
   const row = await db.getFirstAsync<{ value: string }>('SELECT value FROM kv WHERE key = ?', key);

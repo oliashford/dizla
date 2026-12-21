@@ -21,3 +21,9 @@ export function displayPt(item: Item): string {
 export function displayEn(item: Item): string {
   return item.en.join(' · ');
 }
+
+/** What TTS reads: the displayed Portuguese, but never the written-out "o/a" of an mf noun. */
+export function spokenPt(item: Item): string {
+  const shown = displayPt(item);
+  return shown.startsWith('o/a ') ? item.pt : shown;
+}
