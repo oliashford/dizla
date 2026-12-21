@@ -298,6 +298,15 @@ describe('Back up my progress', () => {
     expect(
       await screen.findByText("Couldn't save the copy from before: Sharing is not available on this phone, so the copy cannot be saved."),
     ).toBeTruthy();
+
+    // A later pick that fails or is cancelled keeps offering the last copy from before.
+    (pickBackup as jest.Mock).mockRejectedValueOnce(new Error("This file isn't a dizla backup (it isn't a database)."));
+    await act(async () => fireEvent.press(screen.getByText('Restore from a copy')));
+    expect(await screen.findByText(/^This file isn't a dizla backup/)).toBeTruthy();
+    expect(screen.getByText('Save the copy from before')).toBeTruthy();
+    (pickBackup as jest.Mock).mockResolvedValueOnce(null);
+    await act(async () => fireEvent.press(screen.getByText('Restore from a copy')));
+    expect(screen.getByText('Save the copy from before')).toBeTruthy();
     alert.mockRestore();
   });
 

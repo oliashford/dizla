@@ -19,6 +19,7 @@ import {
   restoreBackup,
   RestoreError,
   safetyCopiesNewestFirst,
+  safetyCopiesToDelete,
   shareSafetyCopy,
 } from '../backup';
 
@@ -31,7 +32,9 @@ const mockFs: {
   root: string;
   failWrite: (path: string) => boolean;
   failDelete: (path: string) => boolean;
-} = { root: '', failWrite: () => false, failDelete: () => false };
+  /** Runs before File.create; may throw (e.g. another writer took the name). */
+  beforeCreate: (path: string) => void;
+} = { root: '', failWrite: () => false, failDelete: () => false, beforeCreate: () => {} };
 
 jest.mock('expo-file-system', () => {
   const fs = require('node:fs');
@@ -65,6 +68,7 @@ jest.mock('expo-file-system', () => {
       return fs.statSync(this.path).size;
     }
     create(opts?: { overwrite?: boolean }) {
+      mockFs.beforeCreate(this.path);
       if (this.exists && !opts?.overwrite) throw new Error('exists');
       fs.writeFileSync(this.path, new Uint8Array(0));
     }
@@ -155,6 +159,7 @@ beforeEach(async () => {
   mockFs.root = mkdtempSync(join(tmpdir(), 'dizla-flow-'));
   mockFs.failWrite = () => false;
   mockFs.failDelete = () => false;
+  mockFs.beforeCreate = () => {};
   failClose = false;
   for (const d of ['cache', 'documents', 'SQLite']) mkdirSync(dir(d));
   learner = nodeDb(join(dir('SQLite'), 'learner.db'));
@@ -316,6 +321,44 @@ describe('restoreBackup', () => {
       SAFETY,
       'notes.txt',
     ]);
+  });
+
+  it('never prunes the copy just written, even when older copies carry later stamps (clock went back)', async () => {
+    const future = [
+      'dizla-before-restore-2027-01-01-100000.db',
+      'dizla-before-restore-2027-01-02-100000.db',
+      'dizla-before-restore-2027-01-03-100000.db',
+    ];
+    for (const name of future) writeFileSync(join(dir('documents'), name), 'x');
+    expect(await restoreBackup(await pickValid(), NOW)).toEqual({ safetyCopy: SAFETY });
+    expect(safetyFiles()).toEqual([future[1], future[2], SAFETY].sort());
+    const safety = nodeDb(join(dir('documents'), SAFETY));
+    expect(await mineOf(safety)).toEqual(['o-comboio']);
+    safety.raw.close();
+  });
+
+  it('safetyCopiesToDelete keeps the given copy plus the 2 newest others', () => {
+    const names = [1, 2, 3, 4].map((d) => `dizla-before-restore-2026-12-0${d}-000000.db`);
+    // Kept: names[0] (just written, oldest stamp) + names[3], names[2].
+    expect(safetyCopiesToDelete(names, names[0])).toEqual([names[1]]);
+    expect(safetyCopiesToDelete(names, names[3])).toEqual([names[0]]);
+  });
+
+  it('a safety-copy name taken meanwhile aborts the restore and leaves that file untouched', async () => {
+    const picked = await pickValid();
+    const target = join(dir('documents'), SAFETY);
+    mockFs.beforeCreate = (p) => {
+      if (p === target) {
+        writeFileSync(p, 'someone else'); // the race: the name appears after the free-name check
+        throw new Error('exists');
+      }
+    };
+    await expect(restoreBackup(picked, NOW)).rejects.toThrow(
+      "Couldn't save a safety copy of your current progress first (exists), so nothing was restored. Your progress on this phone is unchanged.",
+    );
+    expect(readFileSync(target, 'utf8')).toBe('someone else');
+    expect(backupDatabaseAsync).not.toHaveBeenCalled();
+    expect(await mineOf(learner)).toEqual(['o-comboio']);
   });
 
   it('orders safety copies newest first, -n after its base name', () => {

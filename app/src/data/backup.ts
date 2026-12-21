@@ -147,8 +147,19 @@ export function safetyCopiesNewestFirst(names: readonly string[]): string[] {
   return keyed.map((k) => k.name);
 }
 
-/** Keeps the newest SAFETY_COPIES_KEPT safety copies; deletes the rest. Never throws (warns). */
-function pruneSafetyCopies(): void {
+/**
+ * Which safety copies to delete so SAFETY_COPIES_KEPT remain: `keep` (the one just written) always
+ * stays and counts as one of them, plus the newest others. Ranking by name alone could otherwise
+ * delete the new copy when the clock went back (DST, a manual change) and older names sort later.
+ */
+export function safetyCopiesToDelete(names: readonly string[], keep: string): string[] {
+  return safetyCopiesNewestFirst(names)
+    .filter((n) => n !== keep)
+    .slice(SAFETY_COPIES_KEPT - 1);
+}
+
+/** Prunes safety copies, never deleting `keep`. Never throws (warns). */
+function pruneSafetyCopies(keep: string): void {
   let names: string[];
   try {
     names = Paths.document.list().filter((entry) => entry instanceof File).map((f) => f.name);
@@ -156,7 +167,7 @@ function pruneSafetyCopies(): void {
     console.warn(`[dizla] could not list the safety copies to prune them: ${errorText(e)}`);
     return;
   }
-  for (const name of safetyCopiesNewestFirst(names).slice(SAFETY_COPIES_KEPT)) {
+  for (const name of safetyCopiesToDelete(names, keep)) {
     deleteQuietly(new File(Paths.document, name), 'old safety copy');
   }
 }
@@ -177,9 +188,9 @@ export function backupSummary(b: { met: number; lastPractised: number | null }):
   return `${met} · last practised ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** Writes `bytes` to `file` and checks the size on disk. Throws on any failure. `overwrite: false` throws if it exists. */
-async function writeChecked(file: File, bytes: Uint8Array, overwrite = true): Promise<void> {
-  file.create({ overwrite });
+/** Writes `bytes` to `file` (replacing it) and checks the size on disk. Throws on any failure. */
+async function writeChecked(file: File, bytes: Uint8Array): Promise<void> {
+  file.create({ overwrite: true });
   await file.write(bytes);
   if (file.size !== bytes.length) throw new Error(`only ${file.size} of ${bytes.length} bytes were written`);
 }
@@ -319,14 +330,20 @@ export async function restoreBackup(_picked: PickedBackup, now: Date = new Date(
       let n = 1;
       while (new File(Paths.document, safetyCopyName(now, n)).exists) n += 1;
       const safety = new File(Paths.document, safetyCopyName(now, n));
+      let created = false;
       try {
-        await writeChecked(safety, current, false);
+        // Never overwrite: if the name was taken meanwhile, create throws and nothing is restored.
+        safety.create({ overwrite: false });
+        created = true;
+        await safety.write(current);
+        if (safety.size !== current.length) throw new Error(`only ${safety.size} of ${current.length} bytes were written`);
       } catch (e) {
-        deleteQuietly(safety, 'the unfinished safety copy');
+        // Only a file this call created is ours to delete.
+        if (created) deleteQuietly(safety, 'the unfinished safety copy');
         throw new Error(`Couldn't save a safety copy of your current progress first (${errorText(e)}), so nothing was restored.`);
       }
       safetyCopy = safety.name;
-      pruneSafetyCopies();
+      pruneSafetyCopies(safetyCopy);
       // SQLite's backup API: one write transaction on learner.db; on error it is left as it was.
       await backupDatabaseAsync({ sourceDatabase: source, destDatabase: learner });
       copied = true;

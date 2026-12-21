@@ -16,8 +16,8 @@ import {
 type Status =
   | { kind: 'idle' }
   | { kind: 'busy'; what: string }
-  | { kind: 'done'; message: string; safetyCopy?: string | null }
-  | { kind: 'error'; message: string; safetyCopy?: string | null };
+  | { kind: 'done'; message: string }
+  | { kind: 'error'; message: string };
 
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
@@ -31,6 +31,9 @@ export default function Backup() {
   const navigation = useNavigation();
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [shareError, setShareError] = useState<string | null>(null);
+  // The last restore's safety copy: offered until a later restore makes a new one (a later failed
+  // or cancelled pick doesn't hide it).
+  const [safetyCopy, setSafetyCopy] = useState<string | null>(null);
 
   useLayoutEffect(() => navigation.setOptions({ title: 'Back up my progress' }), [navigation]);
 
@@ -47,14 +50,15 @@ export default function Backup() {
   const restore = async (picked: PickedBackup) => {
     setStatus({ kind: 'busy', what: 'Restoring…' });
     try {
-      const { safetyCopy } = await restoreBackup(picked);
+      const result = await restoreBackup(picked);
+      setSafetyCopy(result.safetyCopy);
       setStatus({
         kind: 'done',
-        message: `Restored from "${picked.name}". Your progress from before is kept on this phone as "${safetyCopy}".`,
-        safetyCopy,
+        message: `Restored from "${picked.name}". Your progress from before is kept on this phone as "${result.safetyCopy}".`,
       });
     } catch (e) {
-      setStatus({ kind: 'error', message: `Couldn't restore: ${errorText(e)}`, safetyCopy: e instanceof RestoreError ? e.safetyCopy : null });
+      if (e instanceof RestoreError && e.safetyCopy !== null) setSafetyCopy(e.safetyCopy);
+      setStatus({ kind: 'error', message: `Couldn't restore: ${errorText(e)}` });
     }
   };
 
@@ -103,7 +107,6 @@ export default function Backup() {
   };
 
   const busy = status.kind === 'busy';
-  const safetyCopy = status.kind === 'done' || status.kind === 'error' ? (status.safetyCopy ?? null) : null;
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
