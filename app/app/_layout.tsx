@@ -1,0 +1,45 @@
+import { router } from 'expo-router';
+import { Tabs } from 'expo-router/js-tabs';
+import { Pressable, StyleSheet, Text } from 'react-native';
+
+/** ⌂ at the top left of each tab's main screen: back to Home. */
+function HomeButton() {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Home"
+      hitSlop={12}
+      onPress={() => router.navigate('/')}
+      style={styles.home}
+    >
+      <Text style={styles.homeText}>⌂</Text>
+    </Pressable>
+  );
+}
+
+export default function RootLayout() {
+  return (
+    <Tabs screenOptions={{ tabBarIconStyle: { display: 'none' }, tabBarLabelStyle: styles.tabLabel }}>
+      {/* Home keeps the tab bar but has no tab of its own, so no tab is lit there. */}
+      <Tabs.Screen name="index" options={{ href: null, title: 'dizla' }} />
+      <Tabs.Screen
+        name="activities/index"
+        options={{ title: 'Activities', tabBarLabel: 'Activities', headerLeft: () => <HomeButton /> }}
+      />
+      <Tabs.Screen
+        name="topics/index"
+        options={{ title: 'Topics', tabBarLabel: 'Topics', headerLeft: () => <HomeButton /> }}
+      />
+      <Tabs.Screen
+        name="library/index"
+        options={{ title: 'Library', tabBarLabel: 'Library', headerLeft: () => <HomeButton /> }}
+      />
+    </Tabs>
+  );
+}
+
+const styles = StyleSheet.create({
+  home: { paddingHorizontal: 16 },
+  homeText: { fontSize: 24 },
+  tabLabel: { fontSize: 14 },
+});

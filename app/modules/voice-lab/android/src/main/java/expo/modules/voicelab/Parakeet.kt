@@ -1,0 +1,167 @@
+package expo.modules.voicelab
+
+import ai.onnxruntime.OnnxTensor
+import ai.onnxruntime.OrtEnvironment
+import ai.onnxruntime.OrtSession
+import java.io.File
+import java.nio.FloatBuffer
+import java.nio.IntBuffer
+import java.nio.LongBuffer
+import kotlin.math.exp
+import kotlin.math.ln
+import kotlin.math.max
+
+/**
+ * Parakeet TDT 0.6B v3 (int8 ONNX: encoder / decoder / joiner) run directly with onnxruntime.
+ * Port of spikes/hearing-eval/onnx_scorer.py: free greedy transcription, and exact
+ * log P(sentence | audio) for candidate scoring (TDT forward algorithm over all timings).
+ */
+class Parakeet(dir: File, threads: Int) : AutoCloseable {
+  companion object {
+    const val VOCAB = 8192
+    const val BLANK = VOCAB
+    private const val JOINT = VOCAB + 1 + 5 // 8192 pieces + blank + 5 durations
+    private const val ENC_DIM = 1024
+    private const val PRED_DIM = 640
+    private val DURATIONS = intArrayOf(0, 1, 2, 3, 4)
+  }
+
+  private val env = OrtEnvironment.getEnvironment()
+  private val opts = OrtSession.SessionOptions().apply { setIntraOpNumThreads(threads) }
+  private val encoder = env.createSession(File(dir, "encoder.int8.onnx").absolutePath, opts)
+  private val decoder = env.createSession(File(dir, "decoder.int8.onnx").absolutePath, opts)
+  private val joiner = env.createSession(File(dir, "joiner.int8.onnx").absolutePath, opts)
+  val tokenizer = BpeTokenizer(File(dir, "bpe.vocab"))
+
+  /** Encoder output, laid out (1024, T) row-major. */
+  class Encoded(val data: FloatArray, val frames: Int)
+
+  fun encode(audio: FloatArray): Encoded {
+    val (feats, t) = ParakeetFeatures.compute(audio)
+    OnnxTensor.createTensor(env, FloatBuffer.wrap(feats), longArrayOf(1, ParakeetFeatures.N_MELS.toLong(), t.toLong())).use { x ->
+      OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(t.toLong())), longArrayOf(1)).use { len ->
+        encoder.run(mapOf("audio_signal" to x, "length" to len)).use { r ->
+          val out = r.get("outputs").get() as OnnxTensor
+          val shape = out.info.shape // (1, 1024, T')
+          val buf = out.floatBuffer
+          return Encoded(FloatArray(buf.remaining()).also { buf.get(it) }, shape[2].toInt())
+        }
+      }
+    }
+  }
+
+  private class DecState(val out: FloatArray, val len: Int, val h: FloatArray, val c: FloatArray)
+
+  /** Prediction network over `tokens`; outputs laid out (640, len). */
+  private fun decode(tokens: IntArray, prev: DecState?): DecState {
+    val h0 = prev?.h ?: FloatArray(2 * PRED_DIM)
+    val c0 = prev?.c ?: FloatArray(2 * PRED_DIM)
+    val inputs = mapOf(
+      "targets" to OnnxTensor.createTensor(env, IntBuffer.wrap(tokens), longArrayOf(1, tokens.size.toLong())),
+      "target_length" to OnnxTensor.createTensor(env, IntBuffer.wrap(intArrayOf(tokens.size)), longArrayOf(1)),
+      "states.1" to OnnxTensor.createTensor(env, FloatBuffer.wrap(h0), longArrayOf(2, 1, PRED_DIM.toLong())),
+      "onnx::Slice_3" to OnnxTensor.createTensor(env, FloatBuffer.wrap(c0), longArrayOf(2, 1, PRED_DIM.toLong())),
+    )
+    try {
+      decoder.run(inputs).use { r ->
+        fun floats(name: String): FloatArray {
+          val b = (r.get(name).get() as OnnxTensor).floatBuffer
+          return FloatArray(b.remaining()).also { b.get(it) }
+        }
+        return DecState(floats("outputs"), tokens.size, floats("states"), floats("162"))
+      }
+    } finally {
+      inputs.values.forEach { it.close() }
+    }
+  }
+
+  /** Joiner over encoder frames [t0, t0+tn) and all decoder positions; returns (tn, U, 8198) row-major. */
+  private fun joint(enc: Encoded, t0: Int, tn: Int, dec: DecState): FloatArray {
+    val e = FloatArray(ENC_DIM * tn)
+    for (c in 0 until ENC_DIM) System.arraycopy(enc.data, c * enc.frames + t0, e, c * tn, tn)
+    OnnxTensor.createTensor(env, FloatBuffer.wrap(e), longArrayOf(1, ENC_DIM.toLong(), tn.toLong())).use { et ->
+      OnnxTensor.createTensor(env, FloatBuffer.wrap(dec.out), longArrayOf(1, PRED_DIM.toLong(), dec.len.toLong())).use { dt ->
+        joiner.run(mapOf("encoder_outputs" to et, "decoder_outputs" to dt)).use { r ->
+          val b = (r.get(0) as OnnxTensor).floatBuffer
+          return FloatArray(b.remaining()).also { b.get(it) }
+        }
+      }
+    }
+  }
+
+  /** Free greedy TDT decoding (same rule as parakeet-mlx decode_greedy). */
+  fun greedy(enc: Encoded): String {
+    var dec = decode(intArrayOf(BLANK), null)
+    val tokens = ArrayList<Int>()
+    var t = 0
+    var stuck = 0
+    while (t < enc.frames) {
+      val j = joint(enc, t, 1, dec)
+      var tok = 0
+      for (k in 1..BLANK) if (j[k] > j[tok]) tok = k
+      var di = 0
+      for (k in 1 until DURATIONS.size) if (j[BLANK + 1 + k] > j[BLANK + 1 + di]) di = k
+      if (tok != BLANK) {
+        tokens.add(tok)
+        dec = decode(intArrayOf(tok), dec)
+      }
+      t += DURATIONS[di]
+      stuck = if (DURATIONS[di] == 0) stuck + 1 else 0
+      if (stuck >= 10) { t += 1; stuck = 0 }
+    }
+    return tokenizer.decode(tokens)
+  }
+
+  private fun logAdd(a: Double, b: Double): Double {
+    if (a == Double.NEGATIVE_INFINITY) return b
+    if (b == Double.NEGATIVE_INFINITY) return a
+    val m = max(a, b)
+    return m + ln(exp(a - m) + exp(b - m))
+  }
+
+  /** Exact log P(text | audio) summed over every token/duration path (TDT forward algorithm). */
+  fun logProb(enc: Encoded, text: String): Double {
+    val ys = tokenizer.encode(text)
+    val U = ys.size
+    val dec = decode(intArrayOf(BLANK) + ys, null)
+    val T = enc.frames
+    val j = joint(enc, 0, T, dec) // (T, U+1, JOINT)
+    // Per (t,u): log-softmax normalisers for the token block and the duration block.
+    val blankLp = Array(T) { DoubleArray(U + 1) }
+    val tokLp = Array(T) { DoubleArray(U + 1) }
+    val durLp = Array(T) { Array(U + 1) { DoubleArray(DURATIONS.size) } }
+    for (t in 0 until T) for (u in 0..U) {
+      val base = (t * (U + 1) + u) * JOINT
+      var m = Double.NEGATIVE_INFINITY
+      for (k in 0..BLANK) m = max(m, j[base + k].toDouble())
+      var s = 0.0
+      for (k in 0..BLANK) s += exp(j[base + k] - m)
+      val norm = m + ln(s)
+      blankLp[t][u] = j[base + BLANK] - norm
+      if (u < U) tokLp[t][u] = j[base + ys[u]] - norm
+      var dm = Double.NEGATIVE_INFINITY
+      for (k in DURATIONS.indices) dm = max(dm, j[base + BLANK + 1 + k].toDouble())
+      var ds = 0.0
+      for (k in DURATIONS.indices) ds += exp(j[base + BLANK + 1 + k] - dm)
+      val dnorm = dm + ln(ds)
+      for (k in DURATIONS.indices) durLp[t][u][k] = j[base + BLANK + 1 + k] - dnorm
+    }
+    val alpha = Array(T + 1) { DoubleArray(U + 1) { Double.NEGATIVE_INFINITY } }
+    alpha[0][0] = 0.0
+    for (t in 0 until T) for (u in 0..U) {
+      val a = alpha[t][u]
+      if (a == Double.NEGATIVE_INFINITY) continue
+      for (di in DURATIONS.indices) {
+        val d = DURATIONS[di]
+        val nt = minOf(t + d, T)
+        if (d > 0) alpha[nt][u] = logAdd(alpha[nt][u], a + blankLp[t][u] + durLp[t][u][di])
+        if (u < U) alpha[nt][u + 1] = logAdd(alpha[nt][u + 1], a + tokLp[t][u] + durLp[t][u][di])
+      }
+    }
+    return alpha[T][U]
+  }
+
+  override fun close() {
+    encoder.close(); decoder.close(); joiner.close(); opts.close()
+  }
+}
