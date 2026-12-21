@@ -1,0 +1,108 @@
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import { ITEMS, TOPICS } from '../../src/content/packs';
+import { getStates, openLearner } from '../../src/db/learner';
+import { displayEn, displayPt } from '../../src/learn/display';
+import { topicsLine } from '../../src/learn/library';
+import type { Item, ItemStates } from '../../src/learn/types';
+import { Dots, SKILL_ROWS, wrongNote } from '../../src/ui/Dots';
+import { HearIt } from '../../src/ui/HearIt';
+
+type EntryRecord = { kind: 'loading' } | { kind: 'ready'; states: ItemStates } | { kind: 'error'; message: string };
+
+/** What TTS reads: the displayed Portuguese, but never the written-out "o/a" of an mf noun. */
+function spoken(item: Item): string {
+  const shown = displayPt(item);
+  return shown.startsWith('o/a ') ? item.pt : shown;
+}
+
+/**
+ * Word entry: the Portuguese, its English, its topics, ▶︎ Hear it, the dots per skill with the
+ * recorded mistakes, and Practise this word. Opening it does not add the item to Mine.
+ */
+export default function WordEntry() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const item = ITEMS.find((i) => i.id === id);
+  const [record, setRecord] = useState<EntryRecord>({ kind: 'loading' });
+
+  useFocusEffect(
+    useCallback(() => {
+      let live = true;
+      setRecord({ kind: 'loading' });
+      (async () => {
+        try {
+          const db = await openLearner();
+          const states = (await getStates(db)).get(id) ?? {};
+          if (live) setRecord({ kind: 'ready', states });
+        } catch (e) {
+          if (live) setRecord({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
+        }
+      })();
+      return () => {
+        live = false;
+      };
+    }, [id]),
+  );
+
+  if (item === undefined) {
+    return (
+      <View style={styles.screen}>
+        <Text style={styles.error}>{`No word with id "${id}" in this version of dizla.`}</Text>
+      </View>
+    );
+  }
+
+  return (
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+      <Text style={styles.big}>{displayPt(item)}</Text>
+      <Text style={styles.en}>{displayEn(item)}</Text>
+      <Text style={styles.muted}>{topicsLine(item.topicIds, TOPICS)}</Text>
+
+      <HearIt text={spoken(item)} />
+
+      <Text style={[styles.muted, styles.heading]}>How well you know it</Text>
+      {record.kind === 'error' && <Text style={styles.error}>{record.message}</Text>}
+      {record.kind === 'ready' &&
+        SKILL_ROWS.map(({ skill, label }) => {
+          const state = record.states[skill];
+          const note = wrongNote(skill, state?.lastWrong);
+          return (
+            <View key={skill} style={styles.row}>
+              <Text style={styles.rowLabel}>{label}</Text>
+              <View style={styles.rowRight}>
+                <Dots level={state?.level ?? 0} />
+                {note !== null && <Text style={styles.note}>{note}</Text>}
+              </View>
+            </View>
+          );
+        })}
+
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.navigate({ pathname: '/exercise/vocab', params: { item: item.id } })}
+        style={({ pressed }) => [styles.act, pressed && styles.pressed]}
+      >
+        <Text style={styles.actText}>Practise this word</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: '#fff' },
+  content: { padding: 16 },
+  big: { fontSize: 30, fontWeight: '700', marginTop: 4, color: '#111' },
+  en: { fontSize: 18, marginTop: 2, marginBottom: 10, color: '#111' },
+  muted: { color: '#777', fontSize: 13 },
+  heading: { marginTop: 18, marginBottom: 2 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
+  rowLabel: { fontSize: 15, color: '#111' },
+  rowRight: { alignItems: 'flex-end', flexShrink: 1, marginLeft: 12 },
+  note: { color: '#777', fontSize: 13, marginTop: 2 },
+  act: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, padding: 12, marginTop: 18 },
+  pressed: { backgroundColor: '#f3faf6' },
+  actText: { fontSize: 16 },
+  error: { color: '#b00020', fontSize: 15, padding: 16 },
+});

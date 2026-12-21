@@ -1,0 +1,182 @@
+import { act, fireEvent, renderRouter, screen, testRouter } from 'expo-router/testing-library';
+
+import RootLayout from '../../app/_layout';
+import Home from '../../app/index';
+import Activities from '../../app/activities/index';
+import Topics from '../../app/topics/index';
+import Library from '../../app/library/index';
+import Word from '../../app/word/[id]';
+import Vocab from '../../app/exercise/vocab';
+import { ITEMS } from '../content/packs';
+import { nodeDb } from '../db/__fixtures__/nodeDb';
+import { getMine, initLearner, markMet, openLearner, saveGrade } from '../db/learner';
+import VoiceLab from '../../modules/voice-lab/src/VoiceLabModule';
+
+jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
+jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), openLearner: jest.fn() }));
+jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
+jest.mock('../../modules/voice-lab/src/VoiceLabModule', () => ({
+  __esModule: true,
+  default: {
+    configureAudio: jest.fn(async () => {}),
+    getVoiceDetails: jest.fn(async () => []),
+    speakSsml: jest.fn(async () => {}),
+    stop: jest.fn(async () => {}),
+    openInstallVoiceData: jest.fn(async () => {}),
+    addListener: jest.fn(() => ({ remove: jest.fn() })),
+  },
+}));
+
+const routes = {
+  _layout: RootLayout,
+  index: Home,
+  'activities/index': Activities,
+  'topics/index': Topics,
+  'library/index': Library,
+  'word/[id]': Word,
+  'exercise/vocab': Vocab,
+};
+
+const EMENTA = ITEMS.find((i) => i.pt === 'a ementa')!;
+const PEDIR = ITEMS.find((i) => i.pt === 'pedir')!;
+const PHRASE = ITEMS.find((i) => i.pt === 'a conta, por favor')!;
+
+let db: ReturnType<typeof nodeDb>;
+
+beforeEach(async () => {
+  db = nodeDb();
+  await initLearner(db);
+  (openLearner as jest.Mock).mockResolvedValue(db);
+  jest.clearAllMocks();
+  (openLearner as jest.Mock).mockResolvedValue(db);
+});
+
+describe('Library', () => {
+  it('says so when Mine is empty', async () => {
+    await renderRouter(routes, { initialUrl: '/library' });
+    expect(await screen.findByText('Nothing here yet. Words appear once an activity shows them to you.')).toBeTruthy();
+    expect(screen.getByPlaceholderText('Search English or Portuguese')).toBeTruthy();
+  });
+
+  it('lists Mine with English, the ● marker on weak items, and filters by chip, topic and search', async () => {
+    await markMet(db, EMENTA.id, 1);
+    await markMet(db, PEDIR.id, 2);
+    await markMet(db, PHRASE.id, 3);
+    for (const skill of ['hear', 'say', 'understand'] as const) {
+      await saveGrade(db, PEDIR.id, skill, { level: 3, due: 0 }, { at: 1, correct: true });
+    }
+    await renderRouter(routes, { initialUrl: '/library' });
+
+    expect(await screen.findByText('a ementa')).toBeTruthy();
+    expect(screen.getByText('the menu')).toBeTruthy();
+    expect(screen.getByText('pedir')).toBeTruthy();
+    expect(screen.getByText('a conta, por favor')).toBeTruthy();
+    // a ementa and the phrase are unpractised (weak); pedir is at level 3 everywhere.
+    expect(screen.getAllByLabelText('needs practice')).toHaveLength(2);
+
+    await act(async () => fireEvent.press(screen.getByText('Verb')));
+    expect(screen.queryByText('a ementa')).toBeNull();
+    expect(screen.getByText('pedir')).toBeTruthy();
+
+    await act(async () => fireEvent.press(screen.getByText('Other')));
+    expect(screen.getByText('a conta, por favor')).toBeTruthy();
+    expect(screen.queryByText('pedir')).toBeNull();
+
+    await act(async () => fireEvent.press(screen.getByText('All')));
+    await act(async () => fireEvent.changeText(screen.getByPlaceholderText('Search English or Portuguese'), 'menu'));
+    expect(screen.getByText('a ementa')).toBeTruthy();
+    expect(screen.queryByText('pedir')).toBeNull();
+
+    await act(async () => fireEvent.changeText(screen.getByPlaceholderText('Search English or Portuguese'), ''));
+    await act(async () => fireEvent.press(screen.getByText('Topic ▾')));
+    await act(async () => fireEvent.press(screen.getByText('Getting around')));
+    expect(screen.getByText('No words match.')).toBeTruthy();
+  });
+
+  it('opens a word entry when a row is tapped', async () => {
+    await markMet(db, EMENTA.id, 1);
+    await renderRouter(routes, { initialUrl: '/library' });
+    await act(async () => fireEvent.press(await screen.findByText('a ementa')));
+    expect(screen).toHavePathname(`/word/${EMENTA.id}`);
+  });
+
+  it('names saved words that are no longer in any topic, rather than dropping them', async () => {
+    await markMet(db, EMENTA.id, 1);
+    await markMet(db, 'o-renamed-word', 2);
+    await renderRouter(routes, { initialUrl: '/library' });
+    expect(await screen.findByText("1 saved word is not in this version's topics: o-renamed-word")).toBeTruthy();
+    expect(screen.getByText('a ementa')).toBeTruthy();
+  });
+
+  it('shows a loud error when the learner database cannot open', async () => {
+    (openLearner as jest.Mock).mockRejectedValue(new Error('Could not open your learning data (learner.db): disk full'));
+    await renderRouter(routes, { initialUrl: '/library' });
+    expect(await screen.findByText(/Could not open your learning data \(learner\.db\): disk full/)).toBeTruthy();
+  });
+});
+
+describe('Word entry', () => {
+  it('shows a real pack item: Portuguese, English, topics, Hear it and dots', async () => {
+    expect(EMENTA.id).toBe('a-ementa');
+    await renderRouter(routes, { initialUrl: '/word/a-ementa' });
+    expect(await screen.findByText('a ementa')).toBeTruthy();
+    expect(screen.getByText('the menu')).toBeTruthy();
+    expect(screen.getByText('in topic: At the restaurant')).toBeTruthy();
+    expect(screen.getByText('▶︎ Hear it')).toBeTruthy();
+    expect(screen.getByText('How well you know it')).toBeTruthy();
+    expect(await screen.findByText('Hearing it')).toBeTruthy();
+    expect(screen.getByText('Saying it')).toBeTruthy();
+    expect(screen.getByText('Understanding it')).toBeTruthy();
+    expect(screen.getAllByText('○○○○')).toHaveLength(3);
+    expect(screen.getByText('Practise this word')).toBeTruthy();
+  });
+
+  it('does not add the item to Mine when opened', async () => {
+    await renderRouter(routes, { initialUrl: '/word/a-ementa' });
+    await screen.findByText('Hearing it');
+    expect(await getMine(db)).toEqual(new Set());
+  });
+
+  it('shows levels and the recorded mistakes', async () => {
+    await saveGrade(db, EMENTA.id, 'hear', { level: 3, due: 0, lastWrong: 'the many' }, { at: 1, correct: false });
+    await saveGrade(db, EMENTA.id, 'say', { level: 1, due: 0, lastWrong: 'a imenta' }, { at: 1, correct: false });
+    await renderRouter(routes, { initialUrl: '/word/a-ementa' });
+    expect(await screen.findByText('●●●○')).toBeTruthy();
+    expect(screen.getByText('you typed "the many"')).toBeTruthy();
+    expect(screen.getByText('●○○○')).toBeTruthy();
+    expect(screen.getByText('you said "a imenta"')).toBeTruthy();
+  });
+
+  it('says so for an id that is not in any topic', async () => {
+    await renderRouter(routes, { initialUrl: '/word/no-such-word' });
+    expect(await screen.findByText('No word with id "no-such-word" in this version of dizla.')).toBeTruthy();
+  });
+
+  it('shows "No pt-PT voice installed" and Install voice when there is no voice', async () => {
+    await renderRouter(routes, { initialUrl: '/word/a-ementa' });
+    await act(async () => fireEvent.press(await screen.findByText('▶︎ Hear it')));
+    expect(await screen.findByText('No pt-PT voice installed')).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByText('Install voice')));
+    expect(VoiceLab.openInstallVoiceData).toHaveBeenCalledTimes(1);
+    expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
+  });
+
+  it('Practise this word opens a 1-item Vocab round', async () => {
+    await renderRouter(routes, { initialUrl: '/word/a-ementa' });
+    await act(async () => fireEvent.press(await screen.findByText('Practise this word')));
+    expect(screen).toHavePathname('/exercise/vocab');
+    expect(screen).toHaveSearchParams({ item: 'a-ementa' });
+    expect(screen.getByText(/Vocab isn't built yet/)).toBeTruthy();
+    expect(screen.getByText(/a-ementa/)).toBeTruthy();
+  });
+
+  it('has Back to where it was opened from, and ⌂ to Home', async () => {
+    await renderRouter(routes, { initialUrl: '/library' });
+    await testRouter.navigate('/word/a-ementa');
+    await act(async () => fireEvent.press(await screen.findByLabelText('Back')));
+    expect(screen).toHavePathname('/library');
+    await testRouter.navigate('/word/a-ementa');
+    await act(async () => fireEvent.press(await screen.findByLabelText('Home')));
+    expect(screen).toHavePathname('/');
+  });
+});

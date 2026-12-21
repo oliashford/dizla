@@ -1,25 +1,10 @@
-import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { logDictionaryCheck } from '../src/db/devCheck';
 import { HIDDEN_ROUTES } from '../src/navigation';
-
-/** ⌂ at the top left of each tab's main screen: back to Home. */
-function HomeButton() {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel="Home"
-      hitSlop={12}
-      onPress={() => router.navigate('/')}
-      style={styles.home}
-    >
-      <Text style={styles.homeText}>⌂</Text>
-    </Pressable>
-  );
-}
+import { DetailNav, HomeButton } from '../src/ui/HeaderButtons';
 
 export default function RootLayout() {
   useEffect(() => {
@@ -43,14 +28,13 @@ export default function RootLayout() {
         options={{ title: 'Library', tabBarLabel: 'Library', headerLeft: () => <HomeButton /> }}
       />
       {HIDDEN_ROUTES.map((name) => (
-        <Tabs.Screen key={name} name={name} options={{ href: null }} />
+        // Detail screens: no tab; Back + ⌂ in the header; each screen sets its own title.
+        <Tabs.Screen key={name} name={name} options={{ href: null, title: '', headerLeft: () => <DetailNav /> }} />
       ))}
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  home: { paddingHorizontal: 16 },
-  homeText: { fontSize: 24 },
   tabLabel: { fontSize: 14 },
 });
