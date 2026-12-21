@@ -1,5 +1,5 @@
 {
-  "name": "app",
+  "name": "dizla",
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
@@ -21,6 +21,7 @@
     "react-native-screens": "~4.31.0"
   },
   "devDependencies": {
+    "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
     "jest-expo": "~58.0.17",

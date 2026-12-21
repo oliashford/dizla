@@ -13,22 +13,54 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 // Phase 0 hearing test (dizla-99w, dizla-9rk): offline Parakeet TDT 0.6B v3 (int8 ONNX) run with
 // onnxruntime by our own code (Parakeet.kt): free transcription plus candidate scoring.
-// Model files come unpacked from the sherpa-onnx Hugging Face mirror; sizes are the ones
-// verified on the Mac, so a truncated or changed download fails loudly instead of loading.
+// Model files come unpacked from the sherpa-onnx Hugging Face mirror, pinned to one commit.
+// Each file's size and SHA-256 are the ones tested on the Pixel: a truncated, changed or
+// tampered download fails loudly instead of loading. A verified file gets a "<name>.sha256"
+// marker so load() doesn't re-hash 650 MB every time; a file without a matching marker
+// counts as missing.
 private const val MODEL_NAME = "parakeet-tdt-0.6b-v3-int8"
 private const val MODEL_BASE =
-  "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/"
+  "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0/"
+
+private data class ModelFile(val size: Long, val sha256: String)
+
 private val MODEL_FILES = linkedMapOf(
-  "tokens.txt" to 93_939L,
-  "bpe.vocab" to 117_408L,
-  "decoder.int8.onnx" to 11_845_274L,
-  "joiner.int8.onnx" to 6_355_277L,
-  "encoder.int8.onnx" to 653_312_901L,
+  "tokens.txt" to ModelFile(93_939L, "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d"),
+  "bpe.vocab" to ModelFile(117_408L, "41d5e71b3591642eff088151efd7acd4e750124cc0054c8ba9fa3245187a4804"),
+  "decoder.int8.onnx" to ModelFile(11_845_274L, "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5"),
+  "joiner.int8.onnx" to ModelFile(6_355_277L, "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98"),
+  "encoder.int8.onnx" to ModelFile(653_312_901L, "269c3819b33395c9a85b68afa6378d76cb52ccb2f38cb9e657285c23e0a1ebe8"),
 )
+
+private val TOTAL_BYTES = MODEL_FILES.values.sumOf { it.size }
+
+/** Streams the file through SHA-256; returns lowercase hex. */
+private fun sha256Of(file: File): String {
+  val md = MessageDigest.getInstance("SHA-256")
+  file.inputStream().use { input ->
+    val buf = ByteArray(1 shl 16)
+    while (true) {
+      val n = input.read(buf)
+      if (n < 0) break
+      md.update(buf, 0, n)
+    }
+  }
+  return md.digest().joinToString("") { "%02x".format(it) }
+}
+
+private fun markerFor(target: File) = File(target.parentFile, "${target.name}.sha256")
+
+/** True only if the file has the expected size and a marker recording the expected hash. */
+private fun isVerified(target: File, spec: ModelFile): Boolean {
+  if (!target.exists() || target.length() != spec.size) return false
+  val marker = markerFor(target)
+  return marker.exists() && marker.readText().trim() == spec.sha256
+}
 
 class HearingModule : Module() {
   // One thread for load + decode so calls never overlap; downloads get their own thread.
@@ -41,8 +73,9 @@ class HearingModule : Module() {
     return File(ctx.filesDir, "asr/$MODEL_NAME")
   }
 
+  /** Files that aren't present with the right size and a matching hash marker. */
   private fun missingFiles(dir: File): List<String> =
-    MODEL_FILES.filter { (name, size) -> File(dir, name).let { !it.exists() || it.length() != size } }.keys.toList()
+    MODEL_FILES.filter { (name, spec) -> !isVerified(File(dir, name), spec) }.keys.toList()
 
   /** Resident and peak memory of this process, in MB, from /proc/self/status. */
   private fun memoryMb(): Pair<Double, Double> {
@@ -56,13 +89,39 @@ class HearingModule : Module() {
     return rss to hwm
   }
 
+  /**
+   * A file with the right size but no matching marker (an install from before markers, or a
+   * crash between rename and marker write) is hashed once here. If it matches, the marker is
+   * written and the file is kept; if not, it is deleted so it gets downloaded again.
+   */
+  private fun reverifyExisting(target: File, spec: ModelFile): Boolean {
+    if (isVerified(target, spec)) return true
+    val marker = markerFor(target)
+    if (!target.exists() || target.length() != spec.size) {
+      marker.delete()
+      return false
+    }
+    val actual = sha256Of(target)
+    if (actual == spec.sha256) {
+      marker.writeText(actual)
+      return true
+    }
+    target.delete()
+    marker.delete()
+    return false
+  }
+
   private fun download(dir: File) {
-    dir.mkdirs()
-    val total = MODEL_FILES.values.sum()
-    var doneBefore = MODEL_FILES.filter { (n, s) -> File(dir, n).length() == s }.values.sum()
-    for ((name, size) in MODEL_FILES) {
+    if (!dir.isDirectory && !dir.mkdirs()) throw CodedException("DownloadFailed", "could not create ${dir.absolutePath}", null)
+    val total = TOTAL_BYTES
+    var doneBefore = 0L
+    for ((name, spec) in MODEL_FILES) {
+      val size = spec.size
       val target = File(dir, name)
-      if (target.exists() && target.length() == size) continue
+      if (reverifyExisting(target, spec)) {
+        doneBefore += size
+        continue
+      }
       val part = File(dir, "$name.part")
       part.delete()
       val conn = URL(MODEL_BASE + name).openConnection() as HttpURLConnection
@@ -97,9 +156,18 @@ class HearingModule : Module() {
         conn.disconnect()
       }
       if (part.length() != size) {
-        throw CodedException("DownloadFailed", "$name: got ${part.length()} bytes, expected $size", null)
+        val got = part.length()
+        part.delete()
+        throw CodedException("DownloadFailed", "$name: got $got bytes, expected $size", null)
       }
+      val actual = sha256Of(part)
+      if (actual != spec.sha256) {
+        part.delete()
+        throw CodedException("ChecksumMismatch", "$name: SHA-256 expected ${spec.sha256}, got $actual", null)
+      }
+      markerFor(target).delete()
       if (!part.renameTo(target)) throw CodedException("DownloadFailed", "$name: could not rename .part file", null)
+      markerFor(target).writeText(actual)
       doneBefore += size
     }
     sendEvent("onDownloadProgress", Bundle().apply {
@@ -164,7 +232,7 @@ class HearingModule : Module() {
         "missing" to missing,
         "ready" to missing.isEmpty(),
         "loaded" to (model != null),
-        "totalBytes" to MODEL_FILES.values.sum().toDouble(),
+        "totalBytes" to TOTAL_BYTES.toDouble(),
       )
     }
 
@@ -193,7 +261,8 @@ class HearingModule : Module() {
         try {
           val dir = modelDir()
           val missing = missingFiles(dir)
-          if (missing.isNotEmpty()) throw CodedException("ModelMissing", "Missing or incomplete: $missing", null)
+          // Size + hash marker must match for every file before any ONNX session is created.
+          if (missing.isNotEmpty()) throw CodedException("ModelMissing", "Missing, incomplete or unverified: $missing", null)
           model?.close()
           model = null
           val t0 = SystemClock.elapsedRealtime()

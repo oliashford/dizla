@@ -2,6 +2,8 @@ import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { HIDDEN_ROUTES } from '../src/navigation';
+
 /** ⌂ at the top left of each tab's main screen: back to Home. */
 function HomeButton() {
   return (
@@ -19,7 +21,7 @@ function HomeButton() {
 
 export default function RootLayout() {
   return (
-    <Tabs screenOptions={{ tabBarIconStyle: { display: 'none' }, tabBarLabelStyle: styles.tabLabel }}>
+    <Tabs backBehavior="fullHistory" screenOptions={{ tabBarIconStyle: { display: 'none' }, tabBarLabelStyle: styles.tabLabel }}>
       {/* Home keeps the tab bar but has no tab of its own, so no tab is lit there. */}
       <Tabs.Screen name="index" options={{ href: null, title: 'dizla' }} />
       <Tabs.Screen
@@ -34,6 +36,9 @@ export default function RootLayout() {
         name="library/index"
         options={{ title: 'Library', tabBarLabel: 'Library', headerLeft: () => <HomeButton /> }}
       />
+      {HIDDEN_ROUTES.map((name) => (
+        <Tabs.Screen key={name} name={name} options={{ href: null }} />
+      ))}
     </Tabs>
   );
 }
