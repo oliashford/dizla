@@ -104,6 +104,62 @@ describe('matchesMeaning (apostrophes)', () => {
   });
 });
 
+describe('matchesMeaning (ruling 33c)', () => {
+  const find = (pt: string) => {
+    const i = ITEMS.find((x) => x.pt === pt);
+    if (!i) throw new Error(`pack item missing: ${pt}`);
+    return i;
+  };
+  const phrase = (en: string) => item('x', [en], { kind: 'phrase', pos: 'other' });
+  it('"please" is a stopword', () => {
+    expect(STOPWORDS.has('please')).toBe(true);
+    expect(matchesMeaning('please', phrase('the bill, please'))).toBe(false);
+  });
+  it('words: comma and semicolon glosses are separate senses', () => {
+    const leave = item('partir', ['to leave, depart']);
+    expect(matchesMeaning('leave', leave)).toBe(true);
+    expect(matchesMeaning('depart', leave)).toBe(true);
+    expect(matchesMeaning('leave depart', leave)).toBe(false);
+    expect(matchesMeaning('x', item('y', ['big; large']))).toBe(false);
+    expect(matchesMeaning('large', item('y', ['big; large']))).toBe(true);
+  });
+  it('words: commas inside parentheses do not split', () => {
+    const stop = find('a paragem');
+    expect(matchesMeaning('stop', stop)).toBe(true);
+    expect(matchesMeaning('tram', stop)).toBe(false);
+    expect(matchesMeaning('stop bus', stop)).toBe(false);
+  });
+  it('phrases: extra typed words allowed, all gloss words required', () => {
+    const bill = phrase('the bill, please');
+    expect(matchesMeaning('bill', bill)).toBe(true);
+    expect(matchesMeaning('the bill please', bill)).toBe(true);
+    expect(matchesMeaning('can I have the bill', bill)).toBe(true);
+    const table = phrase('a table for two, please');
+    expect(matchesMeaning('table for two', table)).toBe(true);
+    expect(matchesMeaning('table', table)).toBe(false);
+    expect(matchesMeaning('two', table)).toBe(false);
+  });
+  it('phrases: clitics are dropped', () => {
+    const stop = phrase("where's the bus stop?");
+    expect(matchesMeaning('where is the bus stop', stop)).toBe(true);
+    expect(matchesMeaning("where's the bus stop?", stop)).toBe(true);
+    expect(matchesMeaning('bus stop', stop)).toBe(false);
+    const like = phrase("I'd like a coffee");
+    expect(matchesMeaning('i would like a coffee', like)).toBe(true);
+    expect(matchesMeaning('like a coffee', like)).toBe(false);
+    expect(matchesMeaning("I'm watching the match", phrase("I'm watching the match"))).toBe(true);
+    expect(matchesMeaning('i am watching the match', phrase("I'm watching the match"))).toBe(true);
+  });
+  it('phrases: plurals tolerated, a lone stopword is false', () => {
+    expect(matchesMeaning('bills', phrase('the bill, please'))).toBe(true);
+    expect(matchesMeaning('the', phrase('the bill, please'))).toBe(false);
+  });
+  it('real pack phrases', () => {
+    expect(matchesMeaning('bill', find('a conta, por favor'))).toBe(true);
+    expect(matchesMeaning('please', find('a conta, por favor'))).toBe(false);
+  });
+});
+
 describe('matchesMeaning (false positives)', () => {
   it('a single stopword is false', () => {
     for (const w of ['the', 'a', 'an', 'to', 'of', 'and', 'or']) {
