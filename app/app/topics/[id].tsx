@@ -10,6 +10,7 @@ import { metCount, topicItems } from '../../src/learn/topics';
 import { setCurrentTopic } from '../../src/state/currentTopic';
 import { Chip } from '../../src/ui/Chip';
 import { dbErrorText } from '../../src/ui/errors';
+import { startToken } from '../../src/navigation';
 
 type Data = { kind: 'loading' } | { kind: 'ready'; mine: Set<string> } | { kind: 'error'; message: string };
 
@@ -72,7 +73,7 @@ export default function TopicPage() {
           <Chip
             key={a.id}
             label={a.label}
-            onPress={() => router.navigate({ pathname: `/exercise/${a.id}`, params: { topic: topic.id } })}
+            onPress={() => router.navigate({ pathname: `/exercise/${a.id}`, params: { topic: topic.id, go: startToken() } })}
           />
         ))}
       </View>

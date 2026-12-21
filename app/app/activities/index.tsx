@@ -9,6 +9,7 @@ import { getCurrentTopic, setCurrentTopic } from '../../src/state/currentTopic';
 import { Chip } from '../../src/ui/Chip';
 import { ContinueSlot, useSavedRound } from '../../src/ui/ContinueCard';
 import { dbErrorText } from '../../src/ui/errors';
+import { startToken } from '../../src/navigation';
 
 type Data = { kind: 'loading' } | { kind: 'ready'; topic: string } | { kind: 'error'; message: string };
 
@@ -86,7 +87,7 @@ export default function Activities() {
         <Pressable
           key={a.id}
           accessibilityRole="button"
-          onPress={() => router.navigate({ pathname: `/exercise/${a.id}`, params: { topic: data.topic } })}
+          onPress={() => router.navigate({ pathname: `/exercise/${a.id}`, params: { topic: data.topic, go: startToken() } })}
           style={({ pressed }) => [styles.act, pressed && styles.pressed]}
         >
           <Text style={styles.actLabel}>{a.label}</Text>

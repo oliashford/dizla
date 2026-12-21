@@ -997,3 +997,44 @@ describe('Fix round 1', () => {
     expect(attemptCount()).toBe(0);
   });
 });
+
+describe('No surprise rounds (final review M3)', () => {
+  it("Back onto a Speak round another activity replaced shows Start a new round; the other activity's saved round survives", async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await screen.findByText('At the restaurant · card 1 of 10');
+    // An explicit start of Vocab (as from Activities) replaces the saved round.
+    await testRouter.navigate('/exercise/vocab?topic=travel&go=1');
+    await screen.findByText('Getting around · card 1 of 10');
+    const vocab = await savedRound();
+    expect(vocab).toMatchObject({ activity: 'vocab', topicId: 'travel' });
+
+    await act(async () => testRouter.back());
+    expect(await screen.findByText(/no Speak round in progress here/)).toBeTruthy();
+    expect(screen.getByText('Start a new round')).toBeTruthy();
+    expect(screen.queryByTestId('speak-card')).toBeNull();
+    expect(await savedRound()).toEqual(vocab);
+
+    await act(async () => fireEvent.press(screen.getByText('Start a new round')));
+    expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
+    expect(await savedRound()).toMatchObject({ activity: 'speak', topicId: 'restaurant' });
+  });
+
+  it('Back onto a finished Speak round does not deal; an explicit start with the same params does', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/speak?item=a-conta' });
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap("I don't know");
+    await tap('Next');
+    await screen.findByText('Done: 0 of 1 said right');
+    await testRouter.navigate('/exercise/listen?topic=travel&go=2');
+    await screen.findByText('Getting around · card 1 of 10');
+    const listen = await savedRound();
+
+    await act(async () => testRouter.back());
+    expect(await screen.findByText(/no Speak round in progress here/)).toBeTruthy();
+    expect(await savedRound()).toEqual(listen);
+
+    await testRouter.navigate('/exercise/speak?item=a-conta&go=3');
+    expect(await screen.findByText('At the restaurant · card 1 of 1')).toBeTruthy();
+    expect(await savedRound()).toMatchObject({ activity: 'speak', itemIds: [CONTA.id] });
+  });
+});

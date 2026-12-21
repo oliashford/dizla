@@ -192,7 +192,8 @@ describe('Vocab round', () => {
     const first = db.raw.prepare('SELECT item_id, skill FROM attempt ORDER BY id').all() as { item_id: string; skill: string }[];
 
     await testRouter.navigate('/activities');
-    await testRouter.navigate('/exercise/vocab?topic=restaurant');
+    // An explicit start (as from Activities: a fresh go token).
+    await testRouter.navigate('/exercise/vocab?topic=restaurant&go=again');
     await screen.findByText('At the restaurant · card 1 of 10');
     const round2 = await savedRound();
     expect(round2.itemIds).toEqual(first.map((a) => a.item_id));
@@ -239,7 +240,7 @@ describe('Vocab round', () => {
     expect(await screen.findByText('Done: 1 of 1 known')).toBeTruthy();
     await act(async () => fireEvent.press(screen.getByText('Back to Activities')));
     expect(screen).toHavePathname('/activities');
-    await testRouter.navigate('/exercise/vocab?item=a-ementa');
+    await testRouter.navigate('/exercise/vocab?item=a-ementa&go=again');
     expect(await screen.findByText('At the restaurant · card 1 of 1')).toBeTruthy();
     expect(screen.queryByText('Done: 1 of 1 known')).toBeNull();
     expect(await savedRound()).toMatchObject({ itemIds: ['a-ementa'] });

@@ -18,8 +18,12 @@ import { toActivities, type Action, type Message } from './exercise';
  * shows (`face`, reset to `blankFace` on every new card).
  */
 
-/** Route params of an exercise. */
-export type Params = { topic?: string; item?: string; resume?: string };
+/**
+ * Route params of an exercise. `go`: a fresh token on every explicit start (Activities, Topics,
+ * Mixed, Practise, Continue: see navigation.ts startToken); not part of the session key.
+ */
+export type Params = { topic?: string; item?: string; resume?: string; go?: string };
+
 
 export type Card<F> = {
   kind: 'card';
@@ -96,6 +100,9 @@ export function useRound<F>(opts: RoundOptions<F>) {
   const tapsFrom = useRef(0);
   // markMet per card shown (`startedAt:id`): run once when first shown, awaited before grading.
   const met = useRef(new Map<string, Promise<void>>());
+  // The `go` token last acted on, and whether the screen has been focused before (final review M3).
+  const handledGo = useRef<string | undefined>(undefined);
+  const focusedBefore = useRef(false);
   // Answers saved with `stay` (`startedAt:id`): the attempt row, its time, and the skill's state
   // before the card, so `resave` can replace that answer instead of adding one.
   const stayed = useRef(new Map<string, { attemptId: number; at: number; previous: SkillState | undefined }>());
@@ -173,13 +180,26 @@ export function useRound<F>(opts: RoundOptions<F>) {
   );
 
   // On each visit. The screen stays mounted when left (tabs), so (Ruling 31): a round in progress
-  // for these params carries on where the saved round says it is; otherwise the params are acted
-  // on afresh (a finished round's end screen is not shown again).
+  // for these params carries on where the saved round says it is. The params are acted on afresh
+  // (resume or deal) only on an explicit start: the first visit, new params, or a new `go` token.
+  // Back onto a round that is finished or that another round replaced never deals (final review
+  // M3): it offers Start a new round, leaving the saved round alone. A message stays as it is.
   useFocusEffect(
     useCallback(() => {
       let live = true;
       const p: Params = { topic: params.topic, item: params.item, resume: params.resume };
       const cur = sessionRef.current;
+      const explicit = !focusedBefore.current || cur.kind === 'loading' || cur.key !== key || (params.go !== undefined && params.go !== handledGo.current);
+      focusedBefore.current = true;
+      handledGo.current = params.go;
+      const offerNew = (hint: string) =>
+        setSession({
+          kind: 'message',
+          key,
+          text: `There is no ${optsRef.current.name} round in progress here.`,
+          hint,
+          actions: [{ label: 'Start a new round', onPress: () => void begin(p, key, () => true, 'new') }],
+        });
       (async () => {
         if (cur.kind === 'card' && cur.key === key) {
           try {
@@ -195,13 +215,21 @@ export function useRound<F>(opts: RoundOptions<F>) {
             if (live) setSession({ ...cur, problem: dbErrorText(e) });
             return;
           }
+          if (!explicit) {
+            if (live) offerNew('A newer round took its place, and it is kept.');
+            return;
+          }
+        }
+        if (!explicit) {
+          if (live && cur.kind === 'done') offerNew('That round is finished.');
+          return;
         }
         await begin(p, key, () => live);
       })();
       return () => {
         live = false;
       };
-    }, [key, params.topic, params.item, params.resume, begin, setSession]),
+    }, [key, params.topic, params.item, params.resume, params.go, begin, setSession]),
   );
 
   const current = session.kind === 'card' ? session.remaining[0] : null;

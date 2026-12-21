@@ -224,7 +224,7 @@ describe('Word entry', () => {
     await renderRouter(routes, { initialUrl: '/word/a-ementa' });
     await act(async () => fireEvent.press(await screen.findByText('Practise this word')));
     expect(screen).toHavePathname('/exercise/vocab');
-    expect(screen).toHaveSearchParams({ item: 'a-ementa' });
+    expect(screen).toHaveSearchParams({ item: 'a-ementa', go: expect.any(String) });
     expect(await screen.findByText('At the restaurant · card 1 of 1')).toBeTruthy();
   });
 

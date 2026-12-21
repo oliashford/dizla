@@ -7,6 +7,7 @@ import { openLearner } from '../db/learner';
 import { activityInfo, topicLabel } from '../learn/activities';
 import { clearRound, loadRound, type LoadedRound, type ResumedRound } from '../state/round';
 import { dbErrorText } from './errors';
+import { startToken } from '../navigation';
 
 /**
  * The saved round: its activity, its topic and progress as the prototype shows it, "8 of 10"
@@ -22,7 +23,7 @@ export function ContinueCard({ resumed, prefix = false }: { resumed: ResumedRoun
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Continue ${what}, ${progress}`}
-      onPress={() => router.navigate({ pathname: `/exercise/${round.activity}`, params: { topic: round.topicId, resume: '1' } })}
+      onPress={() => router.navigate({ pathname: `/exercise/${round.activity}`, params: { topic: round.topicId, resume: '1', go: startToken() } })}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <Text style={styles.what}>{prefix ? `Continue · ${what}` : what}</Text>

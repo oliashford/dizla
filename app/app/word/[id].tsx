@@ -10,6 +10,7 @@ import type { ItemStates } from '../../src/learn/types';
 import { Dots, SKILL_ROWS, wrongNote } from '../../src/ui/Dots';
 import { HearIt } from '../../src/ui/HearIt';
 import { DB_HELP } from '../../src/ui/messages';
+import { startToken } from '../../src/navigation';
 
 /** `hearHelped`: the latest Listen answer was right only with the word shown (Ruling 43). */
 type EntryRecord = { kind: 'loading' } | { kind: 'ready'; states: ItemStates; hearHelped: boolean } | { kind: 'error'; message: string };
@@ -80,7 +81,7 @@ export default function WordEntry() {
 
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.navigate({ pathname: '/exercise/vocab', params: { item: item.id } })}
+        onPress={() => router.navigate({ pathname: '/exercise/vocab', params: { item: item.id, go: startToken() } })}
         style={({ pressed }) => [styles.act, pressed && styles.pressed]}
       >
         <Text style={styles.actText}>Practise this word</Text>

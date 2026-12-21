@@ -11,3 +11,15 @@ export const HIDDEN_ROUTES: readonly string[] = [
   'exercise/vocab',
   'backup',
 ];
+
+let starts = 0;
+
+/**
+ * A token for an exercise's `go` param, new on every call: marks a navigation as an explicit
+ * start (Activities, Topics, Mixed, Practise, Continue), so the exercise acts on its params even
+ * when they equal the last ones. Back carries no new token, so it never deals (final review M3).
+ */
+export function startToken(): string {
+  starts += 1;
+  return `${Date.now()}-${starts}`;
+}

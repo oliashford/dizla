@@ -126,7 +126,7 @@ describe('Topic page', () => {
     expect(await getKv(db, KV_CURRENT_TOPIC)).toBe('restaurant');
     await act(async () => fireEvent.press(screen.getByText('Speak')));
     expect(screen).toHavePathname('/exercise/speak');
-    expect(screen).toHaveSearchParams({ topic: 'restaurant' });
+    expect(screen).toHaveSearchParams({ topic: 'restaurant', go: expect.any(String) });
     expect(await screen.findByText(/^Speak needs the microphone/)).toBeTruthy();
   });
 
@@ -159,7 +159,7 @@ describe('Activities', () => {
 
     await act(async () => fireEvent.press(screen.getByText('Vocab')));
     expect(screen).toHavePathname('/exercise/vocab');
-    expect(screen).toHaveSearchParams({ topic: 'mixed' });
+    expect(screen).toHaveSearchParams({ topic: 'mixed', go: expect.any(String) });
   });
 
   it('opens Listen for the current topic', async () => {
@@ -169,7 +169,7 @@ describe('Activities', () => {
     );
     await act(async () => fireEvent.press(screen.getByText('Listen')));
     expect(screen).toHavePathname('/exercise/listen');
-    expect(screen).toHaveSearchParams({ topic: TOPICS[0].id });
+    expect(screen).toHaveSearchParams({ topic: TOPICS[0].id, go: expect.any(String) });
     // This file's engine has no pt-PT voice, so Listen shows the panel instead of a card.
     expect(await screen.findByText('No pt-PT voice installed')).toBeTruthy();
   });
@@ -216,7 +216,7 @@ describe('Home', () => {
     expect(screen.getByText('1 of 3')).toBeTruthy();
     await act(async () => fireEvent.press(screen.getByLabelText('Continue Listen · At the restaurant, 1 of 3')));
     expect(screen).toHavePathname('/exercise/listen');
-    expect(screen).toHaveSearchParams({ topic: 'restaurant', resume: '1' });
+    expect(screen).toHaveSearchParams({ topic: 'restaurant', resume: '1', go: expect.any(String) });
   });
 
   it('a finished round is not offered', async () => {
