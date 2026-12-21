@@ -222,7 +222,7 @@ export default function App() {
     <SafeAreaView style={styles.root}>
       <StatusBar style="auto" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.h1}>pt-PT voice test · {Platform.OS} · v5</Text>
+        <Text style={styles.h1}>pt-PT voice test · {Platform.OS} · v6</Text>
         <View style={styles.row}>
           <Button label="Speak" active={screen === 'speak'} onPress={() => setScreen('speak')} />
           <Button label="Record test set" active={screen === 'record'} onPress={() => setScreen('record')} />

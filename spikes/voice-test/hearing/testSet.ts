@@ -62,6 +62,12 @@ export const TEST_SET: TestPhrase[] = [
     correctForm: 'Nós vamos encontrar-nos amanhã.',
     note: 'Brazilian clitic placement and wrong pronoun',
   },
+  // The same five sentences said correctly, so each learner-error phrase has a matched pair (dizla-9rk).
+  { id: 'p21', kind: 'correct', said: 'Eu estou a fazer o jantar agora.', note: 'correct version of p16' },
+  { id: 'p22', kind: 'correct', said: 'O problema é muito grande.', note: 'correct version of p17' },
+  { id: 'p23', kind: 'correct', said: 'Ontem eu fui ao supermercado.', note: 'correct version of p18' },
+  { id: 'p24', kind: 'correct', said: 'Eu estou cansado hoje.', note: 'correct version of p19' },
+  { id: 'p25', kind: 'correct', said: 'Nós vamos encontrar-nos amanhã.', note: 'correct version of p20' },
 ];
 
 export const SPEAKERS = ['oli', 'jo'] as const;
