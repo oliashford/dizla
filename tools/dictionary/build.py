@@ -13,9 +13,20 @@ import unicodedata
 from pathlib import Path
 
 POS_MAP = {"noun": "noun", "verb": "verb", "adj": "adj"}
+# Proper names, affixes and characters are not learner words.
+DROP_POS = {
+    "name", "prefix", "suffix", "infix", "interfix", "circumfix", "affix",
+    "character", "letter", "symbol", "punct",
+}
+# Senses that only point at another word ("alternative form of X").
+POINTER_TAGS = {"alt-of", "misspelling"}
+# ...except these, which are words in their own right for a pt-PT learner:
+# contractions (ao, pela), abbreviations/clippings (Sr., tele) and
+# Portugal-tagged variants (aspeto, brócolos: the pt-PT form itself).
+POINTER_KEEP_TAGS = {"contraction", "abbreviation", "Portugal"}
 SKIP_FORM_TAGS = {"table-tags", "inflection-template", "romanization", "class"}
 MAX_SENSES = 3
-BRACKETS = re.compile(r"\s*\([^)]*\)")
+BRACKET = re.compile(r"\s*\([^()]*\)")  # innermost (...) only; applied until none left
 
 SCHEMA = """
 CREATE TABLE lemma (
@@ -44,12 +55,45 @@ def fold(text: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
 
 
+# Inflection glosses the extract leaves untagged, e.g. every "-aram" entry:
+# "third-person plural preterite/pluperfect indicative of achar".
+INFLECTION_GLOSS = re.compile(r"^(first|second|third)-person (singular|plural)\b.* of \S+$")
+
+
 def is_form_of(sense: dict) -> bool:
-    return "form-of" in (sense.get("tags") or [])
+    if "form-of" in (sense.get("tags") or []):
+        return True
+    glosses = sense.get("glosses") or []
+    return bool(glosses) and bool(INFLECTION_GLOSS.match(glosses[-1]))
+
+
+def is_brazil_tagged(tags: list | None) -> bool:
+    """Brazil-tagged and not also Portugal-tagged."""
+    tags = tags or []
+    return "Brazil" in tags and "Portugal" not in tags
 
 
 def is_brazil(sense: dict) -> bool:
-    return "Brazil" in (sense.get("tags") or [])
+    """Brazil-only by tag, or its display text is about Brazil
+    ("Brazilian Portuguese standard spelling of ...", "a Brazilian dessert")."""
+    return is_brazil_tagged(sense.get("tags")) or "Brazil" in display_sense(sense)
+
+
+def is_pointer(sense: dict) -> bool:
+    """Only points at another word (see POINTER_KEEP_TAGS for exceptions)."""
+    tags = sense.get("tags") or []
+    return bool(POINTER_TAGS.intersection(tags)) and not POINTER_KEEP_TAGS.intersection(tags)
+
+
+def strip_brackets(text: str) -> str:
+    """Remove (...) notes, nested ones included: 'if (a (b) c)' -> 'if'.
+    A bracket left unmatched by a source typo is dropped on its own."""
+    while True:
+        stripped = BRACKET.sub("", text)
+        if stripped == text:
+            break
+        text = stripped
+    return text.replace("(", "").replace(")", "").strip()
 
 
 def display_sense(sense: dict) -> str:
@@ -57,7 +101,7 @@ def display_sense(sense: dict) -> str:
     glosses = sense.get("glosses") or []
     if not glosses:
         return ""
-    return BRACKETS.sub("", glosses[-1]).strip()
+    return strip_brackets(glosses[-1])
 
 
 GENDER_CODES = {
@@ -65,25 +109,41 @@ GENDER_CODES = {
     "m": {"m"}, "m-p": {"m"},
     "f": {"f"}, "f-p": {"f"},
 }
-DROP_QUALIFIERS = ("obsolete", "nonstandard", "rare", "less common")
+DROP_QUALIFIERS = ("obsolete", "nonstandard", "rare", "less common", "proscribed")
 
 
 def _keep_qualifier(qualifier: str) -> bool:
-    q = qualifier.lower()
+    # Commas separate labels inside <...>; "<l:less,common>" means "less common".
+    q = qualifier.lower().replace(",", " ")
     if "brazil" in q and "portugal" not in q:
         return False
     return not any(word in q for word in DROP_QUALIFIERS)
 
 
+def _split_spec(value: str) -> list[str]:
+    """Split on commas outside <...>: 'f,m<l:Brazil,Portugal>' -> ['f', 'm<l:Brazil,Portugal>']."""
+    parts, depth, start = [], 0, 0
+    for i, c in enumerate(value):
+        if c == "<":
+            depth += 1
+        elif c == ">":
+            depth = max(depth - 1, 0)
+        elif c == "," and depth == 0:
+            parts.append(value[start:i])
+            start = i + 1
+    parts.append(value[start:])
+    return parts
+
+
 def parse_gender(spec_values: list[str]) -> str | None:
     """Gender from Wiktionary gender specs like 'm', 'f-p', 'm<l:Brazil>,f<l:Portugal>'.
 
-    Parts qualified as Brazil-only, obsolete, nonstandard, rare or less common
-    are ignored. Codes other than m/f/mf variants (n, ?, pt, ...) give nothing.
+    Parts qualified as Brazil-only, obsolete, nonstandard, rare, less common or
+    proscribed are ignored. Codes other than m/f/mf variants (n, ?, pt, ...) give nothing.
     """
     genders: set[str] = set()
     for value in spec_values:
-        for part in str(value).split(","):
+        for part in _split_spec(str(value)):
             part = part.strip()
             base, _, qualifier = part.partition("<")
             if qualifier and not _keep_qualifier(qualifier):
@@ -124,6 +184,8 @@ def gender_of(entry: dict, senses: list) -> str | None:
 
 def lemma_row(entry: dict):
     """Turn one kaikki entry into (row, forms), or a reason string if it isn't a lemma."""
+    if entry.get("pos") in DROP_POS:
+        return "pos"
     senses = entry.get("senses") or []
     real = [s for s in senses if not is_form_of(s)]
     if not real:
@@ -139,6 +201,8 @@ def lemma_row(entry: dict):
             display.append(d)
     if not display:
         return "no-gloss"
+    if all(is_pointer(s) for s in kept if display_sense(s)):
+        return "pointer"
 
     pos = POS_MAP.get(entry.get("pos"), "other")
     # Gender only means something for nouns; adjective head args hold
@@ -151,7 +215,7 @@ def lemma_row(entry: dict):
         for f in entry.get("forms") or []
         if f.get("form")
         and not SKIP_FORM_TAGS.intersection(f.get("tags") or [])
-        and "Brazil" not in (f.get("tags") or [])
+        and not is_brazil_tagged(f.get("tags"))
     ]
     row = (word, pos, gender, json.dumps(display[:MAX_SENSES], ensure_ascii=False), search_en, fold(word))
     return row, forms
@@ -167,7 +231,7 @@ def build(jsonl_path: Path, out_db: Path) -> dict:
     if tmp_db.exists():
         tmp_db.unlink()
 
-    stats = {"lemmas": 0, "forms": 0, "dropped_brazil": 0, "bytes": 0}
+    stats = {"lemmas": 0, "forms": 0, "dropped_brazil": 0, "dropped_pos": 0, "dropped_pointer": 0, "bytes": 0}
     conn = sqlite3.connect(tmp_db)
     ok = False
     try:
@@ -183,8 +247,8 @@ def build(jsonl_path: Path, out_db: Path) -> dict:
                 if entry.get("lang_code") != "pt":
                     continue
                 result = lemma_row(entry)
-                if result == "brazil":
-                    stats["dropped_brazil"] += 1
+                if result in ("brazil", "pos", "pointer"):
+                    stats["dropped_" + result] += 1
                     continue
                 if isinstance(result, str):
                     continue

@@ -3,6 +3,16 @@
 Turns the kaikki.org Wiktionary Portuguese extract (JSON Lines) into the
 read-only `dictionary.db` the app ships. Standard library only.
 
+## Source and licence
+
+- Source: <https://kaikki.org/dictionary/Portuguese/kaikki.org-dictionary-Portuguese.jsonl>
+  (kaikki.org's wiktextract of English Wiktionary; the copy built from was
+  610,118,098 bytes, fetched 2026-12-21).
+- Licence: the content comes from [Wiktionary](https://en.wiktionary.org/) and is
+  licensed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+  (and GFDL). `dictionary.db` is a derived work under the same licence; the app
+  must credit "Wiktionary contributors (via kaikki.org), CC BY-SA 4.0".
+
 ## Setup
 
 ```bash
@@ -13,27 +23,61 @@ uv pip install -p tools/dictionary/.venv pytest
 ## Build
 
 ```bash
-tools/dictionary/.venv/bin/python tools/dictionary/build.py <kaikki.jsonl> <out.db>
+cd tools/dictionary
+curl -fL -o data/kaikki.org-dictionary-Portuguese.jsonl \
+  https://kaikki.org/dictionary/Portuguese/kaikki.org-dictionary-Portuguese.jsonl
+.venv/bin/python build.py data/kaikki.org-dictionary-Portuguese.jsonl data/dictionary.db
+.venv/bin/python check_real.py data/dictionary.db   # prints "OK <path> <size>"
 ```
 
-Prints stats as JSON: `lemmas`, `forms`, `dropped_brazil` (entries dropped
-because every non-form-of sense was Brazil-tagged), `bytes`.
+`data/` is git-ignored: neither the extract nor the db is committed.
 
-Keep the downloaded extract in `tools/dictionary/data/` (git-ignored).
+`build.py` prints stats as JSON: `lemmas`, `forms`, `dropped_brazil` (entries
+left with no sense after Brazil filtering), `dropped_pos` (proper names,
+affixes, characters...), `dropped_pointer` (entries whose senses only point at
+another word), `bytes`.
+
+`check_real.py` checks a real build: comboio (m, "train"), ementa (f), conta (f),
+golo (m), jogar (verb) with form joguei, and no display sense containing "Brazil".
+
+## Measured size and shipping decision
+
+Build of 2026-12-21 (extract above): **58,515,456 bytes (58.5 MB)**, 61,066
+lemmas, 561,118 forms (`dropped_brazil` 4,025, `dropped_pos` 12,218,
+`dropped_pointer` 5,175). The build already ends with `VACUUM`.
+
+Decision: **≤ 60 MB, so the db is bundled in the app.** The margin is small
+(1.5 MB); if a later extract pushes it over 60 MB, first drop `search_en` for
+lemmas with no English, and if it is still over, download it on first run like
+the hearing model.
 
 ## Rules
 
 - Only `lang_code == "pt"`.
-- Senses tagged `form-of` are not lemma senses; entries with only those are skipped.
-- Senses tagged `Brazil` are dropped; entries left with none are dropped.
-- Display senses: last gloss, bracketed notes removed, trimmed, deduped, first 3.
+- POS `name`, `prefix`, `suffix`, `infix`, `interfix`, `circumfix`, `affix`,
+  `character`, `letter`, `symbol`, `punct` are dropped (not learner words).
+  Everything that isn't noun/verb/adj is stored as `other`.
+- Senses tagged `form-of`, or whose gloss is an untagged inflection
+  ("third-person plural preterite/pluperfect indicative of achar"), are not lemma
+  senses; entries with only those are skipped.
+- Senses tagged `Brazil` (and not also `Portugal`) are dropped, as are senses
+  whose display text mentions "Brazil" ("Brazilian Portuguese standard spelling
+  of ...", "a Brazilian dessert"); entries left with none are dropped.
+- Entries whose every display sense is a pointer (tagged `alt-of` or
+  `misspelling`: "alternative form of czar", "obsolete spelling of querosene")
+  are dropped. Not pointers: senses also tagged `contraction` (ao, pela),
+  `abbreviation` (Sr., tele, clippings) or `Portugal` (aspeto, brócolos).
+  Entries with a mix keep all their senses.
+- Display senses: last gloss, bracketed notes removed (nested ones too, and a
+  stray unmatched bracket), trimmed, deduped, first 3.
 - Gender (nouns only), via `parse_gender`: specs from `pt-noun` args `1`/`g2` or
-  `head` args `g`/`g2`. Each comma part's `<...>` qualifier drops it if
-  Brazil-only (not also Portugal), obsolete, nonstandard, rare or less common.
+  `head` args `g`/`g2`. Specs split on commas outside `<...>`. Each part's
+  `<...>` qualifier (its own commas read as spaces) drops it if Brazil-only (not
+  also Portugal), obsolete, nonstandard, rare, less common or proscribed.
   `mf`/`mfbysense`/`mfequiv` → m+f, `m`/`m-p` → m, `f`/`f-p` → f, anything else
   nothing; union → `mf`/`m`/`f`. Empty → `masculine`/`feminine` sense tags, else NULL.
 - `form` rows come from `forms[]`, skipping tags `table-tags`, `inflection-template`,
-  `romanization`, `class`, and any form tagged `Brazil`. A form can have several
+  `romanization`, `class`, and any form tagged `Brazil` but not `Portugal`. A form can have several
   rows with different tag sets.
 - The DB is built as `<out>.tmp` and renamed on success; a failed run leaves no DB.
 - `search_pt`: NFD, combining marks stripped, lowercased. `search_en`: all kept
@@ -46,5 +90,10 @@ tools/dictionary/.venv/bin/python -m pytest tools/dictionary -q
 ```
 
 `fixtures/sample.jsonl`: real kaikki lines for comboio (noun + verb form-of
-entry), jogar, puxar and pão. Synthetic lines carry `"_synthetic": true`:
-`ônibus` (Brazil-only), the `zzgen*` gender cases and `feio` (adjective).
+entry), jogar, puxar, pão, se (nested brackets), Lisboa and -ção (dropped POS),
+tsar and kerosene (pointer-only), ao (contraction), aspeto and Sr. (kept
+pointers), tablete and mangá (Brazil+Portugal), síndrome and bicha (commas in
+gender qualifiers), berinjela (Brazil in text) and acharam (untagged inflection).
+Synthetic lines carry `"_synthetic": true`: `ônibus` (Brazil-only), the
+`zzgen*` gender cases, `feio` (adjective), `zzbrazilsense`, `zzbrazilwood`,
+`zzformbrpt` and `zzunbalanced`.

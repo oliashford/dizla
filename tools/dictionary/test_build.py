@@ -66,7 +66,7 @@ def test_brazil_only_word_dropped(db):
     conn, stats = db
     assert lemmas(conn, "ônibus") == []
     assert conn.execute("SELECT COUNT(*) FROM form WHERE form = 'ônibus'").fetchone()[0] == 0
-    assert stats["dropped_brazil"] == 1
+    assert stats["dropped_brazil"] == 2  # ônibus (tagged) and berinjela (text)
 
 
 def test_brackets_stripped(db):
@@ -91,7 +91,7 @@ def test_search_pt_folded(db):
 
 def test_stats(db):
     conn, stats = db
-    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 16
+    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 28
     assert stats["forms"] == conn.execute("SELECT COUNT(*) FROM form").fetchone()[0]
     assert stats["bytes"] > 0
 
@@ -104,7 +104,9 @@ def test_class_forms_skipped(db):
 
 def test_brazil_forms_skipped(db):
     conn, _ = db
-    assert conn.execute("SELECT COUNT(*) FROM form WHERE tags LIKE '%\"Brazil\"%'").fetchone()[0] == 0
+    # No Brazil-only form survives (Brazil+Portugal forms are pt-PT, see zzformbrpt).
+    for (t,) in conn.execute("SELECT tags FROM form WHERE tags LIKE '%\"Brazil\"%'"):
+        assert "Portugal" in json.loads(t), t
     # The Brazil-only preterite "jogamos" is gone; the pt-PT preterite "jogámos" stays.
     # "jogamos" survives only as the (shared) present tense.
     tags = [json.loads(t) for (t,) in conn.execute("SELECT tags FROM form WHERE form = 'jogamos'")]
@@ -170,3 +172,119 @@ def test_failed_build_leaves_no_db(tmp_path):
         build(bad, out)
     assert not out.exists()
     assert not (tmp_path / "out.db.tmp").exists()
+
+
+# --- Real-data fixes (Task 2). Real kaikki lines unless marked _synthetic. ---
+
+
+def test_nested_brackets_stripped(db):
+    # se (conj): "if (introduces a condition that may be (or prove to be) either true or false)"
+    conn, _ = db
+    rows = lemmas(conn, "se")
+    assert len(rows) == 1
+    assert json.loads(rows[0][4])[0] == "if"
+
+
+def test_non_word_pos_dropped(db):
+    # Proper names and affixes are not learner words.
+    conn, stats = db
+    assert lemmas(conn, "Lisboa") == []
+    assert lemmas(conn, "-ção") == []
+    assert stats["dropped_pos"] == 2
+
+
+def test_pointer_only_lemmas_dropped(db):
+    # tsar: only "alternative form of czar"; kerosene: only "obsolete spelling of querosene".
+    conn, stats = db
+    assert lemmas(conn, "tsar") == []
+    assert lemmas(conn, "kerosene") == []
+    assert stats["dropped_pointer"] == 2
+
+
+def test_contractions_kept(db):
+    # ao's sense is tagged alt-of, but a contraction is a word a learner needs.
+    conn, _ = db
+    rows = lemmas(conn, "ao")
+    assert len(rows) == 1
+    assert rows[0][2] == "other"
+
+
+@pytest.mark.parametrize("word, gender", [("tablete", "f"), ("mangá", "mf")])
+def test_brazil_and_portugal_senses_kept(db, word, gender):
+    # Senses tagged both Brazil and Portugal are pt-PT too.
+    conn, _ = db
+    rows = lemmas(conn, word)
+    assert len(rows) == 1
+    assert rows[0][3] == gender
+
+
+def test_brazil_and_portugal_forms_kept(db):
+    conn, _ = db
+    forms = {f for (f,) in conn.execute("SELECT form FROM form JOIN lemma ON lemma.id = form.lemma_id WHERE lemma.word = 'zzformbrpt'")}
+    assert forms == {"zzformbrpts"}
+
+
+def test_brazil_in_display_text_dropped(db):
+    conn, stats = db
+    # "Brazilian Portuguese standard spelling of beringela": the whole entry goes.
+    assert lemmas(conn, "berinjela") == []
+    # A sense about a Brazilian thing goes; the pt-PT sense stays.
+    rows = lemmas(conn, "zzbrazilsense")
+    assert json.loads(rows[0][4]) == ["synthetic pt-PT sense"]
+    assert "brazilian" not in rows[0][5]
+    # "Brazil" only inside a stripped bracketed note doesn't count.
+    assert json.loads(lemmas(conn, "zzbrazilwood")[0][4]) == ["brazilwood"]
+    assert stats["dropped_brazil"] == 2  # ônibus, berinjela
+    for (senses,) in conn.execute("SELECT senses FROM lemma"):
+        assert "Brazil" not in senses
+
+
+@pytest.mark.parametrize("word, gender", [("síndrome", "f"), ("bicha", "f")])
+def test_gender_qualifier_commas(db, word, gender):
+    # f,m<l:Portugal,sometimes,proscribed> and f,m<l:less,common>
+    conn, _ = db
+    rows = lemmas(conn, word)
+    assert len(rows) == 1
+    assert rows[0][3] == gender
+
+
+@pytest.mark.parametrize(
+    "values, expected",
+    [
+        (["f<l:Brazil,Portugal>,m<l:Brazil>"], "f"),
+        (["m<l:Brazil,Portugal>,f<l:Portugal>"], "mf"),
+        (["f,m<l:Portugal,sometimes,proscribed>"], "f"),
+        (["f,m<l:less,common>"], "f"),
+        (["f,m<l:Brazil,less common>"], "f"),
+        (["m,f<l:Brazil,also>"], "m"),
+    ],
+)
+def test_parse_gender_qualifier_commas(values, expected):
+    assert parse_gender(values) == expected
+
+
+def test_unbalanced_bracket_removed(db):
+    # Source typo (sapão): an extra ")" is left after the notes are stripped.
+    conn, _ = db
+    assert json.loads(lemmas(conn, "zzunbalanced")[0][4]) == ["sapan, a tree of southeast Asia"]
+
+
+@pytest.mark.parametrize(
+    "word, sense",
+    [
+        ("aspeto", "alternative form of aspecto"),  # Portugal-tagged: the pt-PT spelling itself
+        ("Sr.", "abbreviation of Senhor; Mr."),     # abbreviations are tokens learners meet
+    ],
+)
+def test_pt_pt_and_abbreviation_pointers_kept(db, word, sense):
+    conn, _ = db
+    rows = lemmas(conn, word)
+    assert len(rows) == 1
+    assert json.loads(rows[0][4]) == [sense]
+
+
+def test_untagged_inflection_senses_are_form_of(db):
+    # acharam: "third-person plural preterite/pluperfect indicative of achar",
+    # with no form-of tag in the extract (true of ~5.9k "-aram" entries).
+    conn, stats = db
+    assert lemmas(conn, "acharam") == []
