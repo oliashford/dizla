@@ -2,7 +2,7 @@ import { useNavigation } from 'expo-router';
 import { useLayoutEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { discardBackup, exportLearner, pickBackup, restoreBackup, type PickedBackup } from '../src/data/backup';
+import { backupSummary, discardBackup, exportLearner, pickBackup, restoreBackup, type PickedBackup } from '../src/data/backup';
 
 type Status =
   | { kind: 'idle' }
@@ -37,8 +37,11 @@ export default function Backup() {
   const restore = async (picked: PickedBackup) => {
     setStatus({ kind: 'busy', what: 'Restoring…' });
     try {
-      await restoreBackup(picked);
-      setStatus({ kind: 'done', message: `Restored from "${picked.name}".` });
+      const { safetyCopy } = await restoreBackup(picked);
+      setStatus({
+        kind: 'done',
+        message: `Restored from "${picked.name}". Your progress from before is kept on this phone as "${safetyCopy}".`,
+      });
     } catch (e) {
       setStatus({ kind: 'error', message: `Couldn't restore: ${errorText(e)}` });
     }
@@ -69,7 +72,7 @@ export default function Backup() {
     const chosen = picked;
     Alert.alert(
       'Replace your progress?',
-      `This replaces all the learning data on this phone with the copy "${chosen.name}". What is on this phone now will be lost unless you saved a copy of it first.`,
+      `This replaces all the learning data on this phone with the copy "${chosen.name}". A safety copy of what is on this phone now is kept first.\n\nThe copy holds: ${backupSummary(chosen)}.`,
       [
         { text: 'Cancel', style: 'cancel', onPress: () => void discard(chosen) },
         { text: 'Replace', style: 'destructive', onPress: () => void restore(chosen) },

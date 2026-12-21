@@ -1,4 +1,7 @@
 /// <reference types="node" />
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
@@ -28,6 +31,20 @@ export function nodeDb(path = ':memory:'): SQLiteDatabase & { raw: DatabaseSync 
     },
     async getAllAsync(sql: string, ...params: unknown[]) {
       return raw.prepare(sql).all(...args(params));
+    },
+    async closeAsync() {
+      raw.close();
+    },
+    /** The whole database as bytes (VACUUM INTO a temp file, read back). */
+    async serializeAsync() {
+      const dir = mkdtempSync(join(tmpdir(), 'dizla-ser-'));
+      try {
+        const out = join(dir, 'db');
+        raw.exec(`VACUUM INTO '${out}'`);
+        return new Uint8Array(readFileSync(out));
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
     },
     async withExclusiveTransactionAsync(task: (txn: unknown) => Promise<void>) {
       raw.exec('BEGIN EXCLUSIVE');

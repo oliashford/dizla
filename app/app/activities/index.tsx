@@ -6,12 +6,11 @@ import { TOPICS } from '../../src/content/packs';
 import { openLearner } from '../../src/db/learner';
 import { ACTIVITIES } from '../../src/learn/activities';
 import { getCurrentTopic, setCurrentTopic } from '../../src/state/currentTopic';
-import { loadRound, type ResumedRound } from '../../src/state/round';
 import { Chip } from '../../src/ui/Chip';
-import { ContinueCard } from '../../src/ui/ContinueCard';
+import { ContinueSlot, useSavedRound } from '../../src/ui/ContinueCard';
 import { dbErrorText } from '../../src/ui/errors';
 
-type Data = { kind: 'loading' } | { kind: 'ready'; topic: string; resumed: ResumedRound | null } | { kind: 'error'; message: string };
+type Data = { kind: 'loading' } | { kind: 'ready'; topic: string } | { kind: 'error'; message: string };
 
 const TOPIC_CHIPS = [...TOPICS, { id: 'mixed', name: 'Mixed' }];
 
@@ -22,16 +21,17 @@ const TOPIC_CHIPS = [...TOPICS, { id: 'mixed', name: 'Mixed' }];
 export default function Activities() {
   const [data, setData] = useState<Data>({ kind: 'loading' });
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Loaded on its own: an unreadable saved round must not hide the chips and rows.
+  const saved = useSavedRound();
 
-  // Reload on every visit: Topics may have changed the current topic, an exercise the saved round.
+  // Reload on every visit: Topics may have changed the current topic.
   useFocusEffect(
     useCallback(() => {
       let live = true;
       (async () => {
         try {
-          const db = await openLearner();
-          const [topic, resumed] = await Promise.all([getCurrentTopic(db), loadRound(db)]);
-          if (live) setData({ kind: 'ready', topic, resumed });
+          const topic = await getCurrentTopic(await openLearner());
+          if (live) setData({ kind: 'ready', topic });
         } catch (e) {
           if (live) setData({ kind: 'error', message: dbErrorText(e) });
         }
@@ -52,9 +52,12 @@ export default function Activities() {
     }
   };
 
+  const slot = <ContinueSlot state={saved.state} onDiscard={() => void saved.discard()} prefix />;
+
   if (data.kind !== 'ready') {
     return (
       <View style={[styles.screen, styles.content]}>
+        {slot}
         {data.kind === 'error' && <Text style={styles.error}>{data.message}</Text>}
       </View>
     );
@@ -62,7 +65,7 @@ export default function Activities() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      {data.resumed !== null && <ContinueCard resumed={data.resumed} prefix />}
+      {slot}
 
       <Text style={[styles.muted, styles.heading]}>Topic</Text>
       <View style={styles.chips}>

@@ -5,14 +5,10 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { ITEMS } from '../src/content/packs';
 import { openLearner } from '../src/db/learner';
 import { findOrphans, orphanNotice, warnOrphans } from '../src/state/integrity';
-import { loadRound, type ResumedRound } from '../src/state/round';
-import { ContinueCard } from '../src/ui/ContinueCard';
+import { ContinueSlot, useSavedRound } from '../src/ui/ContinueCard';
 import { dbErrorText } from '../src/ui/errors';
 
-type Data =
-  | { kind: 'loading' }
-  | { kind: 'ready'; resumed: ResumedRound | null; orphans: string[] }
-  | { kind: 'error'; message: string };
+type Integrity = { kind: 'loading' } | { kind: 'ready'; orphans: string[] } | { kind: 'error'; message: string };
 
 /**
  * Home, where the app opens: Olá, Continue (the saved round), the Tonight placeholder, and a small
@@ -20,17 +16,17 @@ type Data =
  * startup integrity check (Ruling 19) and shows any learner data this version can't place.
  */
 export default function Home() {
-  const [data, setData] = useState<Data>({ kind: 'loading' });
+  const [data, setData] = useState<Integrity>({ kind: 'loading' });
+  const saved = useSavedRound();
 
   useFocusEffect(
     useCallback(() => {
       let live = true;
       (async () => {
         try {
-          const db = await openLearner();
-          const [resumed, orphans] = await Promise.all([loadRound(db), findOrphans(db, ITEMS)]);
+          const orphans = await findOrphans(await openLearner(), ITEMS);
           warnOrphans(orphans);
-          if (live) setData({ kind: 'ready', resumed, orphans });
+          if (live) setData({ kind: 'ready', orphans });
         } catch (e) {
           if (live) setData({ kind: 'error', message: dbErrorText(e) });
         }
@@ -49,12 +45,11 @@ export default function Home() {
       {data.kind === 'ready' && data.orphans.length > 0 && <Text style={styles.error}>{orphanNotice(data.orphans)}</Text>}
 
       <Text style={styles.muted}>Continue</Text>
-      {data.kind === 'ready' &&
-        (data.resumed !== null ? (
-          <ContinueCard resumed={data.resumed} />
-        ) : (
-          <Text style={styles.nothing}>Nothing to continue. Start something in Activities.</Text>
-        ))}
+      <ContinueSlot
+        state={saved.state}
+        onDiscard={() => void saved.discard()}
+        empty="Nothing to continue. Start something in Activities."
+      />
 
       <Text style={[styles.muted, styles.section]}>Tonight (later)</Text>
       <View style={styles.later}>
@@ -74,7 +69,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 24, fontWeight: '700', color: '#111', marginBottom: 14 },
   muted: { color: '#777', fontSize: 13 },
   section: { marginTop: 18 },
-  nothing: { color: '#555', fontSize: 15, marginVertical: 10 },
   later: { borderWidth: 1, borderStyle: 'dashed', borderColor: '#ccc', borderRadius: 12, padding: 12, marginVertical: 8 },
   backup: { marginTop: 28, alignSelf: 'flex-start' },
   link: { color: '#0a5', fontSize: 14 },

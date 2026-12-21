@@ -23,6 +23,7 @@ export default function TopicPage() {
   const topic = TOPICS.find((t) => t.id === id);
   const navigation = useNavigation();
   const [data, setData] = useState<Data>({ kind: 'loading' });
+  const [topicError, setTopicError] = useState<string | null>(null);
 
   useLayoutEffect(() => navigation.setOptions({ title: topic?.name ?? '' }), [navigation, topic]);
 
@@ -30,11 +31,18 @@ export default function TopicPage() {
     useCallback(() => {
       if (topic === undefined) return;
       let live = true;
+      // Independent: failing to save the current topic must not hide the words, and vice versa.
       (async () => {
         try {
-          const db = await openLearner();
-          await setCurrentTopic(db, topic.id);
-          const mine = await getMine(db);
+          await setCurrentTopic(await openLearner(), topic.id);
+          if (live) setTopicError(null);
+        } catch (e) {
+          if (live) setTopicError(`Couldn't make this the current topic: ${dbErrorText(e)}`);
+        }
+      })();
+      (async () => {
+        try {
+          const mine = await getMine(await openLearner());
           if (live) setData({ kind: 'ready', mine });
         } catch (e) {
           if (live) setData({ kind: 'error', message: dbErrorText(e) });
@@ -69,6 +77,7 @@ export default function TopicPage() {
         ))}
       </View>
 
+      {topicError !== null && <Text style={styles.error}>{topicError}</Text>}
       {data.kind === 'error' && <Text style={styles.error}>{data.message}</Text>}
       {data.kind === 'ready' && (
         <>

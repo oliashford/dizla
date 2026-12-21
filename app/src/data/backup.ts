@@ -15,11 +15,13 @@ import { DB_HELP } from '../ui/messages';
  * Back up my progress (spec, "Data safety"): learner.db is the only copy of the learning record,
  * so the learner can save it to a file and restore it later.
  * - Export: serialize the open learner db -> a dated file in the cache -> the share sheet.
- * - Import: pick a file -> check it (SQLite, the learner tables and columns, a data version this
- *   app can read, intact) -> the caller confirms -> copy it into learner.db with SQLite's backup
- *   API, in place, on the shared connection. Nothing in learner.db changes until the checks pass
- *   and the learner confirms; a failed copy leaves it as it was (the backup API writes in one
- *   transaction), and screens keep a valid connection throughout.
+ * - Import: pick a file -> check it on a scratch copy (SQLite, the learner tables and columns, a
+ *   data version this app can read, intact) -> the caller confirms, shown what the copy holds ->
+ *   a safety copy of the current learner.db is written -> the backup is copied into learner.db
+ *   with SQLite's backup API, in place, on the shared connection. Nothing in learner.db changes
+ *   until the checks pass, the learner confirms and the safety copy is written; a failed copy
+ *   leaves it as it was (the backup API writes in one transaction), and screens keep a valid
+ *   connection throughout.
  */
 
 const SQLITE_MAGIC = 'SQLite format 3\u0000';
@@ -27,6 +29,9 @@ const SQLITE_MAGIC = 'SQLite format 3\u0000';
 const IMPORT_NAME = 'learner-import.db';
 
 const NOT_BACKUP = "This file isn't a dizla backup";
+
+/** Largest file a restore will read. A learner db is a few MB at most; the dictionary is ~58 MB. */
+export const MAX_BACKUP_BYTES = 50 * 1024 * 1024;
 
 export type SqliteHeader = { pageSize: number; userVersion: number };
 
@@ -99,22 +104,63 @@ function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
+const pad = (n: number) => String(n).padStart(2, '0');
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** The safety copy of learner.db written before a restore: 'dizla-before-restore-2026-12-21-2305.db' (local time). */
+export function safetyCopyName(now: Date): string {
+  return `dizla-before-restore-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}.db`;
+}
+
+/** What a picked backup holds, for the confirm: '12 words met · last practised 3 Dec 2026'. */
+export function backupSummary(b: { met: number; lastPractised: number | null }): string {
+  const met = `${b.met} ${b.met === 1 ? 'word' : 'words'} met`;
+  if (b.lastPractised === null) return `${met} · never practised`;
+  const d = new Date(b.lastPractised);
+  return `${met} · last practised ${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+/** Writes `bytes` to `file` and checks the size on disk. Throws on any failure. */
+async function writeChecked(file: File, bytes: Uint8Array): Promise<void> {
+  file.create({ overwrite: true });
+  await file.write(bytes);
+  if (file.size !== bytes.length) throw new Error(`only ${file.size} of ${bytes.length} bytes were written`);
+}
+
+/** Deletes a file we wrote or were handed in our cache; a failure is a console.warn naming it. */
+function deleteQuietly(file: File, what: string): void {
+  try {
+    if (file.exists) file.delete();
+  } catch (e) {
+    console.warn(`[dizla] could not delete ${what} ${file.uri}: ${errorText(e)}`);
+  }
+}
+
+/** Closes a database; a failure is a console.warn (the work on it is already done). */
+async function closeQuietly(db: SQLiteDatabase, what: string): Promise<void> {
+  try {
+    await db.closeAsync();
+  } catch (e) {
+    console.warn(`[dizla] closing ${what} failed: ${errorText(e)}`);
+  }
+}
+
 /** Saves a copy of learner.db through the share sheet (Drive, email, Files…). Throws on failure. */
 export async function exportLearner(now: Date = new Date()): Promise<void> {
   if (!(await Sharing.isAvailableAsync())) throw new Error('Sharing is not available on this phone, so a copy cannot be saved.');
   const db = await openLearner();
   const bytes = await db.serializeAsync();
   const file = new File(Paths.cache, backupFileName(now));
-  file.create({ overwrite: true });
-  await file.write(bytes);
-  if (file.size !== bytes.length) {
-    throw new Error(`Writing the copy failed: ${file.size} of ${bytes.length} bytes written.`);
+  try {
+    await writeChecked(file, bytes);
+  } catch (e) {
+    throw new Error(`Writing the copy failed: ${errorText(e)}.`);
   }
   await Sharing.shareAsync(file.uri, { mimeType: 'application/vnd.sqlite3', dialogTitle: 'Back up my progress' });
 }
 
-/** A checked backup, ready to restore or discard. */
-export type PickedBackup = { name: string };
+/** A checked backup, ready to restore or discard, with what it holds (for the confirm). */
+export type PickedBackup = { name: string; met: number; lastPractised: number | null };
 
 function sqliteDirectory(): Directory {
   const dirPath = String(defaultDatabaseDirectory);
@@ -126,7 +172,7 @@ function sqliteDirectory(): Directory {
  * can't be deleted throws, since a stale -wal next to a new copy could be replayed onto it.
  * Otherwise (tidying up afterwards) a failure is a console.warn naming the file.
  */
-function removeImportCopy(strict: boolean): void {
+export function removeImportCopy(strict: boolean): void {
   const dir = sqliteDirectory();
   for (const name of [`${IMPORT_NAME}-wal`, `${IMPORT_NAME}-shm`, `${IMPORT_NAME}-journal`, IMPORT_NAME]) {
     const f = new File(dir, name);
@@ -141,41 +187,61 @@ function removeImportCopy(strict: boolean): void {
   }
 }
 
+function tooBig(bytes: number): Error {
+  return new Error(`${NOT_BACKUP} (it is ${(bytes / 1024 / 1024).toFixed(0)} MB; a backup is well under ${MAX_BACKUP_BYTES / 1024 / 1024} MB).`);
+}
+
 /**
  * Lets the learner pick a file and checks it, without touching learner.db. Null if the pick was
- * cancelled; throws with the reason if the file can't be restored.
+ * cancelled; throws with the reason if the file can't be restored. The picker's cache copy is
+ * deleted once read; a checked scratch copy stays for restoreBackup / discardBackup.
  */
 export async function pickBackup(): Promise<PickedBackup | null> {
   const result = await DocumentPicker.getDocumentAsync({ copyToCacheDirectory: true, multiple: false });
   if (result.canceled) return null;
   const asset = result.assets[0];
-  const bytes = await new File(asset.uri).bytes();
+  const pickedFile = new File(asset.uri);
+  let bytes: Uint8Array;
+  try {
+    if (asset.size !== undefined && asset.size > MAX_BACKUP_BYTES) throw tooBig(asset.size);
+    bytes = await pickedFile.bytes();
+    if (bytes.length > MAX_BACKUP_BYTES) throw tooBig(bytes.length);
+  } finally {
+    deleteQuietly(pickedFile, 'the picked file\'s cache copy');
+  }
   const header = readSqliteHeader(bytes);
 
   removeImportCopy(true);
-  const copy = new File(sqliteDirectory(), IMPORT_NAME);
-  copy.create({ overwrite: true });
-  await copy.write(bytes);
-  let ok = false;
-  const db = await openDatabaseAsync(IMPORT_NAME);
+  let checked: PickedBackup | null = null;
   try {
-    // Our own copy: take it out of WAL so it is a single file, read and copied as one.
-    await db.execAsync('PRAGMA journal_mode = DELETE');
-    checkBackup(header, await describeDatabase(db));
-    ok = true;
+    await writeChecked(new File(sqliteDirectory(), IMPORT_NAME), bytes);
+    const db = await openDatabaseAsync(IMPORT_NAME);
+    try {
+      // Our own copy: take it out of WAL so it is a single file, read and copied as one.
+      await db.execAsync('PRAGMA journal_mode = DELETE');
+      checkBackup(header, await describeDatabase(db));
+      const met = await db.getFirstAsync<{ n: number }>('SELECT count(*) AS n FROM mine');
+      const last = await db.getFirstAsync<{ at: number | null }>('SELECT max(at) AS at FROM attempt');
+      checked = { name: asset.name, met: met?.n ?? 0, lastPractised: last?.at ?? null };
+    } finally {
+      await closeQuietly(db, IMPORT_NAME);
+    }
   } finally {
-    await db.closeAsync();
-    if (!ok) removeImportCopy(false);
+    if (checked === null) removeImportCopy(false);
   }
-  return { name: asset.name };
+  return checked;
 }
 
 /**
  * Replaces the learning data in learner.db with the checked backup. Call only after the learner
- * confirmed. Throws with a message for the learner that says whether their data changed.
+ * confirmed. Before copying, the current learner.db is saved as a safety copy in the app's
+ * documents; if that fails, nothing is restored. Returns the safety copy's name. Throws with a
+ * message for the learner that says whether their data changed.
  */
-export async function restoreBackup(_picked: PickedBackup): Promise<void> {
+export async function restoreBackup(_picked: PickedBackup, now: Date = new Date()): Promise<{ safetyCopy: string }> {
   const learner = await openLearner();
+  const safetyCopy = safetyCopyName(now);
+  let copied = false;
   try {
     const source = await openDatabaseAsync(IMPORT_NAME);
     try {
@@ -189,22 +255,35 @@ export async function restoreBackup(_picked: PickedBackup): Promise<void> {
           `This backup uses ${sourcePage?.page_size}-byte pages and this phone's data ${learnerPage?.page_size}-byte pages, so it can't be copied in.`,
         );
       }
+      const current = await learner.serializeAsync();
+      const safety = new File(Paths.document, safetyCopy);
+      try {
+        await writeChecked(safety, current);
+      } catch (e) {
+        deleteQuietly(safety, 'the unfinished safety copy');
+        throw new Error(`Couldn't save a safety copy of your current progress first (${errorText(e)}), so nothing was restored.`);
+      }
       // SQLite's backup API: one write transaction on learner.db; on error it is left as it was.
       await backupDatabaseAsync({ sourceDatabase: source, destDatabase: learner });
+      copied = true;
     } finally {
-      await source.closeAsync();
+      await closeQuietly(source, IMPORT_NAME);
       removeImportCopy(false);
     }
   } catch (e) {
+    if (copied) throw new Error(`The copy was restored, but ${errorText(e)}. ${DB_HELP}`);
     throw new Error(`${errorText(e)} Your progress on this phone is unchanged.`);
   }
   // From here learner.db holds the backup. An older one is brought up to this version's schema.
-  await initLearner(learner);
-  const check = await learner.getAllAsync<{ quick_check: string }>('PRAGMA quick_check');
-  const result = check.map((c) => c.quick_check).join('\n');
-  if (result !== 'ok') {
-    throw new Error(`The copy was restored, but your learning data now fails its check (${result.split('\n')[0]}). ${DB_HELP}`);
+  try {
+    await initLearner(learner);
+    const check = await learner.getAllAsync<{ quick_check: string }>('PRAGMA quick_check');
+    const result = check.map((c) => c.quick_check).join('\n');
+    if (result !== 'ok') throw new Error(`your learning data now fails its check (${result.split('\n')[0]})`);
+  } catch (e) {
+    throw new Error(`The copy was restored, but ${errorText(e)}. Your progress from before is in "${safetyCopy}". ${DB_HELP}`);
   }
+  return { safetyCopy };
 }
 
 /** Drops a picked backup the learner chose not to restore. */

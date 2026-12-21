@@ -1,5 +1,6 @@
 import { nodeDb } from '../../db/__fixtures__/nodeDb';
 import { getKv, initLearner, KV_ROUND, saveGrade, setKv } from '../../db/learner';
+import { item } from '../../learn/__fixtures__/item';
 import { clearRound, loadRound, startRound, type Round } from '../round';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
@@ -10,15 +11,25 @@ async function learner() {
   return db;
 }
 
+/** The items this "version" has. */
+const ITEMS = ['i1', 'i2', 'i3', 'i9', 'a', 'b', 'c', 'x'].map((id) => item({ id, pt: id }));
+const load = (db: ReturnType<typeof nodeDb>) => loadRound(db, ITEMS);
+/** loadRound's result for a round with no skipped cards. */
+const offered = (round: Round, remaining: string[]) => ({
+  resumed: { round, remaining, unknown: [], answered: round.itemIds.length - remaining.length, total: round.itemIds.length },
+  note: null,
+});
+const NONE = { resumed: null, note: null };
+
 const LISTEN: Round = { activity: 'listen', topicId: 'restaurant', itemIds: ['i1', 'i2', 'i3'], startedAt: 1000 };
 
 describe('round state (Ruling 20)', () => {
   it('round-trips through kv; nothing answered yet -> every card remains', async () => {
     const db = await learner();
-    expect(await loadRound(db)).toBeNull();
+    expect(await load(db)).toEqual(NONE);
     await startRound(db, LISTEN);
     expect(JSON.parse((await getKv(db, KV_ROUND))!)).toEqual(LISTEN);
-    expect(await loadRound(db)).toEqual({ round: LISTEN, remaining: ['i1', 'i2', 'i3'] });
+    expect(await load(db)).toEqual(offered(LISTEN, ['i1', 'i2', 'i3']));
   });
 
   it('resumes at the next unanswered card, counting answers from attempt rows since the start', async () => {
@@ -29,7 +40,7 @@ describe('round state (Ruling 20)', () => {
     // The app killed after saving the same card twice: still one answered card.
     await saveGrade(db, 'i2', 'hear', { level: 1, due: 1 }, { at: 1001, correct: true });
     await saveGrade(db, 'i3', 'say', { level: 1, due: 1 }, { at: 1002, correct: true }); // another skill
-    expect(await loadRound(db)).toEqual({ round: LISTEN, remaining: ['i1', 'i3'] });
+    expect(await load(db)).toEqual(offered(LISTEN, ['i1', 'i3']));
   });
 
   it('Vocab rounds count a card answered in either of its skills (understand or say)', async () => {
@@ -39,7 +50,7 @@ describe('round state (Ruling 20)', () => {
     await saveGrade(db, 'a', 'understand', { level: 1, due: 1 }, { at: 60, correct: true });
     await saveGrade(db, 'b', 'say', { level: 1, due: 1 }, { at: 61, correct: false });
     await saveGrade(db, 'c', 'hear', { level: 1, due: 1 }, { at: 62, correct: true });
-    expect(await loadRound(db)).toEqual({ round: vocab, remaining: ['c'] });
+    expect(await load(db)).toEqual(offered(vocab, ['c']));
   });
 
   it('clears a round with nothing remaining', async () => {
@@ -47,7 +58,7 @@ describe('round state (Ruling 20)', () => {
     const speak: Round = { activity: 'speak', topicId: 'travel', itemIds: ['x'], startedAt: 5 };
     await startRound(db, speak);
     await saveGrade(db, 'x', 'say', { level: 3, due: 1 }, { at: 6, correct: true });
-    expect(await loadRound(db)).toBeNull();
+    expect(await load(db)).toEqual(NONE);
     expect(await getKv(db, KV_ROUND)).toBeNull();
   });
 
@@ -56,10 +67,36 @@ describe('round state (Ruling 20)', () => {
     await startRound(db, LISTEN);
     const next: Round = { ...LISTEN, activity: 'speak', itemIds: ['i9'], startedAt: 2000 };
     await startRound(db, next);
-    expect(await loadRound(db)).toEqual({ round: next, remaining: ['i9'] });
+    expect(await load(db)).toEqual(offered(next, ['i9']));
     await clearRound(db);
-    expect(await loadRound(db)).toBeNull();
+    expect(await load(db)).toEqual(NONE);
     await clearRound(db); // clearing nothing is fine
+  });
+
+  it('skips and reports cards this version lacks, showing progress over the playable cards', async () => {
+    const db = await learner();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const round: Round = { activity: 'listen', topicId: 'restaurant', itemIds: ['i1', 'gone', 'i2', 'i3'], startedAt: 0 };
+    await startRound(db, round);
+    await saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: 1, correct: true });
+    expect(await load(db)).toEqual({
+      resumed: { round, remaining: ['i2', 'i3'], unknown: ['gone'], answered: 1, total: 3 },
+      note: '1 card of the saved round is not in this version of dizla: gone. They are skipped.',
+    });
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('gone'));
+    warn.mockRestore();
+  });
+
+  it('never offers a round with no playable cards: clears it, with a note', async () => {
+    const db = await learner();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await startRound(db, { activity: 'speak', topicId: 'travel', itemIds: ['gone1', 'gone2'], startedAt: 0 });
+    expect(await load(db)).toEqual({
+      resumed: null,
+      note: 'The saved round was cleared: 2 cards of the saved round are not in this version of dizla: gone1, gone2.',
+    });
+    expect(await getKv(db, KV_ROUND)).toBeNull();
+    warn.mockRestore();
   });
 
   it('refuses to start a malformed round', async () => {
@@ -74,9 +111,9 @@ describe('round state (Ruling 20)', () => {
   it('fails loudly on an unreadable saved round instead of dropping it', async () => {
     const db = await learner();
     await setKv(db, KV_ROUND, '{not json');
-    await expect(loadRound(db)).rejects.toThrow(/saved round .* unreadable/);
+    await expect(load(db)).rejects.toThrow(/saved round .* unreadable/);
     await setKv(db, KV_ROUND, JSON.stringify({ skill: 'hear', topicId: 'x', itemIds: ['a'], startedAt: 1 }));
-    await expect(loadRound(db)).rejects.toThrow(/activity/);
+    await expect(load(db)).rejects.toThrow(/activity/);
     expect(await getKv(db, KV_ROUND)).not.toBeNull();
   });
 });

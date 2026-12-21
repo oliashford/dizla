@@ -15,7 +15,7 @@ import Backup from '../../app/backup';
 import { ITEMS, TOPICS } from '../content/packs';
 import { discardBackup, exportLearner, pickBackup, restoreBackup } from '../data/backup';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
-import { getKv, getMine, initLearner, KV_CURRENT_TOPIC, markMet, openLearner, saveGrade, setKv } from '../db/learner';
+import { getKv, getMine, initLearner, KV_CURRENT_TOPIC, KV_ROUND, markMet, openLearner, saveGrade, setKv } from '../db/learner';
 import { displayPt } from '../learn/display';
 import { startRound } from '../state/round';
 
@@ -23,6 +23,7 @@ jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), openLearner: jest.fn() }));
 jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
 jest.mock('../data/backup', () => ({
+  backupSummary: jest.requireActual('../data/backup').backupSummary,
   exportLearner: jest.fn(),
   pickBackup: jest.fn(),
   restoreBackup: jest.fn(),
@@ -120,6 +121,14 @@ describe('Topic page', () => {
     expect(screen.getByText("Speak isn't built yet.")).toBeTruthy();
   });
 
+  it('still lists the words when saving the current topic fails', async () => {
+    await markMet(db, TRAVEL[0].id, 1);
+    db.raw.exec('DROP TABLE kv');
+    await renderRouter(routes, { initialUrl: '/topics/travel' });
+    expect(await screen.findByText(`Words · 1 of ${TRAVEL.length} met`)).toBeTruthy();
+    expect(await screen.findByText(/^Couldn't make this the current topic: /)).toBeTruthy();
+  });
+
   it('says so for an unknown topic id', async () => {
     await renderRouter(routes, { initialUrl: '/topics/nope' });
     expect(await screen.findByText('No topic "nope" in this version of dizla.')).toBeTruthy();
@@ -156,10 +165,23 @@ describe('Activities', () => {
   });
 
   it('shows Continue at the top when a round is saved', async () => {
-    await startRound(db, { activity: 'vocab', topicId: 'mixed', itemIds: ['a', 'b'], startedAt: 10 });
+    const ids = TRAVEL.slice(0, 2).map((i) => i.id);
+    await startRound(db, { activity: 'vocab', topicId: 'mixed', itemIds: ids, startedAt: 10 });
     await renderRouter(routes, { initialUrl: '/activities' });
     expect(await screen.findByText('Continue · Vocab · Mixed')).toBeTruthy();
-    expect(screen.getByText('2 left')).toBeTruthy();
+    expect(screen.getByText('0 of 2')).toBeTruthy();
+  });
+
+  it('an unreadable saved round shows its error with Discard saved round; chips and rows still work', async () => {
+    await setKv(db, KV_ROUND, '{broken');
+    await renderRouter(routes, { initialUrl: '/activities' });
+    expect(await screen.findByText(/^The saved round in learner\.db is unreadable/)).toBeTruthy();
+    expect(screen.getByLabelText('Topic: Mixed')).toBeTruthy();
+    expect(screen.getByText('Speak')).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByText('Discard saved round')));
+    expect(await getKv(db, KV_ROUND)).toBeNull();
+    expect(screen.queryByText('Discard saved round')).toBeNull();
+    expect(screen.queryByText(/unreadable/)).toBeNull();
   });
 });
 
@@ -181,8 +203,8 @@ describe('Home', () => {
     await saveGrade(db, ids[0], 'hear', { level: 1, due: 1 }, { at: 1002, correct: true }); // not counted twice
     await renderRouter(routes);
     expect(await screen.findByText('Listen · At the restaurant')).toBeTruthy();
-    expect(screen.getByText('2 left')).toBeTruthy();
-    await act(async () => fireEvent.press(screen.getByLabelText('Continue Listen · At the restaurant, 2 left')));
+    expect(screen.getByText('1 of 3')).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByLabelText('Continue Listen · At the restaurant, 1 of 3')));
     expect(screen).toHavePathname('/exercise/listen');
     expect(screen).toHaveSearchParams({ topic: 'restaurant', resume: '1' });
   });
@@ -236,29 +258,33 @@ describe('Back up my progress', () => {
 
   it('restoring asks first, naming that it replaces the learning data, and only then replaces it', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const picked = { name: 'dizla-progress-2026-12-01.db' };
+    const picked = { name: 'dizla-progress-2026-12-01.db', met: 12, lastPractised: new Date(2026, 11, 3, 20).getTime() };
     (pickBackup as jest.Mock).mockResolvedValue(picked);
-    (restoreBackup as jest.Mock).mockResolvedValue(undefined);
+    (restoreBackup as jest.Mock).mockResolvedValue({ safetyCopy: 'dizla-before-restore-2026-12-21-2305.db' });
     await renderRouter(routes, { initialUrl: '/backup' });
     await act(async () => fireEvent.press(await screen.findByText('Restore from a copy')));
 
     const { title, message, buttons } = alertButtons(alert);
     expect(title).toBe('Replace your progress?');
     expect(message).toBe(
-      'This replaces all the learning data on this phone with the copy "dizla-progress-2026-12-01.db". What is on this phone now will be lost unless you saved a copy of it first.',
+      'This replaces all the learning data on this phone with the copy "dizla-progress-2026-12-01.db". A safety copy of what is on this phone now is kept first.\n\nThe copy holds: 12 words met · last practised 3 Dec 2026.',
     );
     expect(buttons.map((b) => b.text)).toEqual(['Cancel', 'Replace']);
     expect(restoreBackup).not.toHaveBeenCalled();
 
     await act(async () => buttons[1].onPress!());
     expect(restoreBackup).toHaveBeenCalledWith(picked);
-    expect(await screen.findByText('Restored from "dizla-progress-2026-12-01.db".')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Restored from "dizla-progress-2026-12-01.db". Your progress from before is kept on this phone as "dizla-before-restore-2026-12-21-2305.db".',
+      ),
+    ).toBeTruthy();
     alert.mockRestore();
   });
 
   it('cancelling the confirm leaves the data alone', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const picked = { name: 'x.db' };
+    const picked = { name: 'x.db', met: 0, lastPractised: null };
     (pickBackup as jest.Mock).mockResolvedValue(picked);
     await renderRouter(routes, { initialUrl: '/backup' });
     await act(async () => fireEvent.press(await screen.findByText('Restore from a copy')));
