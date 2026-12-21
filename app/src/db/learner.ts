@@ -58,8 +58,17 @@ export function openLearner(): Promise<SQLiteDatabase> {
   if (opening === null) {
     opening = (async () => {
       const db = await openDatabaseAsync(DB_NAME);
-      await db.execAsync('PRAGMA journal_mode = WAL');
-      await initLearner(db);
+      try {
+        // busy_timeout: withExclusiveTransactionAsync writes on its own connection, so a read
+        // on this one can briefly meet a lock; wait for it instead of failing at once.
+        await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+        await initLearner(db);
+      } catch (e) {
+        await db.closeAsync().catch((c: unknown) =>
+          console.warn(`[dizla] closing ${DB_NAME} failed: ${c instanceof Error ? c.message : String(c)}`),
+        );
+        throw e;
+      }
       return db;
     })().catch((e: unknown) => {
       opening = null;
@@ -125,6 +134,20 @@ export async function saveGrade(
       itemId, skill, attempt.at, attempt.correct ? 1 : 0, attempt.heard ?? null,
     );
   });
+}
+
+/**
+ * Which of `itemIds` have an attempt in `skill` at or after `since` (Ruling 20: a round's answered
+ * cards come from attempt rows, never from a separate counter, so a card is counted once however
+ * often it was saved or the app was killed). Task 7 keeps the round's start time in kv.
+ */
+export async function answeredSince(db: SQLiteDatabase, skill: Skill, itemIds: string[], since: number): Promise<Set<string>> {
+  if (itemIds.length === 0) return new Set();
+  const rows = await db.getAllAsync<{ item_id: string }>(
+    `SELECT DISTINCT item_id FROM attempt WHERE skill = ? AND at >= ? AND item_id IN (${itemIds.map(() => '?').join(', ')})`,
+    skill, since, ...itemIds,
+  );
+  return new Set(rows.map((r) => r.item_id));
 }
 
 /** A kv value, or null if unset. */

@@ -1,5 +1,5 @@
 import { nodeDb } from '../__fixtures__/nodeDb';
-import { getKv, getMine, getStates, initLearner, KV_ROUND, markMet, saveGrade, setKv } from '../learner';
+import { answeredSince, getKv, getMine, getStates, initLearner, KV_ROUND, markMet, saveGrade, setKv } from '../learner';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 
@@ -25,9 +25,9 @@ describe('learner db', () => {
 
   it('markMet adds to Mine once, keeping the first time', async () => {
     const db = await learner();
-    await markMet(db, 'travel:o-comboio', 100);
-    await markMet(db, 'travel:o-comboio', 200);
-    expect(await getMine(db)).toEqual(new Set(['travel:o-comboio']));
+    await markMet(db, 'o-comboio', 100);
+    await markMet(db, 'o-comboio', 200);
+    expect(await getMine(db)).toEqual(new Set(['o-comboio']));
     expect(db.raw.prepare('SELECT met_at FROM mine').get()).toEqual({ met_at: 100 });
   });
 
@@ -52,6 +52,18 @@ describe('learner db', () => {
     db.raw.exec(`CREATE TRIGGER boom BEFORE INSERT ON attempt BEGIN SELECT RAISE(ABORT, 'boom'); END`);
     await expect(saveGrade(db, 'i1', 'hear', { level: 2, due: 5000 }, { at: 20, correct: true })).rejects.toThrow(/boom/);
     expect(await getStates(db)).toEqual(new Map([['i1', { hear: { level: 1, due: 1000 } }]]));
+  });
+
+  it('answeredSince: items of the round with an attempt in this skill at or after the start (Ruling 20)', async () => {
+    const db = await learner();
+    await saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: 99, correct: true }); // before the round
+    await saveGrade(db, 'i2', 'hear', { level: 1, due: 1 }, { at: 100, correct: true }); // at the start
+    await saveGrade(db, 'i2', 'hear', { level: 2, due: 1 }, { at: 150, correct: true }); // twice: still one card
+    await saveGrade(db, 'i3', 'say', { level: 1, due: 1 }, { at: 120, correct: true }); // other skill
+    await saveGrade(db, 'i4', 'hear', { level: 0, due: 1 }, { at: 130, correct: false, heard: 'x' }); // wrong counts
+    await saveGrade(db, 'i9', 'hear', { level: 1, due: 1 }, { at: 140, correct: true }); // not in the round
+    expect(await answeredSince(db, 'hear', ['i1', 'i2', 'i3', 'i4', 'i5'], 100)).toEqual(new Set(['i2', 'i4']));
+    expect(await answeredSince(db, 'hear', [], 0)).toEqual(new Set());
   });
 
   it('getKv/setKv store and overwrite values', async () => {

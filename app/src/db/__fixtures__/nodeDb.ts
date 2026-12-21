@@ -6,6 +6,9 @@ import type { SQLiteDatabase } from 'expo-sqlite';
  * An in-memory SQLite database behind the subset of expo-sqlite's SQLiteDatabase API that
  * src/db uses, so the real SQL runs in Jest. withExclusiveTransactionAsync is BEGIN/COMMIT on
  * the same connection, rolling back when the task throws.
+ * Not modelled: expo-sqlite's withExclusiveTransactionAsync runs the task on a separate
+ * connection opened for it, with a deferred BEGIN, so locking between that connection and the
+ * main one (what busy_timeout is for) is only exercised on a device.
  */
 export function nodeDb(): SQLiteDatabase & { raw: DatabaseSync } {
   const raw = new DatabaseSync(':memory:');

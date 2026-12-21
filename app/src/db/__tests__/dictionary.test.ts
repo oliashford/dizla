@@ -1,10 +1,16 @@
 import { nodeDb } from '../__fixtures__/nodeDb';
-import { formsOf, lemmaForForm, lookupLemma } from '../dictionary';
+import { formsOf, lemmaForForm, lookupLemma, staleDictionaryFiles } from '../dictionary';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { dictFileName, versionModuleSource } = require('../../../scripts/dictVersion');
 
 // openDictionary is device-only (asset import); these tests run the query functions on a
 // small in-memory copy of the build.py schema.
 jest.mock('expo-sqlite', () => ({ importDatabaseFromAssetAsync: jest.fn(), openDatabaseAsync: jest.fn() }));
 jest.mock('../../../assets/dictionary.db', () => 1, { virtual: true });
+jest.mock('../dictionaryVersion', () => ({ DICT_FILE: 'dictionary-0123456789ab.db', DICT_SHA256: '0123456789ab' }), {
+  virtual: true,
+});
+jest.mock('expo-file-system', () => ({ Directory: jest.fn(), File: jest.fn() }));
 
 const SCHEMA = `
 CREATE TABLE lemma (id INTEGER PRIMARY KEY, word TEXT NOT NULL, pos TEXT NOT NULL CHECK (pos IN ('noun','verb','adj','other')),
@@ -28,6 +34,7 @@ function fixture() {
   lemma.run(51, 'casar', 'verb', null, '["to marry"]', '', 'casar');
   lemma.run(60, 'ser', 'verb', null, '["to be"]', '', 'ser');
   lemma.run(61, 'ir', 'verb', null, '["to go"]', '', 'ir');
+  lemma.run(70, 'Lisboa', 'noun', 'f', '["Lisbon"]', '', 'lisboa');
   const form = db.raw.prepare('INSERT INTO form (form, lemma_id, tags) VALUES (?, ?, ?)');
   form.run('comboios', 10, '["plural"]');
   form.run('óptica', 40, '["pre-AO90"]');
@@ -62,6 +69,17 @@ describe('lookupLemma', () => {
   });
 });
 
+describe('case', () => {
+  it('lookupLemma and lemmaForForm fall back to the lowercased input', async () => {
+    expect(await lookupLemma(fixture(), 'Comboio')).toMatchObject({ pos: 'noun', gender: 'm' });
+    expect(await lemmaForForm(fixture(), 'Comboios')).toBe('comboio');
+  });
+  it('an exact capitalised lemma still matches as written', async () => {
+    expect(await lookupLemma(fixture(), 'Lisboa')).toMatchObject({ senses: ['Lisbon'] });
+    expect(await lemmaForForm(fixture(), 'Lisboa')).toBe('Lisboa');
+  });
+});
+
 describe('lemmaForForm', () => {
   it('resolves an inflected form', async () => {
     expect(await lemmaForForm(fixture(), 'comboios')).toBe('comboio');
@@ -89,5 +107,32 @@ describe('formsOf', () => {
   });
   it('returns [] for an unknown lemma', async () => {
     expect(await formsOf(fixture(), 'xyz')).toEqual([]);
+  });
+});
+
+describe('dictionary file versioning (Ruling 17)', () => {
+  const sha = 'a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90';
+
+  it('names the device copy after the first 12 hex of the sha256', () => {
+    expect(dictFileName(sha)).toBe('dictionary-a1b2c3d4e5f6.db');
+    expect(() => dictFileName('not-a-hash')).toThrow(/sha256/);
+  });
+
+  it('generates a module exporting the file name and the full hash', () => {
+    const src: string = versionModuleSource(sha);
+    expect(src).toContain(`export const DICT_SHA256 = '${sha}';`);
+    expect(src).toContain(`export const DICT_FILE = 'dictionary-a1b2c3d4e5f6.db';`);
+    expect(src).toMatch(/npm run dict/);
+  });
+
+  it('selects every other dictionary copy and its sidecars for deletion, and nothing else', () => {
+    const current = dictFileName(sha);
+    const names = [
+      current, `${current}-journal`, 'dictionary.db', 'dictionary.db-journal', 'dictionary-000000000000.db',
+      'dictionary-000000000000.db-wal', 'learner.db', 'learner.db-wal', 'dictionary-notes.txt', 'mydictionary.db',
+    ];
+    expect(staleDictionaryFiles(names, current)).toEqual([
+      'dictionary-000000000000.db', 'dictionary-000000000000.db-wal', 'dictionary.db', 'dictionary.db-journal',
+    ]);
   });
 });

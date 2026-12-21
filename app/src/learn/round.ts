@@ -24,6 +24,7 @@ export type PickRoundOptions = {
  */
 export function pickRound(opts: PickRoundOptions): Item[] {
   const { skill, topicId, items, states, mine, now, size } = opts;
+  if (!Number.isInteger(size) || size < 0) throw new Error(`pickRound: size must be a non-negative integer, got ${size}`);
   const stateOf = (item: Item) => states.get(item.id)?.[skill];
   const isDue = (item: Item) => {
     const s = stateOf(item);

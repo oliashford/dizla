@@ -29,7 +29,7 @@ function toItem(pack: Pack, p: PackItem): Item {
   }
   const base = { pt: p.pt, en: [p.en.trim()], topicIds: [pack.id] };
   if (p.kind === 'phrase') {
-    return { ...base, id: `${pack.id}:${slug(p.pt)}`, kind: 'phrase', pos: 'other', gender: null };
+    return { ...base, id: slug(p.pt), kind: 'phrase', pos: 'other', gender: null };
   }
   if (p.kind !== 'word') throw new Error(`${where}: kind must be "word" or "phrase", got ${JSON.stringify(p.kind)}`);
   if (!WORD_POS.includes(p.pos as Pos)) {
@@ -44,41 +44,53 @@ function toItem(pack: Pack, p: PackItem): Item {
       throw new Error(`${where}: a pack noun must start with its article (o/a/os/as/um/uma)`);
     }
   }
-  return { ...base, id: `${pack.id}:${slug(p.pt)}`, kind: 'word', pos, gender };
+  return { ...base, id: slug(p.pt), kind: 'word', pos, gender };
 }
 
+/** Most English meanings an item keeps (display shows up to 3). */
+const MAX_EN = 3;
+
 /**
- * Pack items -> Items (Rulings 1 and 11).
+ * Pack items -> Items (Rulings 1, 11 and 19).
  * - `pt` exactly as written; `en` = [pack gloss].
  * - Nouns: gender from the written article. Other words: gender null. Phrases: pos 'other', gender null.
- * - Ids are `<topic>:<folded pt slug>`, stable across launches (learner data keys on them).
- * - The same folded pt + pos in several packs is one Item: its id comes from the first pack in
- *   `packs` order, it lists every topic, and distinct glosses are appended (so add new packs at
- *   the end of PACKS to keep existing ids stable).
- * Throws on malformed items and on two different items mapping to one id.
+ * - Id = slug of the folded pt ('a conta, por favor' -> 'a-conta-por-favor'): stable across
+ *   launches and pack order (learner data keys on it).
+ * - The same folded pt in several packs is one Item listing every topic, with distinct glosses
+ *   appended up to 3. If its kind or pos differs between packs, that's an authoring error: throws.
+ * Throws on malformed items and on two different pts mapping to one id.
  */
 export function itemsFromPacks(packs: Pack[]): Item[] {
-  const byKey = new Map<string, Item>();
-  const ids = new Set<string>();
+  const byKey = new Map<string, { item: Item; packId: string }>();
+  const ids = new Map<string, string>();
   for (const pack of packs) {
     for (const p of pack.items) {
       const item = toItem(pack, p);
-      const key = `${fold(item.pt)}|${item.pos}`;
-      const existing = byKey.get(key);
-      if (existing) {
-        if (!existing.topicIds.includes(pack.id)) existing.topicIds.push(pack.id);
-        if (!existing.en.includes(item.en[0])) existing.en.push(item.en[0]);
+      const key = fold(item.pt);
+      const seen = byKey.get(key);
+      if (seen) {
+        const first = seen.item;
+        if (first.kind !== item.kind || first.pos !== item.pos) {
+          throw new Error(
+            `"${p.pt}" is a ${item.kind}/${item.pos} in pack "${pack.id}" but a ${first.kind}/${first.pos} in pack "${seen.packId}"`,
+          );
+        }
+        if (!first.topicIds.includes(pack.id)) first.topicIds.push(pack.id);
+        if (!first.en.includes(item.en[0]) && first.en.length < MAX_EN) first.en.push(item.en[0]);
         continue;
       }
-      if (ids.has(item.id)) throw new Error(`pack "${pack.id}" item "${p.pt}": id ${item.id} is already used by another item`);
-      ids.add(item.id);
-      byKey.set(key, item);
+      const clash = ids.get(item.id);
+      if (clash !== undefined) {
+        throw new Error(`pack "${pack.id}" item "${p.pt}": id ${item.id} is already used by "${clash}"`);
+      }
+      ids.set(item.id, p.pt);
+      byKey.set(key, { item, packId: pack.id });
     }
   }
-  return [...byKey.values()];
+  return [...byKey.values()].map((v) => v.item);
 }
 
-/** Shipped packs, in Topics order. Append new packs at the end (see itemsFromPacks). */
+/** Shipped packs, in Topics order. */
 export const PACKS: Pack[] = [restaurant, football, butcher, travel];
 
 export const TOPICS: Topic[] = PACKS.map(({ id, name }) => ({ id, name }));

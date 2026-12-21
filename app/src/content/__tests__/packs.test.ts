@@ -13,7 +13,7 @@ describe('itemsFromPacks (Rulings 1 and 11)', () => {
       ]),
     ]);
     expect(ementa).toEqual({
-      id: 'r:a-ementa', pt: 'a ementa', en: ['the menu'], kind: 'word', pos: 'noun', gender: 'f', topicIds: ['r'],
+      id: 'a-ementa', pt: 'a ementa', en: ['the menu'], kind: 'word', pos: 'noun', gender: 'f', topicIds: ['r'],
     });
     expect(comboio.gender).toBe('m');
     expect(mesa.gender).toBe('f');
@@ -27,23 +27,39 @@ describe('itemsFromPacks (Rulings 1 and 11)', () => {
         { pt: 'a conta, por favor', en: 'the bill, please', kind: 'phrase' },
       ]),
     ]);
-    expect(jogar).toMatchObject({ pos: 'verb', gender: null, id: 'f:jogar' });
-    expect(phrase).toMatchObject({ pos: 'other', gender: null, kind: 'phrase', id: 'f:a-conta-por-favor' });
+    expect(jogar).toMatchObject({ pos: 'verb', gender: null, id: 'jogar' });
+    expect(phrase).toMatchObject({ pos: 'other', gender: null, kind: 'phrase', id: 'a-conta-por-favor' });
   });
 
   it('folds accents and punctuation into a stable id', () => {
     const [i] = itemsFromPacks([pack('t', [{ pt: 'a estação', en: 'the station', kind: 'word', pos: 'noun' }])]);
-    expect(i.id).toBe('t:a-estacao');
+    expect(i.id).toBe('a-estacao');
   });
 
-  it('merges the same pt in two packs into one item with both topics (id from the first pack)', () => {
+  it('merges the same pt in two packs into one item with both topics (Ruling 19)', () => {
     const items = itemsFromPacks([
       pack('restaurant', [{ pt: 'o pão', en: 'the bread', kind: 'word', pos: 'noun' }]),
       pack('butcher', [{ pt: 'o Pão', en: 'bread', kind: 'word', pos: 'noun' }]),
     ]);
     expect(items).toEqual([
-      { id: 'restaurant:o-pao', pt: 'o pão', en: ['the bread', 'bread'], kind: 'word', pos: 'noun', gender: 'm', topicIds: ['restaurant', 'butcher'] },
+      { id: 'o-pao', pt: 'o pão', en: ['the bread', 'bread'], kind: 'word', pos: 'noun', gender: 'm', topicIds: ['restaurant', 'butcher'] },
     ]);
+  });
+
+  it('caps merged English meanings at 3', () => {
+    const p = (id: string, en: string) => pack(id, [{ pt: 'o pão', en, kind: 'word', pos: 'noun' }]);
+    const [i] = itemsFromPacks([p('a', 'bread'), p('b', 'the bread'), p('c', 'a loaf'), p('d', 'a roll')]);
+    expect(i.en).toEqual(['bread', 'the bread', 'a loaf']);
+    expect(i.topicIds).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('fails loudly when the same pt has a different kind or pos in two packs, naming both', () => {
+    expect(() =>
+      itemsFromPacks([
+        pack('restaurant', [{ pt: 'a carne picada', en: 'mince', kind: 'phrase' }]),
+        pack('butcher', [{ pt: 'a carne picada', en: 'mince', kind: 'word', pos: 'noun' }]),
+      ]),
+    ).toThrow(/a carne picada.*restaurant.*butcher|a carne picada.*butcher.*restaurant/);
   });
 
   it('fails loudly on a noun without an article', () => {
@@ -67,9 +83,9 @@ describe('shipped packs', () => {
   });
   it('maps known items as Rulings 1 and 11 say', () => {
     const byId = new Map(ITEMS.map((i) => [i.id, i]));
-    expect(byId.get('restaurant:a-ementa')).toMatchObject({ pt: 'a ementa', gender: 'f', en: ['the menu'] });
-    expect(byId.get('football:a-baliza')).toMatchObject({ gender: 'f' });
-    expect(byId.get('travel:o-comboio')).toMatchObject({ gender: 'm', pos: 'noun' });
-    expect(byId.get('butcher:a-carne-picada')).toMatchObject({ kind: 'phrase', pos: 'other', gender: null });
+    expect(byId.get('a-ementa')).toMatchObject({ pt: 'a ementa', gender: 'f', en: ['the menu'] });
+    expect(byId.get('a-baliza')).toMatchObject({ gender: 'f' });
+    expect(byId.get('o-comboio')).toMatchObject({ gender: 'm', pos: 'noun' });
+    expect(byId.get('a-carne-picada')).toMatchObject({ kind: 'phrase', pos: 'other', gender: null });
   });
 });

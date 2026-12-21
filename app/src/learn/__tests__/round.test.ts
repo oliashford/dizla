@@ -48,6 +48,15 @@ describe('pickRound (topic)', () => {
   });
 });
 
+describe('pickRound (size)', () => {
+  it('rejects a size that is not a non-negative integer', () => {
+    const base = { skill: 'hear' as const, topicId: 'food', items: [t(1)], states: new Map(), mine: new Set<string>(), now };
+    expect(() => pickRound({ ...base, size: -1 })).toThrow(/size/);
+    expect(() => pickRound({ ...base, size: 2.5 })).toThrow(/size/);
+    expect(pickRound({ ...base, size: 0 })).toEqual([]);
+  });
+});
+
 describe('pickRound (mixed)', () => {
   const items: Item[] = [t(1), t(2), t(3), t(4, 'travel'), t(5, 'travel')];
 
