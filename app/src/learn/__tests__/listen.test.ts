@@ -141,6 +141,11 @@ describe('matchesMeaning (coverage of the whole sense, qualifiers, plurals)', ()
     expect(matchesMeaning("isn't the bill", conta)).toBe(false);
     expect(matchesMeaning('dont bill', conta)).toBe(false);
     expect(matchesMeaning('cant play', jogar)).toBe(false);
+    expect(matchesMeaning('cannot play', jogar)).toBe(false);
+    expect(matchesMeaning('nothing play', jogar)).toBe(false);
+    expect(matchesMeaning('none play', jogar)).toBe(false);
+    expect(matchesMeaning('neither play', jogar)).toBe(false);
+    expect(matchesMeaning('nor play', jogar)).toBe(false);
     expect(matchesMeaning('not now', item('x', ['not now']))).toBe(true);
     expect(matchesMeaning("don't worry", item('x', ["don't worry"]))).toBe(true);
     expect(matchesMeaning('want', item('x', ['to want']))).toBe(true);

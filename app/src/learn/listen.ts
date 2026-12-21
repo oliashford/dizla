@@ -32,7 +32,7 @@ function contentWords(normalised: string): string[] {
 
 /** not/no/never, or an n't contraction with its apostrophe removed (isnt, dont, cant...). */
 const NEGATORS = new Set([
-  'not', 'no', 'never', 'isnt', 'arent', 'wasnt', 'werent', 'dont', 'doesnt', 'didnt', 'cant',
+  'not', 'no', 'never', 'cannot', 'nothing', 'none', 'neither', 'nor', 'isnt', 'arent', 'wasnt', 'werent', 'dont', 'doesnt', 'didnt', 'cant',
   'couldnt', 'wont', 'wouldnt', 'shouldnt', 'havent', 'hasnt', 'hadnt', 'mustnt', 'neednt', 'aint',
 ]);
 // n't contractions are listed rather than matched as "ends in nt", which would catch want/point/front.
