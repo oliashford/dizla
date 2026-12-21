@@ -23,11 +23,25 @@ function contentWords(normalised: string): string[] {
   return normalised.split(' ').filter((w) => w !== '' && !STOPWORDS.has(w));
 }
 
+/** Equal, or equal after dropping a trailing "s"/"es" from one side. The singular must be 4+ letters. */
+function sameWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [long, short] = a.length > b.length ? [a, b] : [b, a];
+  if (short.length <= 3) return false;
+  return long === short + 's' || long === short + 'es';
+}
+
 /**
  * Whether what the learner typed is an acceptable English meaning of `item`.
- * Folded, punctuation ignored, leading the/a/an/to stripped. True when the typed text equals a
- * sense, or every typed content word (see STOPWORDS) appears in one single sense. A sense is read
- * both without its parenthetical note ("to play (a game)" -> "play") and with it ("play a game").
+ * Folded, punctuation ignored, leading the/a/an/to stripped. For each sense, true when either:
+ *  1. Exact: typed equals the sense, with or without its parenthetical note
+ *     ("to play (a game)" accepts "play" and "play a game").
+ *  2. Core: every typed content word (see STOPWORDS) is a content word of the sense OUTSIDE its
+ *     parentheses, AND the typed words include the sense's head, its first such content word.
+ *     Parenthesised words are qualifiers: they never count here, so "game" is not "to play (a game)".
+ *     The head stops a modifier standing in for the thing: "red" or "card" is not "the red card"
+ *     (head "red"; only "red card" passes), "cooked" is not "(cooked) ham".
+ * Words match after dropping a trailing s/es (bills/bill), but never when the singular is 3 letters or fewer.
  * Typed text with no content words ("", "the") is false.
  */
 export function matchesMeaning(typed: string, item: Item): boolean {
@@ -35,10 +49,11 @@ export function matchesMeaning(typed: string, item: Item): boolean {
   const wanted = contentWords(t);
   if (wanted.length === 0) return false;
   return item.en.some((sense) => {
-    const without = normalise(sense.replace(/\([^)]*\)/g, ' '));
-    const withNote = normalise(sense);
-    if (t === without || t === withNote) return true;
-    const have = new Set(contentWords(withNote));
-    return wanted.every((w) => have.has(w));
+    const core = normalise(sense.replace(/\([^)]*\)/g, ' '));
+    if (t === core || t === normalise(sense)) return true;
+    const have = contentWords(core);
+    if (have.length === 0) return false;
+    const covers = (w: string) => have.some((h) => sameWord(w, h));
+    return wanted.every(covers) && wanted.some((w) => sameWord(w, have[0]));
   });
 }

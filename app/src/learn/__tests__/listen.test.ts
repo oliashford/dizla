@@ -36,7 +36,6 @@ describe('matchesMeaning (normalisation)', () => {
     expect(matchesMeaning('play', jogar)).toBe(true);
     expect(matchesMeaning('play a game', jogar)).toBe(true);
     expect(matchesMeaning('to play (a game)', jogar)).toBe(true);
-    expect(matchesMeaning('play game', jogar)).toBe(true);
   });
   it('matches any of several senses', () => {
     const it2 = item('o prato', ['the plate', 'the dish']);
@@ -47,12 +46,49 @@ describe('matchesMeaning (normalisation)', () => {
     const it2 = item('o prato', ['the plate', 'the dish']);
     expect(matchesMeaning('plate dish', it2)).toBe(false);
     expect(matchesMeaning('the main course', item('o prato principal', ['the main course']))).toBe(true);
-    expect(matchesMeaning('course', item('o prato principal', ['the main course']))).toBe(true);
     expect(matchesMeaning('main dish', item('o prato principal', ['the main course']))).toBe(false);
   });
   it('word order does not matter, but partial words do not match', () => {
     expect(matchesMeaning('course main', item('x', ['the main course']))).toBe(true);
     expect(matchesMeaning('bil', conta)).toBe(false);
+  });
+});
+
+describe('matchesMeaning (qualifiers, head word, plurals)', () => {
+  const find = (pt: string) => {
+    const i = ITEMS.find((x) => x.pt === pt);
+    if (!i) throw new Error(`pack item missing: ${pt}`);
+    return i;
+  };
+  it('words in parentheses are never enough on their own', () => {
+    expect(matchesMeaning('game', jogar)).toBe(false);
+    expect(matchesMeaning('play', jogar)).toBe(true);
+    expect(matchesMeaning('play a game', jogar)).toBe(true);
+  });
+  it('a pack qualifier does not match: "bus" is not a paragem ("the stop (bus, tram)")', () => {
+    expect(matchesMeaning('bus', find('a paragem'))).toBe(false);
+    expect(matchesMeaning('stop', find('a paragem'))).toBe(true);
+    expect(matchesMeaning('bus', find('o autocarro'))).toBe(true);
+  });
+  it('the typed words must include the head word', () => {
+    expect(matchesMeaning('card', find('o cartão vermelho'))).toBe(false);
+    expect(matchesMeaning('red card', find('o cartão vermelho'))).toBe(true);
+    const glass = item('o copo de vinho', ['the wine glass']);
+    // Known limit: the head is the first word, so a leading modifier counts as the head.
+    expect(matchesMeaning('wine', glass)).toBe(true);
+    expect(matchesMeaning('glass', glass)).toBe(false);
+    expect(matchesMeaning('wine glass', glass)).toBe(true);
+    const ham = item('o fiambre', ['(cooked) ham']);
+    expect(matchesMeaning('cooked', ham)).toBe(false);
+    expect(matchesMeaning('ham', ham)).toBe(true);
+    expect(matchesMeaning('cooked ham', ham)).toBe(true);
+  });
+  it('tolerates a trailing s/es, never on words of 3 letters or fewer', () => {
+    expect(matchesMeaning('bills', conta)).toBe(true);
+    expect(matchesMeaning('glasses', item('o copo', ['the glass']))).toBe(true);
+    expect(matchesMeaning('glass', item('o copo', ['the glasses']))).toBe(true);
+    expect(matchesMeaning('buses', item('o autocarro', ['the bus']))).toBe(false);
+    expect(matchesMeaning('bus', item('o autocarro', ['the buses']))).toBe(false);
   });
 });
 
