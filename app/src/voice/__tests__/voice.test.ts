@@ -1,6 +1,6 @@
 import type { VoiceDetail } from '../../../modules/voice-lab/src/VoiceLab.types';
 import VoiceLab from '../../../modules/voice-lab/src/VoiceLabModule';
-import { bestPtVoice, NoVoiceError, pickPtVoice, say, toSsml } from '../voice';
+import { bestPtVoice, NoVoiceError, pickPtVoice, say, SPEECH_TIMEOUT_MESSAGE, speechTimeoutMs, toSsml } from '../voice';
 
 type Listener = (e: { id: string; interrupted?: boolean; code?: number }) => void;
 
@@ -128,5 +128,44 @@ describe('say', () => {
     lab.speakSsml.mockRejectedValueOnce(new Error('SPEAK_FAILED'));
     await expect(say('a ementa')).rejects.toThrow('SPEAK_FAILED');
     expect(mockListeners.onDone).toHaveLength(0);
+  });
+
+  describe('when the engine never reports back', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('allows 8 s plus 150 ms per character', () => {
+      expect(speechTimeoutMs('a ementa')).toBe(8000 + 150 * 8);
+    });
+
+    it('fails loudly after the timeout, stops the engine and removes its listeners', async () => {
+      lab.getVoiceDetails.mockResolvedValue([voice({ id: 'pt-voice' })]);
+      let outcome: unknown = 'pending';
+      const p = say('a ementa').then(
+        () => (outcome = 'resolved'),
+        (e: unknown) => (outcome = e),
+      );
+      await jest.advanceTimersByTimeAsync(0);
+      expect(lab.speakSsml).toHaveBeenCalledTimes(1);
+      await jest.advanceTimersByTimeAsync(speechTimeoutMs('a ementa') - 1);
+      expect(outcome).toBe('pending');
+      expect(lab.stop).not.toHaveBeenCalled();
+      await jest.advanceTimersByTimeAsync(1);
+      await p;
+      expect(outcome).toEqual(new Error(SPEECH_TIMEOUT_MESSAGE));
+      expect(lab.stop).toHaveBeenCalledTimes(1);
+      expect(mockListeners.onDone).toHaveLength(0);
+      expect(mockListeners.onError).toHaveLength(0);
+    });
+
+    it('does not fire the timeout once the engine is done', async () => {
+      lab.getVoiceDetails.mockResolvedValue([voice({ id: 'pt-voice' })]);
+      const p = say('a ementa');
+      await jest.advanceTimersByTimeAsync(0);
+      emit('onDone', { id: lab.speakSsml.mock.calls[0][0], interrupted: false });
+      await p;
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(lab.stop).not.toHaveBeenCalled();
+    });
   });
 });

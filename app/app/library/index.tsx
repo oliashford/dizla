@@ -7,17 +7,18 @@ import { getMine, getStates, openLearner } from '../../src/db/learner';
 import { displayEn, displayPt } from '../../src/learn/display';
 import { filterLibrary, isWeak, POS_FILTERS, resolveMine, type PosFilter } from '../../src/learn/library';
 import type { Item, ItemStates } from '../../src/learn/types';
+import { DB_HELP } from '../../src/ui/messages';
 
 type Data =
   | { kind: 'loading' }
   | { kind: 'ready'; mine: Item[]; unknown: string[]; states: Map<string, ItemStates> }
   | { kind: 'error'; message: string };
 
-function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
+function Chip({ label, on, onPress, expanded }: { label: string; on: boolean; onPress: () => void; expanded?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: on }}
+      accessibilityState={{ selected: on, expanded }}
       onPress={onPress}
       style={[styles.chip, on && styles.chipOn]}
     >
@@ -45,7 +46,7 @@ export default function Library() {
           const { items, unknown } = resolveMine(ITEMS, mineIds);
           if (live) setData({ kind: 'ready', mine: items, unknown, states });
         } catch (e) {
-          if (live) setData({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
+          if (live) setData({ kind: 'error', message: `${e instanceof Error ? e.message : String(e)}. ${DB_HELP}` });
         }
       })();
       return () => {
@@ -65,6 +66,7 @@ export default function Library() {
     <View style={styles.screen}>
       <TextInput
         style={styles.search}
+        accessibilityLabel="Search"
         placeholder="Search English or Portuguese"
         placeholderTextColor="#999"
         value={query}
@@ -80,6 +82,7 @@ export default function Library() {
         <Chip
           label={topicName === undefined ? 'Topic ▾' : `${topicName} ▾`}
           on={topicId !== null}
+          expanded={pickingTopic}
           onPress={() => setPickingTopic((p) => !p)}
         />
       </View>

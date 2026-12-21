@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { NoVoiceError, openInstallVoice, say } from '../voice/voice';
+import { NoVoiceError, openInstallVoice, say, stopSpeech } from '../voice/voice';
 
 type State = { kind: 'idle' } | { kind: 'speaking' } | { kind: 'noVoice' } | { kind: 'error'; message: string };
 
@@ -12,17 +13,35 @@ function message(e: unknown): string {
 /**
  * ▶︎ Hear it: speaks `text` with the offline pt-PT voice. With no such voice it says so and offers
  * the engine's install screen; any other failure is shown with its reason. Never silent.
+ * Leaving the screen (blur or unmount) stops speech it started. Give it `key={item id}` so its
+ * state never carries over from one word to another.
  */
 export function HearIt({ text }: { text: string }) {
   const [state, setState] = useState<State>({ kind: 'idle' });
+  // Guards a double tap before the disabled state renders.
+  const busy = useRef(false);
+
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        if (!busy.current) return;
+        stopSpeech().catch((e: unknown) => console.warn(`[dizla] stopping speech on leaving the screen failed: ${message(e)}`));
+      },
+      [],
+    ),
+  );
 
   const play = async () => {
+    if (busy.current) return;
+    busy.current = true;
     setState({ kind: 'speaking' });
     try {
       await say(text);
       setState({ kind: 'idle' });
     } catch (e) {
       setState(e instanceof NoVoiceError ? { kind: 'noVoice' } : { kind: 'error', message: `Couldn't play it: ${message(e)}` });
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -38,8 +57,11 @@ export function HearIt({ text }: { text: string }) {
     <View>
       <Pressable
         accessibilityRole="button"
+        accessibilityLabel="Hear it"
+        accessibilityState={{ disabled: state.kind === 'speaking', busy: state.kind === 'speaking' }}
         disabled={state.kind === 'speaking'}
-        onPress={play}
+        // play() handles every outcome itself; the press doesn't wait for the speech to end.
+        onPress={() => void play()}
         style={({ pressed }) => [styles.act, pressed && styles.pressed]}
       >
         <Text style={styles.actText}>▶︎ Hear it</Text>

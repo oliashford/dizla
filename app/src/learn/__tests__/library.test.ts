@@ -60,9 +60,11 @@ describe('isWeak (the quiet ● marker)', () => {
     expect(isWeak({ hear: ok, say: { level: 1, due: 0 }, understand: ok })).toBe(true);
     expect(isWeak({ hear: { level: 0, due: 0 }, say: ok, understand: ok })).toBe(true);
   });
-  it('counts a skill never practised as level 0', () => {
-    expect(isWeak({ hear: ok, say: ok })).toBe(true);
-    expect(isWeak(undefined)).toBe(true);
+  it('ignores skills never practised (Ruling 23)', () => {
+    expect(isWeak({ hear: ok, say: ok })).toBe(false);
+    expect(isWeak({ say: { level: 1, due: 0 } })).toBe(true);
+    expect(isWeak({})).toBe(false);
+    expect(isWeak(undefined)).toBe(false);
   });
 });
 

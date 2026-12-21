@@ -9,6 +9,7 @@ import { topicsLine } from '../../src/learn/library';
 import type { Item, ItemStates } from '../../src/learn/types';
 import { Dots, SKILL_ROWS, wrongNote } from '../../src/ui/Dots';
 import { HearIt } from '../../src/ui/HearIt';
+import { DB_HELP } from '../../src/ui/messages';
 
 type EntryRecord = { kind: 'loading' } | { kind: 'ready'; states: ItemStates } | { kind: 'error'; message: string };
 
@@ -37,7 +38,7 @@ export default function WordEntry() {
           const states = (await getStates(db)).get(id) ?? {};
           if (live) setRecord({ kind: 'ready', states });
         } catch (e) {
-          if (live) setRecord({ kind: 'error', message: e instanceof Error ? e.message : String(e) });
+          if (live) setRecord({ kind: 'error', message: `${e instanceof Error ? e.message : String(e)}. ${DB_HELP}` });
         }
       })();
       return () => {
@@ -60,7 +61,7 @@ export default function WordEntry() {
       <Text style={styles.en}>{displayEn(item)}</Text>
       <Text style={styles.muted}>{topicsLine(item.topicIds, TOPICS)}</Text>
 
-      <HearIt text={spoken(item)} />
+      <HearIt key={item.id} text={spoken(item)} />
 
       <Text style={[styles.muted, styles.heading]}>How well you know it</Text>
       {record.kind === 'error' && <Text style={styles.error}>{record.message}</Text>}

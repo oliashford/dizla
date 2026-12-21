@@ -48,11 +48,14 @@ export function filterLibrary(items: Item[], f: LibraryFilter): Item[] {
 }
 
 /**
- * The Library row's quiet ● marker: any skill at level 1 or 0. A skill never practised
- * counts as level 0, as its dots show (○○○○).
+ * The Library row's quiet ● marker (Ruling 23): any skill WITH a recorded state at level 1 or 0.
+ * Skills never practised don't count, so a freshly met word carries no marker.
  */
 export function isWeak(states: ItemStates | undefined): boolean {
-  return SKILLS.some((s) => (states?.[s]?.level ?? 0) <= 1);
+  return SKILLS.some((s) => {
+    const st = states?.[s];
+    return st !== undefined && st.level <= 1;
+  });
 }
 
 /** 'in topic: Travel' / 'in topics: A · B' (Topics order). Throws on an unknown topic id. */

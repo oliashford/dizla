@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen, testRouter } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, testRouter, waitFor } from 'expo-router/testing-library';
 
 import RootLayout from '../../app/_layout';
 import Home from '../../app/index';
@@ -15,15 +15,31 @@ import VoiceLab from '../../modules/voice-lab/src/VoiceLabModule';
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), openLearner: jest.fn() }));
 jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
+/** The engine as a fake: speech never finishes on its own; stop() ends it as interrupted. */
+const mockEngine: { listeners: { event: string; fn: (e: object) => void }[]; speaking: string | null } = {
+  listeners: [],
+  speaking: null,
+};
 jest.mock('../../modules/voice-lab/src/VoiceLabModule', () => ({
   __esModule: true,
   default: {
     configureAudio: jest.fn(async () => {}),
     getVoiceDetails: jest.fn(async () => []),
-    speakSsml: jest.fn(async () => {}),
-    stop: jest.fn(async () => {}),
+    speakSsml: jest.fn(async (id: string) => {
+      mockEngine.speaking = id;
+    }),
+    stop: jest.fn(async () => {
+      const id = mockEngine.speaking;
+      mockEngine.speaking = null;
+      if (id === null) return;
+      for (const l of mockEngine.listeners.filter((x) => x.event === 'onDone')) l.fn({ id, interrupted: true });
+    }),
     openInstallVoiceData: jest.fn(async () => {}),
-    addListener: jest.fn(() => ({ remove: jest.fn() })),
+    addListener: jest.fn((event: string, fn: (e: object) => void) => {
+      const entry = { event, fn };
+      mockEngine.listeners.push(entry);
+      return { remove: () => (mockEngine.listeners = mockEngine.listeners.filter((x) => x !== entry)) };
+    }),
   },
 }));
 
@@ -44,6 +60,8 @@ const PHRASE = ITEMS.find((i) => i.pt === 'a conta, por favor')!;
 let db: ReturnType<typeof nodeDb>;
 
 beforeEach(async () => {
+  mockEngine.listeners = [];
+  mockEngine.speaking = null;
   db = nodeDb();
   await initLearner(db);
   (openLearner as jest.Mock).mockResolvedValue(db);
@@ -56,6 +74,7 @@ describe('Library', () => {
     await renderRouter(routes, { initialUrl: '/library' });
     expect(await screen.findByText('Nothing here yet. Words appear once an activity shows them to you.')).toBeTruthy();
     expect(screen.getByPlaceholderText('Search English or Portuguese')).toBeTruthy();
+    expect(screen.getByLabelText('Search')).toBeTruthy();
   });
 
   it('lists Mine with English, the ● marker on weak items, and filters by chip, topic and search', async () => {
@@ -65,14 +84,17 @@ describe('Library', () => {
     for (const skill of ['hear', 'say', 'understand'] as const) {
       await saveGrade(db, PEDIR.id, skill, { level: 3, due: 0 }, { at: 1, correct: true });
     }
+    // a ementa: understood well, said badly -> weak. The phrase: never practised -> no marker.
+    await saveGrade(db, EMENTA.id, 'understand', { level: 2, due: 0 }, { at: 1, correct: true });
+    await saveGrade(db, EMENTA.id, 'say', { level: 1, due: 0 }, { at: 1, correct: false });
     await renderRouter(routes, { initialUrl: '/library' });
 
     expect(await screen.findByText('a ementa')).toBeTruthy();
     expect(screen.getByText('the menu')).toBeTruthy();
     expect(screen.getByText('pedir')).toBeTruthy();
     expect(screen.getByText('a conta, por favor')).toBeTruthy();
-    // a ementa and the phrase are unpractised (weak); pedir is at level 3 everywhere.
-    expect(screen.getAllByLabelText('needs practice')).toHaveLength(2);
+    // Only a ementa (say at level 1); pedir is at level 3 everywhere; the phrase is unpractised.
+    expect(screen.getAllByLabelText('needs practice')).toHaveLength(1);
 
     await act(async () => fireEvent.press(screen.getByText('Verb')));
     expect(screen.queryByText('a ementa')).toBeNull();
@@ -111,7 +133,11 @@ describe('Library', () => {
   it('shows a loud error when the learner database cannot open', async () => {
     (openLearner as jest.Mock).mockRejectedValue(new Error('Could not open your learning data (learner.db): disk full'));
     await renderRouter(routes, { initialUrl: '/library' });
-    expect(await screen.findByText(/Could not open your learning data \(learner\.db\): disk full/)).toBeTruthy();
+    expect(
+      await screen.findByText(
+        'Could not open your learning data (learner.db): disk full. Close and reopen dizla. If it keeps happening, tell Oli.',
+      ),
+    ).toBeTruthy();
   });
 });
 
@@ -161,13 +187,45 @@ describe('Word entry', () => {
     expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
   });
 
+  it('does not carry the no-voice notice over to another word', async () => {
+    await renderRouter(routes, { initialUrl: '/word/a-ementa' });
+    await act(async () => fireEvent.press(await screen.findByLabelText('Hear it')));
+    expect(await screen.findByText('No pt-PT voice installed')).toBeTruthy();
+    await testRouter.navigate(`/word/${PEDIR.id}`);
+    expect(await screen.findByText('pedir')).toBeTruthy();
+    expect(screen.queryByText('No pt-PT voice installed')).toBeNull();
+  });
+
+  it('shows ▶︎ as busy while speaking, and stops speech on leaving the entry', async () => {
+    (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValueOnce([
+      { id: 'pt-voice', name: 'pt-voice', language: 'pt-PT', quality: 400, networkRequired: false, notInstalled: false },
+    ]);
+    await renderRouter(routes, { initialUrl: '/library' });
+    await testRouter.navigate('/word/a-ementa');
+    await act(async () => fireEvent.press(await screen.findByLabelText('Hear it')));
+    await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalled());
+    expect(VoiceLab.speakSsml).toHaveBeenCalledWith(expect.any(String), '<speak>a ementa</speak>', 'pt-voice', 1.0);
+    expect(screen.getByLabelText('Hear it').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    expect(VoiceLab.stop).not.toHaveBeenCalled();
+    await testRouter.navigate('/library');
+    expect(VoiceLab.stop).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(mockEngine.listeners).toHaveLength(0));
+  });
+
+  it('does not stop the engine on leaving when nothing is playing', async () => {
+    await renderRouter(routes, { initialUrl: '/library' });
+    await testRouter.navigate('/word/a-ementa');
+    await screen.findByText('Hearing it');
+    await testRouter.navigate('/library');
+    expect(VoiceLab.stop).not.toHaveBeenCalled();
+  });
+
   it('Practise this word opens a 1-item Vocab round', async () => {
     await renderRouter(routes, { initialUrl: '/word/a-ementa' });
     await act(async () => fireEvent.press(await screen.findByText('Practise this word')));
     expect(screen).toHavePathname('/exercise/vocab');
     expect(screen).toHaveSearchParams({ item: 'a-ementa' });
-    expect(screen.getByText(/Vocab isn't built yet/)).toBeTruthy();
-    expect(screen.getByText(/a-ementa/)).toBeTruthy();
+    expect(screen.getByText("Vocab isn't built yet.")).toBeTruthy();
   });
 
   it('has Back to where it was opened from, and ⌂ to Home', async () => {

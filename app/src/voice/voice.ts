@@ -53,10 +53,18 @@ function configureAudioOnce(): Promise<void> {
 
 let nextId = 0;
 
+/** How long say() waits for the engine to finish before failing loudly: 8 s + 150 ms per character. */
+export function speechTimeoutMs(text: string): number {
+  return 8000 + 150 * text.length;
+}
+
+export const SPEECH_TIMEOUT_MESSAGE = "Speech didn't finish (engine gave no response)";
+
 /**
  * Speaks `text` with the best pt-PT voice. Resolves when the engine is done (or the speech was
- * cut off by a newer one); rejects with NoVoiceError when there is no voice, and with the
- * engine's error code when speaking fails.
+ * cut off by a newer one); rejects with NoVoiceError when there is no voice, with the engine's
+ * error code when speaking fails, and after speechTimeoutMs(text) with no done/error event
+ * (it then stops the engine). Never hangs.
  */
 export async function say(text: string): Promise<void> {
   const voiceId = await bestPtVoice();
@@ -64,23 +72,36 @@ export async function say(text: string): Promise<void> {
   await configureAudioOnce();
   const id = `say-${Date.now()}-${nextId++}`;
   await new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finish = (err?: unknown) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      subs.forEach((s) => s.remove());
+      if (err === undefined) resolve();
+      else reject(err);
+    };
     const subs = [
       VoiceLab.addListener('onDone', (e) => {
-        if (e.id !== id) return;
-        subs.forEach((s) => s.remove());
-        resolve();
+        if (e.id === id) finish();
       }),
       VoiceLab.addListener('onError', (e) => {
-        if (e.id !== id) return;
-        subs.forEach((s) => s.remove());
-        reject(new Error(`Speech failed (engine error code ${e.code})`));
+        if (e.id === id) finish(new Error(`Speech failed (engine error code ${e.code})`));
       }),
     ];
-    VoiceLab.speakSsml(id, toSsml(text), voiceId, SPEECH_RATE).catch((e: unknown) => {
-      subs.forEach((s) => s.remove());
-      reject(e);
-    });
+    const timer = setTimeout(() => {
+      finish(new Error(SPEECH_TIMEOUT_MESSAGE));
+      VoiceLab.stop().catch((e: unknown) =>
+        console.warn(`[dizla] stopping speech after a timeout failed: ${e instanceof Error ? e.message : String(e)}`),
+      );
+    }, speechTimeoutMs(text));
+    VoiceLab.speakSsml(id, toSsml(text), voiceId, SPEECH_RATE).catch((e: unknown) => finish(e));
   });
+}
+
+/** Stops any speech in progress (a say() in flight then resolves via its interrupted onDone). */
+export function stopSpeech(): Promise<void> {
+  return VoiceLab.stop();
 }
 
 /** Opens the engine's voice-data install screen. */
