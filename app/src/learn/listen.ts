@@ -39,8 +39,8 @@ function sameWord(a: string, b: string): boolean {
  *  2. Core: every typed content word (see STOPWORDS) is a content word of the sense OUTSIDE its
  *     parentheses, AND the typed words include the sense's head, its first such content word.
  *     Parenthesised words are qualifiers: they never count here, so "game" is not "to play (a game)".
- *     The head stops a modifier standing in for the thing: "red" or "card" is not "the red card"
- *     (head "red"; only "red card" passes), "cooked" is not "(cooked) ham".
+ *     The head stops a modifier standing in for the thing: "card" is not "the red card"
+ *     (head "red"), "glass" is not "the wine glass", "cooked" is not "(cooked) ham".
  * Words match after dropping a trailing s/es (bills/bill), but never when the singular is 3 letters or fewer.
  * Typed text with no content words ("", "the") is false.
  */
