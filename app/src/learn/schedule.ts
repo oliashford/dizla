@@ -26,3 +26,13 @@ export function grade(state: SkillState | undefined, correct: boolean, now: numb
   }
   return { level, due: now + INTERVAL_DAYS[level - 1] * DAY_MS };
 }
+
+/**
+ * The next state after a "helped" answer (Ruling 43: right, but only with the word shown): neither
+ * a failure nor a full success. The level is kept (0 for a new skill) and the skill is due again
+ * tomorrow, whenever it happens: helped never advances, so Ruling 35 has nothing to protect.
+ * No `lastWrong`, as after a right answer.
+ */
+export function gradeHelped(state: SkillState | undefined, now: number): SkillState {
+  return { level: state?.level ?? 0, due: now + DAY_MS };
+}

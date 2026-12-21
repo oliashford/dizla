@@ -487,3 +487,315 @@ describe('Errors', () => {
     spy.mockRestore();
   });
 });
+
+const IDK = "I don't know";
+const SHOW = 'Show the word';
+
+/** Ends the n-th speech (0-based) the fake engine was asked for, as the engine would. */
+async function finishSpeech(n: number, interrupted = false) {
+  const id = (VoiceLab.speakSsml as jest.Mock).mock.calls[n][0];
+  await act(async () => mockListeners.filter((l) => l.event === 'onDone').forEach((l) => l.fn({ id, interrupted })));
+}
+
+/** The next speech never ends on its own (finishSpeech ends it). */
+const holdNextSpeech = () => (VoiceLab.speakSsml as jest.Mock).mockImplementationOnce(async () => {});
+
+const disabled = (name: string) => card().getByRole('button', { name }).props.accessibilityState.disabled;
+
+const helpedCount = () => (db.raw.prepare('SELECT COUNT(*) AS n FROM attempt WHERE helped = 1').get() as { n: number }).n;
+
+describe('"I don\'t know" (Ruling 42)', () => {
+  it('shows the Portuguese and English with a neutral line, replays the audio once, and offers no override', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
+    await tap(IDK);
+
+    expect(card().getByText(displayPt(CONTA))).toBeTruthy();
+    expect(card().getByText(displayEn(CONTA))).toBeTruthy();
+    expect(card().getByText('Here it is')).toBeTruthy();
+    expect(card().queryByText(/Not quite|Right/)).toBeNull();
+    expect(card().queryByText(/^You typed/)).toBeNull();
+    expect(card().queryByText('I was right')).toBeNull();
+    expect(card().queryByText('I was wrong')).toBeNull();
+    expect(card().queryByLabelText(INPUT)).toBeNull();
+    expect(card().getByText('Next')).toBeTruthy();
+
+    await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(2));
+    expect((VoiceLab.speakSsml as jest.Mock).mock.calls[1][1]).toBe(`<speak>${spokenPt(CONTA)}</speak>`);
+    await tick(5000);
+    expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(2);
+    expect(attemptCount()).toBe(0);
+  });
+
+  it('on Next grades hear wrong with nothing heard and no last mistake (an older one is cleared), in one row, counted as not understood', async () => {
+    await saveGrade(db, CONTA.id, 'hear', { level: 2, due: 1, lastWrong: 'train' }, { at: 1, correct: false });
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await tap(IDK);
+    await tap('Next');
+    await screen.findByText('At the restaurant · card 2 of 2');
+    await answer('menu');
+    expect(await screen.findByText('Done: 1 of 2 understood')).toBeTruthy();
+
+    expect(attempts()).toEqual([
+      { item_id: CONTA.id, skill: 'hear', correct: 0, heard: null }, // the earlier answer, before the round
+      { item_id: CONTA.id, skill: 'hear', correct: 0, heard: null },
+      { item_id: EMENTA.id, skill: 'hear', correct: 1, heard: 'menu' },
+    ]);
+    expect((await getStates(db)).get(CONTA.id)).toEqual({ hear: { level: 0, due: expect.any(Number) } });
+
+    await testRouter.navigate('/word/a-conta');
+    expect((await screen.findAllByLabelText(/^level \d of/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/you typed/)).toBeNull();
+    expect(screen.queryByText('Last time: needed to see it written')).toBeNull();
+  });
+
+  it('is enabled with nothing typed, and ignores what was typed', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await tick();
+    expect(disabled('Check')).toBe(true);
+    expect(disabled(IDK)).toBe(false);
+    await tap(IDK);
+    expect(card().getByText('Here it is')).toBeTruthy();
+    await tap('Next');
+
+    await screen.findByText('At the restaurant · card 2 of 2');
+    await type('menu');
+    await tap(IDK);
+    expect(card().getByText('Here it is')).toBeTruthy();
+    expect(card().queryByText('Right')).toBeNull();
+    expect(card().queryByText('You typed "menu"')).toBeNull();
+    await tap('Next');
+    expect(await screen.findByText('Done: 0 of 2 understood')).toBeTruthy();
+    expect(attempts()).toEqual([
+      { item_id: CONTA.id, skill: 'hear', correct: 0, heard: null },
+      { item_id: EMENTA.id, skill: 'hear', correct: 0, heard: null },
+    ]);
+    expect((await getStates(db)).get(EMENTA.id)).toEqual({ hear: { level: 0, due: expect.any(Number) } });
+  });
+
+  it("a second tap on I don't know, landing on Next, records nothing", async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await tap(IDK);
+    await tapNow('Next');
+    expect(attemptCount()).toBe(0);
+    expect(screen.getByText('At the restaurant · card 1 of 2')).toBeTruthy();
+    await tap('Next');
+    expect(attemptCount()).toBe(1);
+  });
+
+  it("a tap on I don't know landing as card 2 arrives (the second half of Next's double tap) is ignored", async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await check('bill');
+    await tap('Next');
+    await screen.findByText('At the restaurant · card 2 of 2');
+    // Card 2 has played (the fake engine finishes at once), but the tap lands inside the guard.
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    expect(disabled(IDK)).toBe(false);
+    await tapNow(IDK);
+    expect(card().queryByText('Here it is')).toBeNull();
+  });
+});
+
+describe('A card that never played is never answered (Ruling 41)', () => {
+  it('keeps Check, I don\'t know and Show the word disabled, saying "Play it first", until the card has played', async () => {
+    holdNextSpeech();
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
+    await type('bill');
+    expect(card().getByText('Play it first')).toBeTruthy();
+    expect(disabled('Check')).toBe(true);
+    expect(disabled(IDK)).toBe(true);
+    expect(disabled(SHOW)).toBe(true);
+    await tap('Check');
+    await tap(IDK);
+    await tap(SHOW);
+    await act(async () => fireEvent(card().getByLabelText(INPUT), 'submitEditing'));
+    expect(card().queryByText(displayPt(CONTA))).toBeNull();
+
+    await finishSpeech(0);
+    expect(card().queryByText('Play it first')).toBeNull();
+    expect(disabled('Check')).toBe(false);
+    expect(disabled(IDK)).toBe(false);
+    expect(disabled(SHOW)).toBe(false);
+    await tap('Check');
+    expect(card().getByText('Right')).toBeTruthy();
+    expect(attemptCount()).toBe(0);
+  });
+
+  it('a play cut off before the end does not count; ▶︎ playing it through does', async () => {
+    holdNextSpeech();
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
+    await finishSpeech(0, true);
+    await tick();
+    expect(card().getByText('Play it first')).toBeTruthy();
+    expect(disabled(IDK)).toBe(true);
+
+    await tap('▶︎ Hear it');
+    await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(2));
+    await tick();
+    expect(card().queryByText('Play it first')).toBeNull();
+    expect(disabled(IDK)).toBe(false);
+  });
+
+  it('a speech failure on card 2 keeps it unanswerable, with the reason shown', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
+    (VoiceLab.speakSsml as jest.Mock).mockRejectedValueOnce(new Error('engine busy'));
+    await answer('bill');
+    await screen.findByText('At the restaurant · card 2 of 2');
+
+    expect(await card().findByText("Couldn't play it: engine busy")).toBeTruthy();
+    await type('menu');
+    expect(card().getByText('Play it first')).toBeTruthy();
+    expect(disabled('Check')).toBe(true);
+    expect(disabled(IDK)).toBe(true);
+    expect(disabled(SHOW)).toBe(true);
+    await tap('Check');
+    await tap(IDK);
+    expect(card().queryByText(displayPt(EMENTA))).toBeNull();
+    expect(card().queryByText('Next')).toBeNull();
+    expect(attemptCount()).toBe(1);
+    expect(card().getByText("Couldn't play it: engine busy")).toBeTruthy();
+  });
+
+  it('a voice lost mid-round shows the No pt-PT voice panel on the card and keeps it unanswerable', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
+    (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValue([]);
+    await answer('bill');
+    await screen.findByText('At the restaurant · card 2 of 2');
+
+    expect(await card().findByText('No pt-PT voice installed')).toBeTruthy();
+    expect(card().getByText('Play it first')).toBeTruthy();
+    expect(disabled('Check')).toBe(true);
+    expect(disabled(IDK)).toBe(true);
+    await tap(IDK);
+    expect(card().queryByText(displayPt(EMENTA))).toBeNull();
+    expect(attemptCount()).toBe(1);
+    expect(card().getByText('No pt-PT voice installed')).toBeTruthy();
+  });
+});
+
+describe('Show the word (Ruling 43)', () => {
+  it('shows the Portuguese above the input, keeps the English hidden, and the learner still answers', async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap(SHOW);
+    expect(card().getByText(displayPt(CONTA))).toBeTruthy();
+    expect(card().queryByText(displayEn(CONTA))).toBeNull();
+    expect(card().getByLabelText(INPUT)).toBeTruthy();
+    expect(card().queryByText(SHOW)).toBeNull();
+    expect(attemptCount()).toBe(0);
+  });
+
+  it('a right answer after it is "helped": the level is kept, due tomorrow, no last mistake; not counted as understood', async () => {
+    const due = Date.now() + 5 * DAY_MS;
+    await saveGrade(db, CONTA.id, 'hear', { level: 2, due, lastWrong: 'train' }, { at: 1, correct: false });
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await tap(SHOW);
+    await check('bill');
+    expect(card().getByText('Right, with the word shown')).toBeTruthy();
+    expect(card().getByText('I was wrong')).toBeTruthy();
+    await tap('Next');
+    await screen.findByText('At the restaurant · card 2 of 2');
+    await answer('menu');
+    expect(await screen.findByText('Done: 1 of 2 understood · 1 with the word shown')).toBeTruthy();
+
+    expect(attempts().slice(1)).toEqual([
+      { item_id: CONTA.id, skill: 'hear', correct: 0, heard: 'bill' },
+      { item_id: EMENTA.id, skill: 'hear', correct: 1, heard: 'menu' },
+    ]);
+    expect(helpedCount()).toBe(1);
+    const state = (await getStates(db)).get(CONTA.id)?.hear;
+    expect(state).toEqual({ level: 2, due: expect.any(Number) });
+    expect(state!.due).toBeLessThan(Date.now() + 2 * DAY_MS);
+
+    await testRouter.navigate('/word/a-conta');
+    expect(await screen.findByText('Last time: needed to see it written')).toBeTruthy();
+    expect(screen.queryByText(/you typed/)).toBeNull();
+  });
+
+  it('a wrong answer after it is a normal wrong, with what was typed', async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap(SHOW);
+    await check('train');
+    expect(card().getByText('Not quite')).toBeTruthy();
+    await tap('Next');
+    expect(await screen.findByText('Done: 0 of 1 understood')).toBeTruthy();
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 0, heard: 'train' }]);
+    expect(helpedCount()).toBe(0);
+    expect((await getStates(db)).get(CONTA.id)).toEqual({ hear: { level: 0, due: expect.any(Number), lastWrong: 'train' } });
+  });
+
+  it("I don't know after it is wrong, as without it", async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap(SHOW);
+    await tap(IDK);
+    expect(card().getByText('Here it is')).toBeTruthy();
+    await tap('Next');
+    expect(await screen.findByText('Done: 0 of 1 understood')).toBeTruthy();
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 0, heard: null }]);
+    expect(helpedCount()).toBe(0);
+  });
+
+  it('"I was wrong" on a helped answer makes it wrong; "I was right" on a wrong one makes it helped, never right', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await tap(SHOW);
+    await check('bill');
+    await tap('I was wrong');
+    expect(card().getByText('Not quite (your call)')).toBeTruthy();
+    await tap('Next');
+    await screen.findByText('At the restaurant · card 2 of 2');
+
+    await tap(SHOW);
+    await check('xyzzy');
+    expect(card().getByText('Not quite')).toBeTruthy();
+    await tap('I was right');
+    expect(card().getByText('Right, with the word shown (your call)')).toBeTruthy();
+    await tap('Next');
+    expect(await screen.findByText('Done: 0 of 2 understood · 1 with the word shown')).toBeTruthy();
+
+    expect(attempts()).toEqual([
+      { item_id: CONTA.id, skill: 'hear', correct: 0, heard: 'bill' },
+      { item_id: EMENTA.id, skill: 'hear', correct: 0, heard: 'xyzzy' },
+    ]);
+    expect(db.raw.prepare('SELECT item_id, helped FROM attempt ORDER BY id').all()).toEqual([
+      { item_id: CONTA.id, helped: 0 },
+      { item_id: EMENTA.id, helped: 1 },
+    ]);
+    const states = await getStates(db);
+    expect(states.get(CONTA.id)?.hear).toEqual({ level: 0, due: expect.any(Number), lastWrong: 'bill' });
+    expect(states.get(EMENTA.id)?.hear).toEqual({ level: 0, due: expect.any(Number) });
+  });
+
+  it('a second tap on Show the word does nothing more, and a tap landing on it as the card arrives is ignored', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await check('bill');
+    await tap('Next');
+    await screen.findByText('At the restaurant · card 2 of 2');
+    await act(async () => {
+      jest.advanceTimersByTime(1);
+    });
+    await tapNow(SHOW);
+    expect(card().queryByText(displayPt(EMENTA))).toBeNull();
+    await tap(SHOW);
+    expect(card().getByText(displayPt(EMENTA))).toBeTruthy();
+  });
+});

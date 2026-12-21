@@ -61,29 +61,29 @@ export function speechTimeoutMs(text: string): number {
 export const SPEECH_TIMEOUT_MESSAGE = "Speech didn't finish (engine gave no response)";
 
 /**
- * Speaks `text` with the best pt-PT voice. Resolves when the engine is done (or the speech was
- * cut off by a newer one); rejects with NoVoiceError when there is no voice, with the engine's
+ * Speaks `text` with the best pt-PT voice. Resolves when the engine is done, with `interrupted`
+ * true when the speech was cut off (stopSpeech, or a newer one) rather than played to the end; rejects with NoVoiceError when there is no voice, with the engine's
  * error code when speaking fails, and after speechTimeoutMs(text) with no done/error event
  * (it then stops the engine). Never hangs.
  */
-export async function say(text: string): Promise<void> {
+export async function say(text: string): Promise<{ interrupted: boolean }> {
   const voiceId = await bestPtVoice();
   if (voiceId === null) throw new NoVoiceError();
   await configureAudioOnce();
   const id = `say-${Date.now()}-${nextId++}`;
-  await new Promise<void>((resolve, reject) => {
+  return new Promise<{ interrupted: boolean }>((resolve, reject) => {
     let settled = false;
-    const finish = (err?: unknown) => {
+    const finish = (err?: unknown, interrupted = false) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       subs.forEach((s) => s.remove());
-      if (err === undefined) resolve();
+      if (err === undefined) resolve({ interrupted });
       else reject(err);
     };
     const subs = [
       VoiceLab.addListener('onDone', (e) => {
-        if (e.id === id) finish();
+        if (e.id === id) finish(undefined, e.interrupted === true);
       }),
       VoiceLab.addListener('onError', (e) => {
         if (e.id === id) finish(new Error(`Speech failed (engine error code ${e.code})`));

@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ITEMS, TOPICS } from '../../src/content/packs';
-import { getStates, openLearner } from '../../src/db/learner';
+import { getStates, lastAttempt, openLearner } from '../../src/db/learner';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { topicsLine } from '../../src/learn/library';
 import type { ItemStates } from '../../src/learn/types';
@@ -11,11 +11,13 @@ import { Dots, SKILL_ROWS, wrongNote } from '../../src/ui/Dots';
 import { HearIt } from '../../src/ui/HearIt';
 import { DB_HELP } from '../../src/ui/messages';
 
-type EntryRecord = { kind: 'loading' } | { kind: 'ready'; states: ItemStates } | { kind: 'error'; message: string };
+/** `hearHelped`: the latest Listen answer was right only with the word shown (Ruling 43). */
+type EntryRecord = { kind: 'loading' } | { kind: 'ready'; states: ItemStates; hearHelped: boolean } | { kind: 'error'; message: string };
 
 /**
  * Word entry: the Portuguese, its English, its topics, ▶︎ Hear it, the dots per skill with the
- * recorded mistakes, and Practise this word. Opening it does not add the item to Mine.
+ * recorded mistakes (and, under Hearing it, "Last time: needed to see it written" when the latest
+ * Listen answer was helped), and Practise this word. Opening it does not add the item to Mine.
  */
 export default function WordEntry() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -30,7 +32,8 @@ export default function WordEntry() {
         try {
           const db = await openLearner();
           const states = (await getStates(db)).get(id) ?? {};
-          if (live) setRecord({ kind: 'ready', states });
+          const hearHelped = (await lastAttempt(db, id, 'hear'))?.helped === true;
+          if (live) setRecord({ kind: 'ready', states, hearHelped });
         } catch (e) {
           if (live) setRecord({ kind: 'error', message: `${e instanceof Error ? e.message : String(e)}. ${DB_HELP}` });
         }
@@ -69,6 +72,7 @@ export default function WordEntry() {
               <View style={styles.rowRight}>
                 <Dots level={state?.level ?? 0} />
                 {note !== null && <Text style={styles.note}>{note}</Text>}
+                {skill === 'hear' && record.hearHelped && <Text style={styles.note}>Last time: needed to see it written</Text>}
               </View>
             </View>
           );

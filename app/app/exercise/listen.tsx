@@ -10,7 +10,7 @@ import { getMine } from '../../src/db/learner';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { matchesMeaning } from '../../src/learn/listen';
 import { pickRound } from '../../src/learn/round';
-import { grade } from '../../src/learn/schedule';
+import { grade, gradeHelped } from '../../src/learn/schedule';
 import type { ItemStates } from '../../src/learn/types';
 import type { Round } from '../../src/state/round';
 import {
@@ -35,12 +35,25 @@ const ITEM_BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
 const INPUT_LABEL = 'What it means, in English';
 
 /**
- * The card on screen: what has been typed, and once Check is tapped, the auto-mark
- * (matchesMeaning) and the verdict to save, which "I was right" / "I was wrong" can flip.
+ * The card on screen: what has been typed; whether its audio has played to the end at least once
+ * (Ruling 41: until then it can't be answered); whether the word was shown (Ruling 43); and once
+ * answered, either Check's auto-mark (matchesMeaning) and the verdict to save, which "I was
+ * right" / "I was wrong" can flip, or I don't know (Ruling 42).
  */
-type Face = { typed: string; checked: null | { auto: boolean; verdict: boolean } };
+type Face = {
+  typed: string;
+  played: boolean;
+  shown: boolean;
+  checked: null | { kind: 'typed'; auto: boolean; verdict: boolean } | { kind: 'idk' };
+};
 
-const BLANK: Face = { typed: '', checked: null };
+const BLANK: Face = { typed: '', played: false, shown: false, checked: null };
+
+/** The verdict line after Check: a right answer with the word shown is "helped" (Ruling 43). */
+function verdictText(verdict: boolean, auto: boolean, shown: boolean): string {
+  const said = verdict ? (shown ? 'Right, with the word shown' : 'Right') : 'Not quite';
+  return `${said}${verdict !== auto ? ' (your call)' : ''}`;
+}
 
 /**
  * Listen can't work without an offline pt-PT voice, and showing the text instead would make it
@@ -74,12 +87,19 @@ async function deal(db: SQLiteDatabase, p: Params, key: string, states: Map<stri
 
 /**
  * Listen (plan, "Exercise design"): each card plays the Portuguese on arrival (▶︎ replays), with
- * the text hidden. The learner types the English and taps Check; matchesMeaning marks it, and the
- * Portuguese and English are shown with the verdict, which "I was right" / "I was wrong" can flip.
+ * the text hidden. Nothing can be answered until the card has played to the end once (Ruling 41:
+ * "Play it first"; a lost voice or a speech failure is shown by HearIt and leaves it so).
+ * The learner types the English and taps Check; matchesMeaning marks it, and the Portuguese and
+ * English are shown with the verdict, which "I was right" / "I was wrong" can flip. Or they tap
+ * I don't know (Ruling 42): the Portuguese and English are shown, the audio plays once more, and
+ * there is nothing to flip. Show the word (Ruling 43) shows the Portuguese above the input; a
+ * right answer after it is "helped".
  * Next saves it, once, with the final verdict: an attempt on hear with what was typed (`heard`),
- * and on a wrong answer the same as the last mistake (the entry's 'you typed "…"'). Params:
- * `topic` (a topic id or 'mixed') and `resume=1` (Continue). Rounds, resume and the end are as in
- * Vocab (useRound); the end says "Done: K of N understood".
+ * and on a wrong answer the same as the last mistake (the entry's 'you typed "…"'); I don't know
+ * is wrong with nothing heard and no last mistake; helped keeps the level, due tomorrow
+ * (gradeHelped). Params: `topic` (a topic id or 'mixed') and `resume=1` (Continue). Rounds,
+ * resume and the end are as in Vocab (useRound); the end says "Done: K of N understood", plus
+ * " · H with the word shown" when any card was helped.
  */
 export default function Listen() {
   const params = useLocalSearchParams<Params>();
@@ -92,8 +112,10 @@ export default function Listen() {
     blankFace: BLANK,
     precheck: voiceCheck,
     deal,
-    // Typing doesn't change the buttons; Check and each flip do.
-    guardOf: (f) => (f.checked === null ? 'typing' : `checked:${f.checked.verdict}`),
+    // Typing and the card having played don't put a new button under the finger (a tap on a
+    // disabled button does nothing); Show the word, Check, I don't know and each flip do.
+    guardOf: (f) =>
+      f.checked === null ? `typing:${f.shown}` : f.checked.kind === 'idk' ? 'idk' : `checked:${f.checked.verdict}`,
   });
 
   useLayoutEffect(() => navigation.setOptions({ title: 'Listen' }), [navigation]);
@@ -105,44 +127,77 @@ export default function Listen() {
     setFace(s, { ...s.face, typed });
   };
 
+  // HearIt's speech for card `id` played to the end. Not a tap: no guard.
+  const played = (id: string) => {
+    const s = cardNow();
+    if (s === null || s.remaining[0] !== id || s.face.played) return;
+    setFace(s, { ...s.face, played: true });
+  };
+
+  const show = () => {
+    const s = tappedCard();
+    if (s === null || s.face.checked !== null || !s.face.played || s.face.shown) return;
+    setFace(s, { ...s.face, shown: true });
+  };
+
   const check = () => {
     const s = tappedCard();
-    if (s === null || s.face.checked !== null) return;
+    if (s === null || s.face.checked !== null || !s.face.played) return;
     const item = ITEM_BY_ID.get(s.remaining[0]);
     const typed = s.face.typed.trim();
     if (item === undefined || typed === '') return;
     const auto = matchesMeaning(typed, item);
-    setFace(s, { typed, checked: { auto, verdict: auto } });
+    setFace(s, { ...s.face, typed, checked: { kind: 'typed', auto, verdict: auto } });
+  };
+
+  // What was typed is dropped: nothing was answered.
+  const dontKnow = () => {
+    const s = tappedCard();
+    if (s === null || s.face.checked !== null || !s.face.played) return;
+    setFace(s, { ...s.face, typed: '', checked: { kind: 'idk' } });
   };
 
   const flip = () => {
     const s = tappedCard();
-    if (s === null || s.face.checked === null) return;
+    if (s === null || s.face.checked?.kind !== 'typed') return;
     setFace(s, { ...s.face, checked: { ...s.face.checked, verdict: !s.face.checked.verdict } });
   };
 
   const next = async () => {
     const s = tappedCard();
     if (s === null || s.face.checked === null) return;
-    const { typed, checked } = s.face;
-    const correct = checked.verdict;
+    const { typed, shown, checked } = s.face;
+    if (checked.kind === 'idk') {
+      // Wrong, with nothing heard and no last mistake: there is no typo to show.
+      await save(s, (now, previous) => ({ state: grade(previous, false, now), attempt: { correct: false, heard: null } }));
+      return;
+    }
+    const { verdict } = checked;
+    if (verdict && shown) {
+      await save(s, (now, previous) => ({ state: gradeHelped(previous, now), attempt: { correct: false, heard: typed, helped: true } }));
+      return;
+    }
     await save(s, (now, previous) => {
-      const state = grade(previous, correct, now);
-      if (!correct) state.lastWrong = typed;
-      return { state, attempt: { correct, heard: typed } };
+      const state = grade(previous, verdict, now);
+      if (!verdict) state.lastWrong = typed;
+      return { state, attempt: { correct: verdict, heard: typed } };
     });
   };
 
   if (session.kind === 'loading') return <View style={styles.screen} />;
   if (session.kind === 'message') return <MessageScreen message={session} />;
-  if (session.kind === 'done') return <DoneScreen {...session} verb="understood" />;
+  if (session.kind === 'done') {
+    return <DoneScreen {...session} verb="understood" extra={session.helped > 0 ? `${session.helped} with the word shown` : undefined} />;
+  }
 
   const { round, remaining, face, note, problem } = session;
   const id = remaining[0];
   const item = ITEM_BY_ID.get(id);
   if (item === undefined) return <UnknownCard id={id} />;
-  const { typed, checked } = face;
-  const empty = typed.trim() === '';
+  const { typed, checked, shown } = face;
+  const cardKey = `${round.startedAt}:${id}`;
+  const unplayed = !face.played;
+  const cantCheck = unplayed || typed.trim() === '';
 
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'} keyboardVerticalOffset={headerHeight}>
@@ -150,11 +205,22 @@ export default function Listen() {
         <CardHeading round={round} id={id} isKnown={isKnownCard} note={note} />
 
         <View testID="listen-card" style={styles.card}>
-          <HearIt key={`${round.startedAt}:${id}`} text={spokenPt(item)} autoPlay />
+          {/* I don't know plays it once more: a new HearIt, which plays on arrival. */}
+          <HearIt
+            key={checked?.kind === 'idk' ? `${cardKey}:idk` : cardKey}
+            text={spokenPt(item)}
+            autoPlay
+            onPlayed={() => played(id)}
+          />
 
           {checked === null ? (
             <>
-              <Text style={styles.hint}>What does it mean? Type it in English, then tap Check.</Text>
+              {shown && (
+                <Text style={styles.answer} accessibilityLanguage="pt-PT">
+                  {displayPt(item)}
+                </Text>
+              )}
+              <Text style={styles.hint}>{unplayed ? 'Play it first' : 'What does it mean? Type it in English, then tap Check.'}</Text>
               <TextInput
                 accessibilityLabel={INPUT_LABEL}
                 value={typed}
@@ -173,12 +239,48 @@ export default function Listen() {
               <Problem text={problem} />
               <Pressable
                 accessibilityRole="button"
-                accessibilityState={{ disabled: empty }}
-                disabled={empty}
+                accessibilityState={{ disabled: cantCheck }}
+                disabled={cantCheck}
                 onPress={check}
-                style={({ pressed }) => [styles.act, empty && styles.disabled, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.act, cantCheck && styles.disabled, pressed && styles.pressed]}
               >
                 <Text style={styles.actText}>Check</Text>
+              </Pressable>
+              <View style={styles.row}>
+                {!shown && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: unplayed }}
+                    disabled={unplayed}
+                    onPress={show}
+                    style={({ pressed }) => [styles.act, styles.grow, unplayed && styles.disabled, pressed && styles.pressed]}
+                  >
+                    <Text style={own.secondary}>Show the word</Text>
+                  </Pressable>
+                )}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: unplayed }}
+                  disabled={unplayed}
+                  onPress={dontKnow}
+                  style={({ pressed }) => [styles.act, styles.grow, !shown && styles.gap, unplayed && styles.disabled, pressed && styles.pressed]}
+                >
+                  <Text style={own.secondary}>I don&apos;t know</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : checked.kind === 'idk' ? (
+            <>
+              <Text style={styles.answer} accessibilityLanguage="pt-PT">
+                {displayPt(item)}
+              </Text>
+              <Text style={own.en}>{displayEn(item)}</Text>
+              <Text style={own.verdict} accessibilityLiveRegion="polite">
+                Here it is
+              </Text>
+              <Problem text={problem} />
+              <Pressable accessibilityRole="button" onPress={() => void next()} style={({ pressed }) => [styles.act, pressed && styles.pressed]}>
+                <Text style={styles.actText}>Next</Text>
               </Pressable>
             </>
           ) : (
@@ -189,7 +291,7 @@ export default function Listen() {
               <Text style={own.en}>{displayEn(item)}</Text>
               <Text style={styles.hint}>{`You typed "${typed}"`}</Text>
               <Text style={[own.verdict, checked.verdict ? own.right : own.wrong]} accessibilityLiveRegion="polite">
-                {`${checked.verdict ? 'Right' : 'Not quite'}${checked.verdict !== checked.auto ? ' (your call)' : ''}`}
+                {verdictText(checked.verdict, checked.auto, shown)}
               </Text>
               <Problem text={problem} />
               <View style={styles.row}>
@@ -211,7 +313,8 @@ export default function Listen() {
 const own = StyleSheet.create({
   input: { borderWidth: 1, borderColor: '#ccc', borderRadius: 12, padding: 12, fontSize: 18, color: '#111', marginTop: 10 },
   en: { fontSize: 18, color: '#333', marginTop: 6 },
-  verdict: { fontSize: 18, fontWeight: '600', marginTop: 14 },
+  verdict: { fontSize: 18, fontWeight: '600', marginTop: 14, color: '#333' },
+  secondary: { fontSize: 15, color: '#555' },
   right: { color: '#0a5' },
   wrong: { color: '#b00020' },
 });

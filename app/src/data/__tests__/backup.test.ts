@@ -5,6 +5,7 @@ import { join } from 'node:path';
 
 import { nodeDb } from '../../db/__fixtures__/nodeDb';
 import { initLearner, markMet, SCHEMA_VERSION } from '../../db/learner';
+import { V1_SCHEMA } from '../../db/__fixtures__/v1Schema';
 import { backupFileName, checkBackup, describeDatabase, readSqliteHeader } from '../backup';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
@@ -93,6 +94,22 @@ describe('backup validation', () => {
     await expect(validate(bytes(), db)).rejects.toThrow(
       "This file isn't a dizla backup (missing columns: skill.last_wrong).",
     );
+  });
+
+  it('accepts a v1 backup, which has no attempt.helped yet (it is added on restore)', async () => {
+    const { db, bytes } = await fileDb(async (d) => {
+      d.raw.exec(V1_SCHEMA);
+    });
+    expect(readSqliteHeader(bytes()).userVersion).toBe(1);
+    await expect(validate(bytes(), db)).resolves.toBeUndefined();
+  });
+
+  it('rejects a v2 backup without attempt.helped', async () => {
+    const { db, bytes } = await fileDb(async (d) => {
+      d.raw.exec(V1_SCHEMA);
+      d.raw.exec('PRAGMA user_version = 2');
+    });
+    await expect(validate(bytes(), db)).rejects.toThrow("This file isn't a dizla backup (missing columns: attempt.helped).");
   });
 
   it('rejects a damaged database', () => {

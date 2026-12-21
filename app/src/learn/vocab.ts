@@ -126,3 +126,14 @@ export function tallyRound(
   for (const a of answers) if (inRound.has(a.itemId)) latest.set(a.itemId, a.correct);
   return { known: [...latest.values()].filter(Boolean).length, answered: latest.size };
 }
+
+/**
+ * How many cards of the round were last answered "helped" (Ruling 43: right only with the word
+ * shown), by each card's latest answer as in tallyRound. They are not among tallyRound's known.
+ */
+export function helpedInRound(itemIds: readonly string[], answers: readonly { itemId: string; correct: boolean; helped?: boolean }[]): number {
+  const inRound = new Set(itemIds);
+  const latest = new Map<string, boolean>();
+  for (const a of answers) if (inRound.has(a.itemId)) latest.set(a.itemId, a.helped === true);
+  return [...latest.values()].filter(Boolean).length;
+}

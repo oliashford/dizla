@@ -6,7 +6,7 @@ import { ITEMS } from '../content/packs';
 import { attemptsSince, getStates, markMet, openLearner, saveGrade, type Attempt } from '../db/learner';
 import { activityInfo, type Activity } from '../learn/activities';
 import type { ItemStates, SkillState, Skill } from '../learn/types';
-import { tallyRound } from '../learn/vocab';
+import { helpedInRound, tallyRound } from '../learn/vocab';
 import { cardSkills, clearRound, loadRound, startRound, type Round } from '../state/round';
 import { dbErrorText } from './errors';
 import { toActivities, type Action, type Message } from './exercise';
@@ -39,7 +39,8 @@ export type Card<F> = {
   problem: string | null;
 };
 
-export type Done = { kind: 'done'; key: string; round: Round; known: number; answered: number };
+/** `helped`: cards last answered right only with the word shown (Listen, Ruling 43), not among `known`. */
+export type Done = { kind: 'done'; key: string; round: Round; known: number; answered: number; helped: number };
 
 export type Session<F> = { kind: 'loading' } | Message | Card<F> | Done;
 
@@ -288,8 +289,9 @@ export function useRound<F>(opts: RoundOptions<F>) {
             (a) => skillOf.get(a.itemId) === a.skill,
           );
           const { known, answered } = tallyRound(s.round.itemIds, answers);
+          const helped = helpedInRound(s.round.itemIds, answers);
           await clearRound(db);
-          setSession({ kind: 'done', key: s.key, round: s.round, known, answered });
+          setSession({ kind: 'done', key: s.key, round: s.round, known, answered, helped });
         } catch (e) {
           setSession({
             kind: 'message',

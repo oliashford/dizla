@@ -97,8 +97,23 @@ export function MessageScreen({ message }: { message: Message }) {
 /**
  * The end of a round: "Done: K of N <verb>", where the dots are, and ways back: `first` (e.g.
  * Back to the word) or else the round's topic, then Activities. Nothing like a score is stored.
+ * `extra`: a part added after " · " (Listen: "2 with the word shown"), when given.
  */
-export function DoneScreen({ round, known, answered, verb, first }: { round: Round; known: number; answered: number; verb: string; first?: Action }) {
+export function DoneScreen({
+  round,
+  known,
+  answered,
+  verb,
+  first,
+  extra,
+}: {
+  round: Round;
+  known: number;
+  answered: number;
+  verb: string;
+  first?: Action;
+  extra?: string;
+}) {
   const actions: Action[] = [];
   if (first !== undefined) actions.push(first);
   else {
@@ -110,7 +125,7 @@ export function DoneScreen({ round, known, answered, verb, first }: { round: Rou
   actions.push(toActivities);
   return (
     <ScrollView style={exerciseStyles.screen} contentContainerStyle={exerciseStyles.content}>
-      <Text style={exerciseStyles.done} accessibilityRole="header">{`Done: ${known} of ${answered} ${verb}`}</Text>
+      <Text style={exerciseStyles.done} accessibilityRole="header">{`Done: ${known} of ${answered} ${verb}${extra !== undefined ? ` · ${extra}` : ''}`}</Text>
       <Text style={exerciseStyles.hint}>Each word&apos;s dots in the Library show where it stands now.</Text>
       <ActionButtons actions={actions} />
     </ScrollView>

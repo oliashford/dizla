@@ -10,15 +10,26 @@ export const KV_CURRENT_TOPIC = 'currentTopic';
 /** The current round, as JSON (written by state/round.ts). */
 export const KV_ROUND = 'round';
 
-/** learner.db's PRAGMA user_version. A backup must be at or below it to be restored. */
-export const SCHEMA_VERSION = 1;
+/**
+ * learner.db's PRAGMA user_version. A backup must be at or below it to be restored.
+ * 1: the first schema. 2: attempt.helped (Ruling 43).
+ */
+export const SCHEMA_VERSION = 2;
 
 /** Every learner table and its columns: what a restored backup must have (src/data/backup.ts). */
 export const LEARNER_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   mine: ['item_id', 'met_at'],
   skill: ['item_id', 'skill', 'level', 'due', 'last_wrong'],
-  attempt: ['id', 'item_id', 'skill', 'at', 'correct', 'heard'],
+  attempt: ['id', 'item_id', 'skill', 'at', 'correct', 'heard', 'helped'],
   kv: ['key', 'value'],
+};
+
+/**
+ * Columns of LEARNER_COLUMNS added after version 1 ('table.column' -> the version that added it):
+ * a backup older than that lacks them, and gets them when initLearner brings it up to date.
+ */
+export const COLUMN_ADDED_IN: Readonly<Record<string, number>> = {
+  'attempt.helped': 2,
 };
 
 const SCHEMA = `
@@ -40,7 +51,8 @@ CREATE TABLE IF NOT EXISTS attempt (
   skill TEXT NOT NULL CHECK (skill IN ('hear', 'say', 'understand')),
   at INTEGER NOT NULL,
   correct INTEGER NOT NULL CHECK (correct IN (0, 1)),
-  heard TEXT
+  heard TEXT,
+  helped INTEGER NOT NULL DEFAULT 0 CHECK (helped IN (0, 1))
 );
 CREATE INDEX IF NOT EXISTS attempt_item ON attempt (item_id, skill);
 CREATE TABLE IF NOT EXISTS kv (
@@ -49,15 +61,30 @@ CREATE TABLE IF NOT EXISTS kv (
 );
 `;
 
-/** Creates the tables if missing. Fails loudly on a database from a newer schema. */
+/**
+ * Creates the tables if missing and brings an older database up to SCHEMA_VERSION, keeping its
+ * rows (v1 -> v2: attempt.helped, 0 for every earlier attempt). Fails loudly on a database from a
+ * newer schema.
+ */
 export async function initLearner(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
   const version = row?.user_version ?? 0;
   if (version > SCHEMA_VERSION) {
     throw new Error(`learner.db has schema version ${version}; this app knows up to ${SCHEMA_VERSION}`);
   }
-  await db.execAsync(SCHEMA);
-  if (version < SCHEMA_VERSION) await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  if (version === SCHEMA_VERSION) {
+    await db.execAsync(SCHEMA);
+    return;
+  }
+  await db.withExclusiveTransactionAsync(async (txn) => {
+    await txn.execAsync(SCHEMA);
+    // A v1 attempt table predates helped (CREATE TABLE IF NOT EXISTS left it as it was).
+    const helped = await txn.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM pragma_table_info('attempt') WHERE name = 'helped'`);
+    if ((helped?.n ?? 0) === 0) {
+      await txn.execAsync('ALTER TABLE attempt ADD COLUMN helped INTEGER NOT NULL DEFAULT 0 CHECK (helped IN (0, 1))');
+    }
+    await txn.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
+  });
 }
 
 let opening: Promise<SQLiteDatabase> | null = null;
@@ -122,6 +149,12 @@ export type Attempt = {
   correct: boolean;
   /** What the learner typed (Listen) or the variant heard (Speak); null/absent when nothing was captured. */
   heard?: string | null;
+  /**
+   * Right only with the word shown (Ruling 43): neither a failure nor a full success. Stored with
+   * correct = 0, so nothing that reads `correct` alone counts it as known; never with correct.
+   * Absent: false.
+   */
+  helped?: boolean;
 };
 
 /** Stores a skill's new state and the attempt that produced it, in one transaction. */
@@ -132,6 +165,9 @@ export async function saveGrade(
   state: SkillState,
   attempt: Attempt,
 ): Promise<void> {
+  if (attempt.helped === true && attempt.correct) {
+    throw new Error(`saveGrade: a helped answer cannot also be correct (${itemId}, ${skill})`);
+  }
   await db.withExclusiveTransactionAsync(async (txn) => {
     await txn.runAsync(
       `INSERT INTO skill (item_id, skill, level, due, last_wrong) VALUES (?, ?, ?, ?, ?)
@@ -139,8 +175,8 @@ export async function saveGrade(
       itemId, skill, state.level, state.due, state.lastWrong ?? null,
     );
     await txn.runAsync(
-      'INSERT INTO attempt (item_id, skill, at, correct, heard) VALUES (?, ?, ?, ?, ?)',
-      itemId, skill, attempt.at, attempt.correct ? 1 : 0, attempt.heard ?? null,
+      'INSERT INTO attempt (item_id, skill, at, correct, heard, helped) VALUES (?, ?, ?, ?, ?, ?)',
+      itemId, skill, attempt.at, attempt.correct ? 1 : 0, attempt.heard ?? null, attempt.helped === true ? 1 : 0,
     );
   });
 }
@@ -168,15 +204,29 @@ export async function attemptsSince(
   skills: readonly Skill[],
   itemIds: string[],
   since: number,
-): Promise<{ itemId: string; skill: Skill; at: number; correct: boolean }[]> {
+): Promise<{ itemId: string; skill: Skill; at: number; correct: boolean; helped?: true }[]> {
   if (itemIds.length === 0 || skills.length === 0) return [];
-  const rows = await db.getAllAsync<{ item_id: string; skill: Skill; at: number; correct: number }>(
-    `SELECT item_id, skill, at, correct FROM attempt
+  const rows = await db.getAllAsync<{ item_id: string; skill: Skill; at: number; correct: number; helped: number }>(
+    `SELECT item_id, skill, at, correct, helped FROM attempt
      WHERE at >= ? AND skill IN (${skills.map(() => '?').join(', ')}) AND item_id IN (${itemIds.map(() => '?').join(', ')})
      ORDER BY at, id`,
     since, ...skills, ...itemIds,
   );
-  return rows.map((r) => ({ itemId: r.item_id, skill: r.skill, at: r.at, correct: r.correct === 1 }));
+  // `helped` only when set, so a plain answer reads as before.
+  return rows.map((r) => ({ itemId: r.item_id, skill: r.skill, at: r.at, correct: r.correct === 1, ...(r.helped === 1 ? { helped: true as const } : {}) }));
+}
+
+/** The latest attempt of an item in a skill (by time, then by row), or null if it has none. */
+export async function lastAttempt(
+  db: SQLiteDatabase,
+  itemId: string,
+  skill: Skill,
+): Promise<{ at: number; correct: boolean; helped: boolean } | null> {
+  const row = await db.getFirstAsync<{ at: number; correct: number; helped: number }>(
+    'SELECT at, correct, helped FROM attempt WHERE item_id = ? AND skill = ? ORDER BY at DESC, id DESC LIMIT 1',
+    itemId, skill,
+  );
+  return row === null ? null : { at: row.at, correct: row.correct === 1, helped: row.helped === 1 };
 }
 
 /** A kv value, or null if unset. */

@@ -1,5 +1,6 @@
 import { nodeDb } from '../__fixtures__/nodeDb';
-import { answeredSince, attemptsSince, getKv, getMine, getStates, initLearner, KV_ROUND, markMet, saveGrade, setKv } from '../learner';
+import { answeredSince, attemptsSince, getKv, getMine, getStates, initLearner, KV_ROUND, lastAttempt, markMet, saveGrade, SCHEMA_VERSION, setKv } from '../learner';
+import { V1_SCHEMA } from '../__fixtures__/v1Schema';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 
@@ -86,5 +87,67 @@ describe('learner db', () => {
     await setKv(db, KV_ROUND, '{"a":1}');
     await setKv(db, KV_ROUND, '{"a":2}');
     expect(await getKv(db, KV_ROUND)).toBe('{"a":2}');
+  });
+
+  it('a fresh database is at schema version 2, with attempt.helped defaulting to 0', async () => {
+    const db = await learner();
+    expect(SCHEMA_VERSION).toBe(2);
+    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+    const cols = db.raw.prepare(`SELECT name, dflt_value, "notnull" FROM pragma_table_info('attempt') WHERE name = 'helped'`).all();
+    expect(cols).toEqual([{ name: 'helped', dflt_value: '0', notnull: 1 }]);
+    expect(() => db.raw.exec(`INSERT INTO attempt (item_id, skill, at, correct, helped) VALUES ('i1', 'hear', 1, 0, 2)`)).toThrow(/CHECK/);
+  });
+
+  it('migrates a v1 database to v2, keeping every row (old attempts are not helped)', async () => {
+    const db = nodeDb();
+    db.raw.exec(V1_SCHEMA);
+    db.raw.exec(`INSERT INTO mine VALUES ('i1', 5);
+      INSERT INTO skill VALUES ('i1', 'hear', 2, 100, 'train');
+      INSERT INTO attempt (item_id, skill, at, correct, heard) VALUES ('i1', 'hear', 10, 0, 'train');
+      INSERT INTO kv VALUES ('k', 'v');`);
+    await initLearner(db);
+    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+    expect(db.raw.prepare('SELECT item_id, skill, at, correct, heard, helped FROM attempt').all()).toEqual([
+      { item_id: 'i1', skill: 'hear', at: 10, correct: 0, heard: 'train', helped: 0 },
+    ]);
+    expect(await getStates(db)).toEqual(new Map([['i1', { hear: { level: 2, due: 100, lastWrong: 'train' } }]]));
+    expect(await getMine(db)).toEqual(new Set(['i1']));
+    expect(await getKv(db, 'k')).toBe('v');
+    await initLearner(db); // idempotent
+    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+  });
+
+  it('saveGrade records helped when asked, 0 otherwise; a helped answer is never also correct', async () => {
+    const db = await learner();
+    await saveGrade(db, 'i1', 'hear', { level: 0, due: 1 }, { at: 10, correct: false, heard: 'bill', helped: true });
+    await saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: 20, correct: true, heard: 'bill' });
+    expect(db.raw.prepare('SELECT at, correct, helped FROM attempt ORDER BY id').all()).toEqual([
+      { at: 10, correct: 0, helped: 1 },
+      { at: 20, correct: 1, helped: 0 },
+    ]);
+    await expect(saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: 30, correct: true, helped: true })).rejects.toThrow(
+      /helped answer cannot also be correct/,
+    );
+    expect(db.raw.prepare('SELECT COUNT(*) AS n FROM attempt').get()).toEqual({ n: 2 });
+  });
+
+  it('attemptsSince marks helped answers', async () => {
+    const db = await learner();
+    await saveGrade(db, 'i1', 'hear', { level: 0, due: 1 }, { at: 10, correct: false, helped: true });
+    await saveGrade(db, 'i2', 'hear', { level: 0, due: 1 }, { at: 20, correct: false });
+    expect(await attemptsSince(db, ['hear'], ['i1', 'i2'], 0)).toEqual([
+      { itemId: 'i1', skill: 'hear', at: 10, correct: false, helped: true },
+      { itemId: 'i2', skill: 'hear', at: 20, correct: false },
+    ]);
+  });
+
+  it('lastAttempt: the latest attempt of an item in a skill, or null', async () => {
+    const db = await learner();
+    expect(await lastAttempt(db, 'i1', 'hear')).toBeNull();
+    await saveGrade(db, 'i1', 'hear', { level: 0, due: 1 }, { at: 10, correct: false, helped: true });
+    await saveGrade(db, 'i1', 'say', { level: 1, due: 1 }, { at: 30, correct: true });
+    expect(await lastAttempt(db, 'i1', 'hear')).toEqual({ at: 10, correct: false, helped: true });
+    await saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: 20, correct: true });
+    expect(await lastAttempt(db, 'i1', 'hear')).toEqual({ at: 20, correct: true, helped: false });
   });
 });

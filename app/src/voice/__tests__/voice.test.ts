@@ -114,6 +114,18 @@ describe('say', () => {
     expect(mockListeners.onError).toHaveLength(0);
   });
 
+  it('says whether the speech played to the end or was cut off', async () => {
+    lab.getVoiceDetails.mockResolvedValue([voice({ id: 'pt-voice' })]);
+    const whole = say('a ementa');
+    await new Promise((r) => setTimeout(r, 0));
+    emit('onDone', { id: lab.speakSsml.mock.calls[0][0], interrupted: false });
+    await expect(whole).resolves.toEqual({ interrupted: false });
+    const cut = say('a conta');
+    await new Promise((r) => setTimeout(r, 0));
+    emit('onDone', { id: lab.speakSsml.mock.calls[1][0], interrupted: true });
+    await expect(cut).resolves.toEqual({ interrupted: true });
+  });
+
   it('rejects with the engine error code', async () => {
     lab.getVoiceDetails.mockResolvedValue([voice({ id: 'pt-voice' })]);
     const p = say('a ementa');

@@ -17,11 +17,16 @@ function message(e: unknown): string {
  * Leaving the screen (blur or unmount) stops speech it started. Give it `key={item id}` so its
  * state never carries over from one word to another.
  * `autoPlay`: speak once as soon as it appears (Vocab's EN→PT Show, each Listen card), with the same notices.
+ * `onPlayed`: called each time the speech plays to the end (not when cut off, nor on a failure),
+ * so a screen can tell the learner has heard it (Listen, Ruling 41).
  */
-export function HearIt({ text, autoPlay = false }: { text: string; autoPlay?: boolean }) {
+export function HearIt({ text, autoPlay = false, onPlayed }: { text: string; autoPlay?: boolean; onPlayed?: () => void }) {
   const [state, setState] = useState<State>({ kind: 'idle' });
   // Guards a double tap before the disabled state renders.
   const busy = useRef(false);
+  // The latest onPlayed, for a play that started before a re-render.
+  const onPlayedRef = useRef(onPlayed);
+  onPlayedRef.current = onPlayed;
 
   useFocusEffect(
     useCallback(
@@ -38,8 +43,9 @@ export function HearIt({ text, autoPlay = false }: { text: string; autoPlay?: bo
     busy.current = true;
     setState({ kind: 'speaking' });
     try {
-      await say(text);
+      const { interrupted } = await say(text);
       setState({ kind: 'idle' });
+      if (!interrupted) onPlayedRef.current?.();
     } catch (e) {
       setState(e instanceof NoVoiceError ? { kind: 'noVoice' } : { kind: 'error', message: `Couldn't play it: ${message(e)}` });
     } finally {
