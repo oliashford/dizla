@@ -99,10 +99,18 @@ describe('pickVocabRound (Ruling 34)', () => {
   it('eligible in both: keeps directions alternating; both due: the more overdue skill', () => {
     const states = new Map<string, ItemStates>([
       ['i1', { understand: { level: 1, due: now - 100 } }], // due in understand, new in say: first card -> understand
-      ['i2', { understand: { level: 1, due: now - 90 } }], // due u, new s: after understand -> say
+      ['i2', { understand: { level: 1, due: now - 90 } }], // due u, new s: due beats new -> understand (Ruling 34b)
       ['i3', { understand: { level: 1, due: now - 5 }, say: { level: 1, due: now - 80 } }], // both due -> say (more overdue)
     ]);
-    expect(ids(pickVocabRound({ ...base, topicId: 'food', states, mine: new Set() }))).toEqual(['i1:understand', 'i2:say', 'i3:say', 'i4:understand']);
+    expect(ids(pickVocabRound({ ...base, topicId: 'food', states, mine: new Set() }))).toEqual(['i1:understand', 'i2:understand', 'i3:say', 'i4:understand']);
+  });
+
+  it('Ruling 34b: due beats new, even when alternation would pick the new skill', () => {
+    const states = new Map<string, ItemStates>([
+      ['i1', { say: { level: 1, due: now - 100 } }], // due in say, new in understand: first card -> say
+      ['i2', { say: { level: 1, due: now - 50 } }], // previous card was EN→PT, still say
+    ]);
+    expect(ids(pickVocabRound({ ...base, topicId: 'food', states, mine: new Set() })).slice(0, 2)).toEqual(['i1:say', 'i2:say']);
   });
 
   it('topic: nothing due or new gives an empty round', () => {

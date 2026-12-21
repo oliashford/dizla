@@ -72,8 +72,8 @@ export type VocabCard = { item: Item; skill: Skill };
  * a known skill is never graded before it is due.
  * - Items with a due skill come first (earliest due first), then items new in a skill, in pack order.
  *   Each item is dealt at most once.
- * - Skill per card: the only eligible one; if both are due, the more overdue; otherwise (both
- *   eligible) the one that keeps directions alternating with the previous card, starting PT→EN.
+ * - Skill per card: due beats new (Ruling 34b). Both due: the more overdue. Both new: the one
+ *   that keeps directions alternating with the previous card, starting PT→EN.
  * Returns [] when nothing qualifies.
  */
 export function pickVocabRound(opts: PickVocabRoundOptions): VocabCard[] {
@@ -101,10 +101,10 @@ export function pickVocabRound(opts: PickVocabRoundOptions): VocabCard[] {
   for (const c of [...due, ...fresh].slice(0, size)) {
     let skill: Skill;
     if (c.due.length === 2) skill = c.due[0].at <= c.due[1].at ? c.due[0].skill : c.due[1].skill;
+    else if (c.due.length === 1) skill = c.due[0].skill; // due beats new (Ruling 34b)
     else {
-      const eligible = [...c.due.map((d) => d.skill), ...c.fresh];
       const alternate: Skill = previous === 'understand' ? 'say' : 'understand';
-      skill = eligible.includes(alternate) ? alternate : eligible[0];
+      skill = c.fresh.includes(alternate) ? alternate : c.fresh[0];
     }
     cards.push({ item: c.item, skill });
     previous = skill;
