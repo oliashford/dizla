@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { logDictionaryCheck } from '../src/db/devCheck';
 import { HIDDEN_ROUTES } from '../src/navigation';
 
 /** ⌂ at the top left of each tab's main screen: back to Home. */
@@ -20,6 +22,10 @@ function HomeButton() {
 }
 
 export default function RootLayout() {
+  useEffect(() => {
+    if (__DEV__) logDictionaryCheck();
+  }, []);
+
   return (
     <Tabs backBehavior="fullHistory" screenOptions={{ tabBarIconStyle: { display: 'none' }, tabBarLabelStyle: styles.tabLabel }}>
       {/* Home keeps the tab bar but has no tab of its own, so no tab is lit there. */}

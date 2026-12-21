@@ -1,0 +1,40 @@
+/// <reference types="node" />
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
+import type { SQLiteDatabase } from 'expo-sqlite';
+
+/**
+ * An in-memory SQLite database behind the subset of expo-sqlite's SQLiteDatabase API that
+ * src/db uses, so the real SQL runs in Jest. withExclusiveTransactionAsync is BEGIN/COMMIT on
+ * the same connection, rolling back when the task throws.
+ */
+export function nodeDb(): SQLiteDatabase & { raw: DatabaseSync } {
+  const raw = new DatabaseSync(':memory:');
+  const args = (params: unknown[]) => params as SQLInputValue[];
+  const api = {
+    raw,
+    async execAsync(sql: string) {
+      raw.exec(sql);
+    },
+    async runAsync(sql: string, ...params: unknown[]) {
+      const r = raw.prepare(sql).run(...args(params));
+      return { lastInsertRowId: Number(r.lastInsertRowid), changes: Number(r.changes) };
+    },
+    async getFirstAsync(sql: string, ...params: unknown[]) {
+      return raw.prepare(sql).get(...args(params)) ?? null;
+    },
+    async getAllAsync(sql: string, ...params: unknown[]) {
+      return raw.prepare(sql).all(...args(params));
+    },
+    async withExclusiveTransactionAsync(task: (txn: unknown) => Promise<void>) {
+      raw.exec('BEGIN EXCLUSIVE');
+      try {
+        await task(api);
+        raw.exec('COMMIT');
+      } catch (e) {
+        raw.exec('ROLLBACK');
+        throw e;
+      }
+    },
+  };
+  return api as unknown as SQLiteDatabase & { raw: DatabaseSync };
+}

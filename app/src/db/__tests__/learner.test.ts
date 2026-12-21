@@ -1,0 +1,64 @@
+import { nodeDb } from '../__fixtures__/nodeDb';
+import { getKv, getMine, getStates, initLearner, KV_ROUND, markMet, saveGrade, setKv } from '../learner';
+
+jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
+
+async function learner() {
+  const db = nodeDb();
+  await initLearner(db);
+  return db;
+}
+
+describe('learner db', () => {
+  it('creates the four tables and is idempotent', async () => {
+    const db = await learner();
+    await initLearner(db);
+    const tables = db.raw.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name`).all();
+    expect(tables.map((t) => t.name as string)).toEqual(['attempt', 'kv', 'mine', 'skill', 'sqlite_sequence']);
+  });
+
+  it('refuses a database from a newer schema', async () => {
+    const db = nodeDb();
+    db.raw.exec('PRAGMA user_version = 99');
+    await expect(initLearner(db)).rejects.toThrow(/schema version 99/);
+  });
+
+  it('markMet adds to Mine once, keeping the first time', async () => {
+    const db = await learner();
+    await markMet(db, 'travel:o-comboio', 100);
+    await markMet(db, 'travel:o-comboio', 200);
+    expect(await getMine(db)).toEqual(new Set(['travel:o-comboio']));
+    expect(db.raw.prepare('SELECT met_at FROM mine').get()).toEqual({ met_at: 100 });
+  });
+
+  it('saveGrade upserts the skill state and logs the attempt', async () => {
+    const db = await learner();
+    await saveGrade(db, 'i1', 'hear', { level: 1, due: 1000 }, { at: 10, correct: true });
+    await saveGrade(db, 'i1', 'hear', { level: 0, due: 2000, lastWrong: 'bread' }, { at: 20, correct: false, heard: 'bread' });
+    await saveGrade(db, 'i1', 'say', { level: 1, due: 3000 }, { at: 30, correct: true });
+    expect(await getStates(db)).toEqual(
+      new Map([['i1', { hear: { level: 0, due: 2000, lastWrong: 'bread' }, say: { level: 1, due: 3000 } }]]),
+    );
+    expect(db.raw.prepare('SELECT item_id, skill, at, correct, heard FROM attempt ORDER BY id').all()).toEqual([
+      { item_id: 'i1', skill: 'hear', at: 10, correct: 1, heard: null },
+      { item_id: 'i1', skill: 'hear', at: 20, correct: 0, heard: 'bread' },
+      { item_id: 'i1', skill: 'say', at: 30, correct: 1, heard: null },
+    ]);
+  });
+
+  it('saveGrade is one transaction: a failed attempt insert leaves the state unchanged', async () => {
+    const db = await learner();
+    await saveGrade(db, 'i1', 'hear', { level: 1, due: 1000 }, { at: 10, correct: true });
+    db.raw.exec(`CREATE TRIGGER boom BEFORE INSERT ON attempt BEGIN SELECT RAISE(ABORT, 'boom'); END`);
+    await expect(saveGrade(db, 'i1', 'hear', { level: 2, due: 5000 }, { at: 20, correct: true })).rejects.toThrow(/boom/);
+    expect(await getStates(db)).toEqual(new Map([['i1', { hear: { level: 1, due: 1000 } }]]));
+  });
+
+  it('getKv/setKv store and overwrite values', async () => {
+    const db = await learner();
+    expect(await getKv(db, KV_ROUND)).toBeNull();
+    await setKv(db, KV_ROUND, '{"a":1}');
+    await setKv(db, KV_ROUND, '{"a":2}');
+    expect(await getKv(db, KV_ROUND)).toBe('{"a":2}');
+  });
+});

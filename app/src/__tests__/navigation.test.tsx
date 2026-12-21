@@ -9,6 +9,8 @@ import Library from '../../app/library/index';
 
 // The real layout declares HIDDEN_ROUTES with href: null; add a test-only one.
 jest.mock('../navigation', () => ({ HIDDEN_ROUTES: ['hidden'] }));
+// The layout's dev-only dictionary check needs the native database; not under test here.
+jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
 
 /** Stands in for a non-tab screen (e.g. a word entry or an exercise) reached from a tab. */
 function Hidden() {
