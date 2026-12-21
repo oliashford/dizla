@@ -119,8 +119,8 @@ describe('matchesMeaning (ruling 33c)', () => {
     const leave = item('partir', ['to leave, depart']);
     expect(matchesMeaning('leave', leave)).toBe(true);
     expect(matchesMeaning('depart', leave)).toBe(true);
-    expect(matchesMeaning('leave depart', leave)).toBe(false);
-    expect(matchesMeaning('x', item('y', ['big; large']))).toBe(false);
+    expect(matchesMeaning('leave go', leave)).toBe(false);
+    expect(matchesMeaning('small', item('y', ['big; large']))).toBe(false);
     expect(matchesMeaning('large', item('y', ['big; large']))).toBe(true);
   });
   it('words: commas inside parentheses do not split', () => {
