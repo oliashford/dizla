@@ -23,6 +23,8 @@ npx expo install --fix      # fix incompatible package versions
 
 Run lint and typecheck before declaring any task done.
 
+Fresh clone: run `npm run dict` before `tsc` or Metro. It validates the topic packs and generates the gitignored `assets/dictionary.db` and `src/db/dictionaryVersion.ts` (needs `tools/dictionary/data/dictionary.db`, from `tools/dictionary/build.py`).
+
 ## Navigation & Routing
 
 - Use **Expo Router** for all navigation. Routes live in `app/app/` (this folder's `app/`) — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) in `src/`, outside `app/`. Non-tab screens must be listed in `src/navigation.ts` (`HIDDEN_ROUTES`) so the Tabs layout declares them with `href: null`.

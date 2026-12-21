@@ -53,7 +53,7 @@ const sha256 = crypto.createHash('sha256').update(bytes).digest('hex');
 // Asset first, then the version module that names it: a crash in between leaves the old name,
 // which only means the device keeps its old copy until the next successful run.
 installAtomically(assetDest, (tmp) => fs.writeFileSync(tmp, bytes));
-installAtomically(versionDest, (tmp) => fs.writeFileSync(tmp, versionModuleSource(sha256)));
+installAtomically(versionDest, (tmp) => fs.writeFileSync(tmp, versionModuleSource(sha256, bytes.length)));
 
 console.log(`Installed ${path.relative(repo, db)} -> ${path.relative(repo, assetDest)} (${bytes.length} bytes)`);
 console.log(`sha256 ${sha256}; device copy ${require('./dictVersion').dictFileName(sha256)}`);

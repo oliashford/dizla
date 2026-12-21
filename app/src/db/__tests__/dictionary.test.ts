@@ -1,5 +1,5 @@
 import { nodeDb } from '../__fixtures__/nodeDb';
-import { formsOf, lemmaForForm, lookupLemma, staleDictionaryFiles } from '../dictionary';
+import { dictionaryCopyAction, formsOf, lemmaForForm, lookupLemma, staleDictionaryFiles } from '../dictionary';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { dictFileName, versionModuleSource } = require('../../../scripts/dictVersion');
 
@@ -7,7 +7,7 @@ const { dictFileName, versionModuleSource } = require('../../../scripts/dictVers
 // small in-memory copy of the build.py schema.
 jest.mock('expo-sqlite', () => ({ importDatabaseFromAssetAsync: jest.fn(), openDatabaseAsync: jest.fn() }));
 jest.mock('../../../assets/dictionary.db', () => 1, { virtual: true });
-jest.mock('../dictionaryVersion', () => ({ DICT_FILE: 'dictionary-0123456789ab.db', DICT_SHA256: '0123456789ab' }), {
+jest.mock('../dictionaryVersion', () => ({ DICT_FILE: 'dictionary-0123456789ab.db', DICT_SHA256: '0123456789ab', DICT_BYTES: 1 }), {
   virtual: true,
 });
 jest.mock('expo-file-system', () => ({ Directory: jest.fn(), File: jest.fn() }));
@@ -119,10 +119,23 @@ describe('dictionary file versioning (Ruling 17)', () => {
   });
 
   it('generates a module exporting the file name and the full hash', () => {
-    const src: string = versionModuleSource(sha);
+    const src: string = versionModuleSource(sha, 58507264);
     expect(src).toContain(`export const DICT_SHA256 = '${sha}';`);
+    expect(src).toContain('export const DICT_BYTES = 58507264;');
     expect(src).toContain(`export const DICT_FILE = 'dictionary-a1b2c3d4e5f6.db';`);
     expect(src).toMatch(/npm run dict/);
+  });
+
+  it('rejects a byte size that is not a positive integer', () => {
+    expect(() => versionModuleSource(sha, 0)).toThrow(/bytes/);
+    expect(() => versionModuleSource(sha, 1.5)).toThrow(/bytes/);
+  });
+
+  it('decides what to do with an existing device copy by its size', () => {
+    expect(dictionaryCopyAction({ exists: true, size: 100 }, 100)).toBe('keep');
+    expect(dictionaryCopyAction({ exists: true, size: 40 }, 100)).toBe('replace'); // truncated by a killed copy
+    expect(dictionaryCopyAction({ exists: true, size: 0 }, 100)).toBe('replace');
+    expect(dictionaryCopyAction({ exists: false, size: 0 }, 100)).toBe('import');
   });
 
   it('selects every other dictionary copy and its sidecars for deletion, and nothing else', () => {
