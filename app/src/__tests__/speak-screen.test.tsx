@@ -512,6 +512,64 @@ describe('Hold to record', () => {
   });
 });
 
+describe("I don't know (Ruling 42)", () => {
+  it('shows and plays the answer; Next grades say wrong with no heard and no last mistake, counted as not said', async () => {
+    await saveGrade(db, CONTA.id, 'say', { level: 0, due: 1, lastWrong: 'o conta' }, { at: 1, correct: false, heard: 'o conta' });
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap("I don't know");
+    expect(await card().findByText(displayPt(CONTA))).toBeTruthy();
+    expect(card().queryByText(/^You said/)).toBeNull();
+    await waitFor(() => spoke('a conta'));
+    expect(screen.queryByLabelText(HOLD)).toBeNull();
+    expect(attemptCount()).toBe(1);
+    await tap('Next');
+    expect(await screen.findByText('Done: 0 of 1 said right')).toBeTruthy();
+    expect(attempts()).toEqual([
+      { item_id: CONTA.id, skill: 'say', correct: 0, heard: 'o conta' },
+      { item_id: CONTA.id, skill: 'say', correct: 0, heard: null },
+    ]);
+    expect((await getStates(db)).get(CONTA.id)).toEqual({ say: { level: 0, due: expect.any(Number) } });
+    expect(mockHearingModule.score).not.toHaveBeenCalled();
+  });
+
+  it('works after a first miss, and is tap-guarded', async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await act(async () => fireEvent.press(screen.getByText("I don't know")));
+    expect(card().queryByText(displayPt(CONTA))).toBeNull();
+    await take(WRONG);
+    await card().findByText('Not quite, try again');
+    await tap("I don't know");
+    expect(await card().findByText(displayPt(CONTA))).toBeTruthy();
+    await tap('Next');
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 0, heard: null }]);
+  });
+
+  it('does nothing while recording', async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tick();
+    await pressIn();
+    expect(mockStream.isStreaming).toBe(true);
+    await tap("I don't know");
+    expect(card().queryByText(displayPt(CONTA))).toBeNull();
+    mockHearing.next = RIGHT;
+    await pressOut();
+    expect(await card().findByText('Right')).toBeTruthy();
+  });
+
+  it('without a pt-PT voice shows the answer as text with the No pt-PT voice note', async () => {
+    (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValue([]);
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap("I don't know");
+    expect(await card().findByText(displayPt(CONTA))).toBeTruthy();
+    expect(card().getByText('No pt-PT voice installed')).toBeTruthy();
+    expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
+  });
+});
+
 describe('One attempt per card', () => {
   it('a round with misses, unclear and short takes saves exactly one attempt row per card', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);

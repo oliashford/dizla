@@ -180,7 +180,8 @@ export default function Speak() {
 type Face = {
   misses: number;
   note: null | 'mistake' | 'unsure' | 'short' | { error: string };
-  result: null | { correct: boolean; heard: string };
+  /** `heard`: what was heard; null for I don't know (Ruling 42). */
+  result: null | { correct: boolean; heard: string | null };
 };
 
 const BLANK: Face = { misses: 0, note: null, result: null };
@@ -251,6 +252,8 @@ const NOTE_TEXT = { mistake: 'Not quite, try again', unsure: "Didn't catch that 
  * - Second mistake: the answer is shown and spoken; Next saves say wrong, with the variant heard
  *   as the attempt's `heard` and the last mistake (the entry's 'you said "…"').
  * - Unclear, too short, or any failure: says so; nothing saved, and it isn't a miss.
+ * - I don't know (Ruling 42; not while a take runs): the answer is shown and spoken; Next saves
+ *   say wrong with nothing heard and no last mistake.
  * One attempt row per card. Rounds, resume and the end are as in Vocab and Listen (useRound).
  */
 function SpeakRound() {
@@ -409,6 +412,12 @@ function SpeakRound() {
     })();
   };
 
+  const dontKnow = () => {
+    const s = tappedCard();
+    if (s === null || s.face.result !== null || phaseRef.current !== 'idle') return;
+    setFace(s, { ...s.face, note: null, result: { correct: false, heard: null } });
+  };
+
   const onPressOut = () => {
     const s = cardNow();
     const item = s === null ? undefined : ITEM_BY_ID.get(s.remaining[0]);
@@ -423,7 +432,7 @@ function SpeakRound() {
     const { correct, heard } = s.face.result;
     await save(s, (now, previous) => {
       const state = grade(previous, correct, now);
-      if (!correct) state.lastWrong = heard;
+      if (!correct && heard !== null) state.lastWrong = heard;
       return { state, attempt: { correct, heard } };
     });
   };
@@ -472,6 +481,15 @@ function SpeakRound() {
             >
               <Text style={own.holdText}>{holdText}</Text>
             </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ disabled: phase !== 'idle' }}
+              disabled={phase !== 'idle'}
+              onPress={dontKnow}
+              style={({ pressed }) => [styles.act, phase !== 'idle' && styles.disabled, pressed && styles.pressed]}
+            >
+              <Text style={styles.actText}>I don&apos;t know</Text>
+            </Pressable>
           </>
         ) : (
           <>
@@ -480,7 +498,7 @@ function SpeakRound() {
                 Right
               </Text>
             ) : (
-              <Text style={styles.hint}>{`You said "${result.heard}"`}</Text>
+              result.heard !== null && <Text style={styles.hint}>{`You said "${result.heard}"`}</Text>
             )}
             <Text style={styles.answer} accessibilityLanguage="pt-PT">
               {displayPt(item)}
