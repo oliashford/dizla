@@ -15,7 +15,7 @@ const LEADING = /^(the|a|an|to) /;
 
 /** Folded, punctuation turned into single spaces, leading the/a/an/to removed. */
 function normalise(s: string): string {
-  const flat = fold(s).replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const flat = fold(s).replace(/['\u2019]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
   return flat.replace(LEADING, '');
 }
 
@@ -37,10 +37,11 @@ function sameWord(a: string, b: string): boolean {
  *  1. Exact: typed equals the sense, with or without its parenthetical note
  *     ("to play (a game)" accepts "play" and "play a game").
  *  2. Core: every typed content word (see STOPWORDS) is a content word of the sense OUTSIDE its
- *     parentheses, AND the typed words include the sense's head, its first such content word.
+ *     parentheses, AND the typed words include the sense's head, its last such content word.
  *     Parenthesised words are qualifiers: they never count here, so "game" is not "to play (a game)".
- *     The head stops a modifier standing in for the thing: "card" is not "the red card"
- *     (head "red"), "glass" is not "the wine glass", "cooked" is not "(cooked) ham".
+ *     The head stops a modifier standing in for the thing: "red" is not "the red card"
+ *     (head "card"), "wine" is not "the wine glass", "cooked" is not "(cooked) ham". English noun
+ *     phrases are head-last; for "to play (a game)" the last word outside the parentheses is "play".
  * Words match after dropping a trailing s/es (bills/bill), but never when the singular is 3 letters or fewer.
  * Typed text with no content words ("", "the") is false.
  */
@@ -54,6 +55,6 @@ export function matchesMeaning(typed: string, item: Item): boolean {
     const have = contentWords(core);
     if (have.length === 0) return false;
     const covers = (w: string) => have.some((h) => sameWord(w, h));
-    return wanted.every(covers) && wanted.some((w) => sameWord(w, have[0]));
+    return wanted.every(covers) && wanted.some((w) => sameWord(w, have[have.length - 1]));
   });
 }

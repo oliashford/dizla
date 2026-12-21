@@ -70,14 +70,17 @@ describe('matchesMeaning (qualifiers, head word, plurals)', () => {
     expect(matchesMeaning('stop', find('a paragem'))).toBe(true);
     expect(matchesMeaning('bus', find('o autocarro'))).toBe(true);
   });
-  it('the typed words must include the head word', () => {
-    expect(matchesMeaning('card', find('o cartão vermelho'))).toBe(false);
+  it('the typed words must include the head word (the last content word)', () => {
+    expect(matchesMeaning('card', find('o cartão vermelho'))).toBe(true);
+    expect(matchesMeaning('red', find('o cartão vermelho'))).toBe(false);
     expect(matchesMeaning('red card', find('o cartão vermelho'))).toBe(true);
     const glass = item('o copo de vinho', ['the wine glass']);
-    // Known limit: the head is the first word, so a leading modifier counts as the head.
-    expect(matchesMeaning('wine', glass)).toBe(true);
-    expect(matchesMeaning('glass', glass)).toBe(false);
+    expect(matchesMeaning('wine', glass)).toBe(false);
+    expect(matchesMeaning('glass', glass)).toBe(true);
     expect(matchesMeaning('wine glass', glass)).toBe(true);
+    const course = item('o prato principal', ['the main course']);
+    expect(matchesMeaning('course', course)).toBe(true);
+    expect(matchesMeaning('main', course)).toBe(false);
     const ham = item('o fiambre', ['(cooked) ham']);
     expect(matchesMeaning('cooked', ham)).toBe(false);
     expect(matchesMeaning('ham', ham)).toBe(true);
@@ -89,6 +92,15 @@ describe('matchesMeaning (qualifiers, head word, plurals)', () => {
     expect(matchesMeaning('glass', item('o copo', ['the glasses']))).toBe(true);
     expect(matchesMeaning('buses', item('o autocarro', ['the bus']))).toBe(false);
     expect(matchesMeaning('bus', item('o autocarro', ['the buses']))).toBe(false);
+  });
+});
+
+describe('matchesMeaning (apostrophes)', () => {
+  it('drops apostrophes instead of splitting words', () => {
+    const butcher = item('o talho', ["the butcher's"]);
+    expect(matchesMeaning('butcher', butcher)).toBe(true);
+    expect(matchesMeaning("butcher's", butcher)).toBe(true);
+    expect(matchesMeaning('s', butcher)).toBe(false);
   });
 });
 
