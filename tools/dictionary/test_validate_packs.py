@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from build import build
-from validate_packs import validate
+from validate_packs import validate, warnings
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
@@ -18,7 +18,8 @@ TOPICS = HERE.parent.parent / "app-content" / "topics"
 @pytest.fixture(scope="module")
 def db(tmp_path_factory):
     # sample.jsonl (shared with test_build, whose counts depend on it) plus
-    # packs_extra.jsonl (real kaikki lines only these tests need: ementa).
+    # packs_extra.jsonl (real kaikki lines only these tests need: ementa, baliza,
+    # dia, lindo, estar, pôr, comer, mesa, você).
     tmp = tmp_path_factory.mktemp("packs")
     jsonl = tmp / "fixture.jsonl"
     jsonl.write_text(
@@ -71,8 +72,16 @@ def test_noun_gender_matches_article(db):
 
 
 def test_noun_needs_article(db):
+    # Ruling 11: the written article is the gender source, so it is required.
     errors = validate(pack(word("ementa", "the menu")), db)
     assert len(errors) == 1 and "article" in errors[0], errors
+
+
+def test_written_article_is_gender_source(db):
+    # baliza has an f row (goal) and an mf row (baton twirler); "a" agrees.
+    genders = {g for (g,) in db.execute("SELECT gender FROM lemma WHERE word = 'baliza' AND pos = 'noun'")}
+    assert genders == {"f", "mf"}
+    assert validate(pack(word("a baliza", "the goal")), db) == []
 
 
 def test_word_pos_must_match_dictionary(db):
@@ -106,7 +115,7 @@ def test_shape_errors(db):
         ],
     }
     errors = validate(bad, db)
-    for needle in ("empty 'en'", "duplicate", "needs 'pos'", "'thing'", "phrase must not have 'pos'", "'sentence'"):
+    for needle in ("empty or untrimmed 'en'", "duplicate", "needs 'pos'", "'thing'", "phrase must not have 'pos'", "'sentence'"):
         assert any(needle in e for e in errors), (needle, errors)
     assert validate({"id": "", "name": "", "items": []}, db) != []
 
@@ -124,10 +133,44 @@ def test_brazilian_choices_reported(db):
 
 
 def test_brazilian_grammar_reported(db):
-    errors = validate(pack(phrase("estou comendo o pão")), db)
-    assert any("gerund" in e for e in errors), errors
+    for pt in ("estou comendo", "estou pondo a mesa"):
+        errors = validate(pack(phrase(pt)), db)
+        assert any("gerund" in e for e in errors), (pt, errors)
+    # An adjective in -ndo after estar is not a gerund.
+    assert validate(pack(phrase("o dia está lindo")), db) == []
     errors = validate(pack(phrase("te joguei o comboio")), db)
     assert any("clitic" in e for e in errors), errors
+
+
+def test_more_brazilian_choices_reported(db):
+    for pt, needle in (("a carne moída", "carne picada"), ("o filé", "bife do lombo"),
+                       ("o bonde", "elétrico"), ("a aeromoça", "hospedeira"),
+                       ("a recepção", "pre-AO90")):
+        errors = validate(pack(phrase(pt)), db)
+        assert any(needle in e for e in errors), (pt, errors)
+
+
+def test_voce_is_a_warning_not_an_error(db):
+    p = pack(phrase("você come o pão"))
+    assert not any("você" in e for e in validate(p, db))
+    assert any("você" in w for w in warnings(p))
+    assert warnings(pack(phrase("o pão"))) == []
+
+
+def test_untrimmed_en_reported(db):
+    errors = validate(pack(word("a ementa", " the menu")), db)
+    assert any("untrimmed 'en'" in e for e in errors), errors
+
+
+def test_non_dict_pack(db, tmp_path):
+    assert validate([], db) != []
+    bad = tmp_path / "bad.json"
+    bad.write_text("[]", encoding="utf-8")
+    dbfile = db.execute("PRAGMA database_list").fetchone()[2]
+    result = subprocess.run([sys.executable, str(HERE / "validate_packs.py"), dbfile, str(bad)],
+                            capture_output=True, text=True)
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert "not an object" in result.stdout and "Traceback" not in result.stderr
 
 
 @pytest.mark.skipif(not REAL_DB.is_file(), reason=f"real db not built at {REAL_DB} (data/ is git-ignored)")

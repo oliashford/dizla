@@ -150,13 +150,23 @@ cd tools/dictionary
 ```
 
 A word's lemma (`pt` without its leading article) must be in the dictionary with
-the item's `pos`; a noun's article must agree with its gender. Every phrase token
-not on `FUNCTION_WORDS` must be a lemma or form. `BRAZILIAN` lists Brazilian
-choices the dictionary can't reject (trem, banheiro, café da manhã…); the
-Brazilian gerund (estou comendo) and a sentence-initial clitic (me chamo) are
-also reported. If a word fails, fix the pack, not the validator.
+the item's `pos`. Every phrase token not on `FUNCTION_WORDS` must be a lemma or
+form. `BRAZILIAN` lists Brazilian choices the dictionary can't reject (trem,
+banheiro, café da manhã, carne moída…); estar/andar/ficar + a gerund (found by
+the db's `gerund` form tag: estou comendo, estou pondo) and a sentence-initial
+clitic (me chamo) are also reported. `WARN` words (você) are printed as
+warnings and don't fail the run. If a word fails, fix the pack, not the validator.
+
+**Ruling 11 — the written article is a pack noun's gender.** `o`/`os`/`um` → m,
+`a`/`as`/`uma` → f. The app shows a pack item's `pt` exactly as written and never
+takes a pack item's article from the db (whose gender for the lemma may be `mf`
+or have several rows: baliza is f "goal" and mf "baton twirler"). So every pack
+noun item must start with an article, and the validator checks, as a sanity
+check, that at least one db noun row for the lemma agrees (m or mf for `o`, f or
+mf for `a`).
 
 `test_validate_packs.py` builds its db from `fixtures/sample.jsonl` plus
-`fixtures/packs_extra.jsonl` (the real ementa noun line; kept separate so
+`fixtures/packs_extra.jsonl` (real kaikki lines: ementa, baliza ×2, dia, lindo,
+estar, pôr, comer, mesa, você; kept separate so
 `test_build.py`'s counts don't change). `test_real_packs_validate` runs the CLI
 on the real packs and is skipped when `data/dictionary.db` isn't built.

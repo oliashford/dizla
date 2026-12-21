@@ -20,7 +20,7 @@
     {"pt": "viajar", "en": "to travel", "kind": "word", "pos": "verb"},
     {"pt": "apanhar", "en": "to catch (a bus, a train)", "kind": "word", "pos": "verb"},
     {"pt": "chegar", "en": "to arrive", "kind": "word", "pos": "verb"},
-    {"pt": "partir", "en": "to leave", "kind": "word", "pos": "verb"},
+    {"pt": "partir", "en": "to leave, depart", "kind": "word", "pos": "verb"},
     {"pt": "atrasado", "en": "late", "kind": "word", "pos": "adj"},
     {"pt": "um bilhete para Lisboa, por favor", "en": "a ticket to Lisbon, please", "kind": "phrase"},
     {"pt": "um bilhete de ida e volta", "en": "a return ticket", "kind": "phrase"},

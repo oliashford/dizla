@@ -2,7 +2,9 @@
 
 Usage: python validate_packs.py <dictionary.db> <pack.json>...
 
-Prints each error as "<file>: <error>", then "<n> errors"; exits 1 if any.
+Prints each error as "<file>: <error>" and each warning as
+"<file>: warning: <warning>", then "<n> errors"; exits 1 if any error.
+Warnings (see WARN) never fail the run.
 
 Pack format (see app-content/topics/):
     {"id": "restaurant", "name": "At the restaurant",
@@ -10,21 +12,24 @@ Pack format (see app-content/topics/):
                {"pt": "a conta, por favor", "en": "the bill, please", "kind": "phrase"}]}
 
 Rules checked:
-- Shape: id, name, items; each item has non-empty pt and en, kind word|phrase;
+- Shape: id, name, items; each item has non-empty, trimmed pt and en, kind word|phrase;
   words have pos noun|verb|adj|other; phrases have no pos; no duplicate pt
   (item id = "<pack id>:<pt>").
 - Words: the lemma is pt with a leading article (o/a/os/as/um/uma) stripped. It
-  must exist in the dictionary with the item's pos. Nouns need an article that
-  agrees with the dictionary gender (mf takes either); a noun with no gender in
-  the dictionary is reported, because the app would show it without an article.
-  Other parts of speech take no article.
+  must exist in the dictionary with the item's pos.
+- Nouns (Ruling 11): the WRITTEN article is the gender source (o/os/um -> m,
+  a/as/uma -> f); the app shows a pack item's pt exactly as written and never
+  takes its article from the db. So every noun item must start with an article,
+  and as a sanity check at least one of the lemma's db noun rows must agree with
+  it (m or mf for o; f or mf for a). Other parts of speech take no article.
 - Phrases: every token that isn't on FUNCTION_WORDS must be a lemma or a form.
   A hyphenated token that isn't itself a word is checked part by part
   (enclisis: chamo-me, diga-me).
 - pt-PT, which the dictionary can't check: BRAZILIAN maps Brazilian choices
   that are also real pt-PT words (or pt-PT-looking phrases) to the pt-PT word
-  to use; "estar + gerund" (estou comendo) and a phrase starting with an
-  unstressed object pronoun (me chamo) are reported.
+  to use; estar/andar/ficar + gerund (estou comendo; gerunds are found by the
+  db's "gerund" form tag) and a phrase starting with an unstressed object
+  pronoun (me chamo) are reported. WARN words (você) are warnings only.
 """
 import json
 import re
@@ -52,14 +57,12 @@ BRAZILIAN = {
     "banheiro": "casa de banho",
     "café da manhã": "pequeno-almoço",
     "goleiro": "guarda-redes",
-    "gramado": "relvado",
     "gol": "golo",
     "garçom": "empregado (de mesa)",
     "cardápio": "ementa",
     "açougue": "talho",
     "açougueiro": "talhante",
     "ônibus": "autocarro",
-    "celular": "telemóvel",
     "suco": "sumo",
     "geladeira": "frigorífico",
     "ponto de ônibus": "paragem",
@@ -69,12 +72,27 @@ BRAZILIAN = {
     "recepção": "receção",
     "xícara": "chávena",
     "sorvete": "gelado",
+    "carne moída": "carne picada",
+    "filé": "bife do lombo / filete",
+    "bonde": "elétrico",
+    "aeromoça": "hospedeira",
+}
+# Why a BRAZILIAN key is reported, when it isn't simply "the Brazilian choice".
+BRAZILIAN_WHY = {"recepção": "Brazilian or pre-AO90 spelling"}
+
+# Words that are pt-PT but usually a sign of Brazilian register: a warning, not an error.
+WARN = {
+    "você": "'você' is formal/distant in pt-PT; prefer the verb alone or o senhor/a senhora",
 }
 
-# estar forms that, followed by a gerund, are Brazilian progressive (pt-PT: estar a + infinitive).
-ESTAR = {"estou", "estás", "está", "estamos", "estão", "estava", "estavas",
-         "estávamos", "estavam", "estive", "esteve", "estivemos", "estiveram"}
-GERUND = re.compile(r"\w+[aeiô]ndo$")
+# Auxiliary forms that, followed by a gerund, are the Brazilian progressive
+# (pt-PT: estar/andar/ficar a + infinitive).
+AUXILIARIES = {
+    "estou", "estás", "está", "estamos", "estão", "estava", "estavas",
+    "estávamos", "estavam", "estive", "esteve", "estivemos", "estiveram",
+    "ando", "andas", "anda", "andamos", "andam", "andava", "andavam", "andei", "andou",
+    "fico", "ficas", "fica", "ficamos", "ficam", "ficava", "ficavam", "fiquei", "ficou", "ficaram",
+}
 # Unstressed object pronouns that pt-PT doesn't put first in a sentence
 # (pt-PT: chamo-me). "se" and "nos" are left out: they also start sentences
 # as "if" and "em + os".
@@ -105,10 +123,20 @@ def _token_ok(db: sqlite3.Connection, token: str) -> bool:
     return False
 
 
+def _is_gerund(db: sqlite3.Connection, token: str) -> bool:
+    return db.execute(
+        "SELECT 1 FROM form WHERE form = ? AND tags LIKE '%\"gerund\"%' LIMIT 1", (token,)
+    ).fetchone() is not None
+
+
+def _padded(pt: str) -> str:
+    return " " + " ".join(TOKEN.findall(pt.lower())) + " "
+
+
 def _brazilian(pt: str) -> list[str]:
-    text = " " + " ".join(TOKEN.findall(pt.lower())) + " "
+    text = _padded(pt)
     return [
-        f"'{pt}': '{br}' is the Brazilian choice; use '{ptpt}'"
+        f"'{pt}': '{br}' is {BRAZILIAN_WHY.get(br, 'the Brazilian choice')}; use '{ptpt}'"
         for br, ptpt in BRAZILIAN.items()
         if f" {br} " in text
     ]
@@ -128,11 +156,11 @@ def _check_word(item: dict, db: sqlite3.Connection) -> list[str]:
         return [f"'{pt}': '{lemma}' is not a {pos} in the dictionary (found: {found})"]
     if pos != "noun":
         return [f"'{pt}': a {pos} takes no article"] if article else []
+    if not article:
+        return [f"'{pt}': a noun item must start with its article (o/a/um/uma/os/as); it is the gender source"]
     known = {g for g in genders if g}
     if not known:
-        return [f"'{pt}': '{lemma}' has no gender in the dictionary, so the app shows no article"]
-    if not article:
-        return [f"'{pt}': a noun needs its article (o/a/um/uma/os/as)"]
+        return [f"'{pt}': '{lemma}' has no gender in the dictionary, so article '{article}' can't be checked"]
     want = ARTICLE_GENDER[article]
     if not any(g == want or g == "mf" for g in known):
         return [f"'{pt}': article '{article}' is {want} but '{lemma}' has gender {'/'.join(sorted(known))}"]
@@ -144,14 +172,29 @@ def _check_phrase(item: dict, db: sqlite3.Connection) -> list[str]:
     tokens = TOKEN.findall(pt.lower())
     errors = [f"'{pt}': '{t}' is not in the dictionary" for t in tokens if not _token_ok(db, t)]
     for prev, tok in zip(tokens, tokens[1:]):
-        if prev in ESTAR and GERUND.match(tok):
+        if prev in AUXILIARIES and _is_gerund(db, tok):
             errors.append(f"'{pt}': '{prev} {tok}' is the Brazilian gerund; use '{prev} a' + infinitive")
     if tokens and tokens[0] in CLITIC_START:
         errors.append(f"'{pt}': starts with the clitic '{tokens[0]}'; pt-PT puts it after the verb (chamo-me)")
     return errors
 
 
+def warnings(pack: dict) -> list[str]:
+    """Non-fatal notes on a pack's pt text (see WARN)."""
+    if not isinstance(pack, dict) or not isinstance(pack.get("items"), list):
+        return []
+    found = []
+    for item in pack["items"]:
+        pt = item.get("pt") if isinstance(item, dict) else None
+        if isinstance(pt, str):
+            text = _padded(pt)
+            found += [f"'{pt}': {why}" for w, why in WARN.items() if f" {w} " in text]
+    return found
+
+
 def validate(pack: dict, db: sqlite3.Connection) -> list[str]:
+    if not isinstance(pack, dict):
+        return [f"pack is a {type(pack).__name__}, not an object"]
     errors = []
     for key in ("id", "name"):
         if not isinstance(pack.get(key), str) or not pack.get(key).strip():
@@ -175,8 +218,8 @@ def validate(pack: dict, db: sqlite3.Connection) -> list[str]:
         if pt in seen:
             errors.append(f"{where}: duplicate pt (item ids are '<pack id>:<pt>')")
         seen.add(pt)
-        if not isinstance(en, str) or not en.strip():
-            errors.append(f"{where}: empty 'en'")
+        if not isinstance(en, str) or not en.strip() or en != en.strip():
+            errors.append(f"{where}: empty or untrimmed 'en'")
         if kind not in KINDS:
             errors.append(f"{where}: kind {kind!r} is not word|phrase")
             continue
@@ -213,12 +256,18 @@ def main(argv: list[str]) -> int:
         for name in argv[2:]:
             path = Path(name)
             pack = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(pack, dict):
+                print(f"{path.name}: pack is a {type(pack).__name__}, not an object")
+                total += 1
+                continue
             errors = validate(pack, db)
-            if isinstance(pack, dict) and pack.get("id") != path.stem:
+            if pack.get("id") != path.stem:
                 errors.append(f"pack id {pack.get('id')!r} doesn't match the file name '{path.stem}'")
             for e in errors:
                 print(f"{path.name}: {e}")
-            items = pack.get("items") or []
+            for w in warnings(pack):
+                print(f"{path.name}: warning: {w}")
+            items = pack.get("items") if isinstance(pack.get("items"), list) else []
             print(f"{path.name}: {len(items)} items, {len(errors)} errors")
             total += len(errors)
     finally:
