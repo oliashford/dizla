@@ -198,7 +198,7 @@ export default function Speak() {
 /**
  * The card on screen. `misses`: clear mistakes so far (the second shows the answer). `note`: what
  * the last take came to when it didn't end the card. `result`: the card's outcome, shown with
- * Next (which saves it, unless it was saved when shown).
+ * Next (which retries the save if it failed when shown; otherwise only moves on).
  */
 type Face = {
   misses: number;
@@ -315,7 +315,7 @@ const NOTE_TEXT = {
  * One take per hold: recording starts on press and stops on release, or on leaving the screen
  * (then nothing is scored). It is judged (see judge: transcript, candidates, Hearing.score) and
  * deleted, whatever the outcome.
- * - Correct: "Right" and the Portuguese; Next saves say correct (uncapped; Ruling 35 applies above
+ * - Correct: "Right" and the Portuguese, and say is saved correct at once (uncapped; Ruling 35 applies above
  *   say level 2, and at or below it a correct take advances even before due: Ruling 50).
  * - First mistake: "Not quite, try again"; nothing saved yet.
  * - Second mistake: the answer is shown and spoken, and say is saved wrong at once (Ruling 44),
@@ -428,16 +428,17 @@ function SpeakRound() {
   }, [abandon]);
 
   /**
-   * A shown answer (second miss, I don't know) is saved at once (Ruling 44): leaving can't erase
-   * a miss the learner has seen the answer for. The card stays, with Next to move on. A failed
-   * save leaves `saved` false and the problem shown, and Next retries it.
+   * A result is saved the moment it is shown: a shown answer (second miss, I don't know; Ruling
+   * 44), so leaving can't erase a miss the learner has seen the answer for, and "Right" (final
+   * review M2), so a kill can't lose it. The card stays, with Next to move on. A failed save
+   * leaves `saved` false and the problem shown, and Next retries it.
    */
   const saveShown = useCallback(
     async (cardId: string, startedAt: number) => {
       const s = cardNow();
       if (s === null || s.remaining[0] !== cardId || s.round.startedAt !== startedAt) return;
       const r = s.face.result;
-      if (r === null || r.correct || r.saved) return;
+      if (r === null || r.saved) return;
       await save(s, gradeOf(r), { stay: { ...s.face, result: { ...r, saved: true } } });
     },
     [cardNow, save],

@@ -307,7 +307,7 @@ describe('Speak card', () => {
     expect(await getMine(db)).toEqual(new Set([TEN[0].id]));
   });
 
-  it('a correct take says so, saves say correct with what was heard on Next, and deletes the recording', async () => {
+  it('a correct take says so, saves say correct with what was heard when shown, and deletes the recording', async () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
     await take(RIGHT);
@@ -316,7 +316,7 @@ describe('Speak card', () => {
     expect(await card().findByText('Right')).toBeTruthy();
     expect(card().getByText(displayPt(CONTA))).toBeTruthy();
     expect(mockFiles.size).toBe(0);
-    expect(attemptCount()).toBe(0);
+    await waitFor(() => expect(attemptCount()).toBe(1));
 
     await tap('Next');
     expect(await screen.findByText('Done: 1 of 1 said right')).toBeTruthy();
@@ -379,6 +379,31 @@ describe('Speak card', () => {
     await tap('Next');
     await screen.findByText('Done: 1 of 1 said right');
     expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 3, due });
+  });
+
+  it('"Right" is saved at once (final review M2): a kill before Next keeps it, and Next saves no second row', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await take(RIGHT);
+    expect(await card().findByText('Right')).toBeTruthy();
+    await waitFor(() => expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 1, heard: 'a conta' }]));
+    expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 1, due: expect.any(Number) });
+    await tap('Next');
+    await screen.findByText('At the restaurant · card 2 of 2');
+    expect(attemptCount()).toBe(1);
+    screen.unmount();
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 1, heard: 'a conta' }]);
+  });
+
+  it('"Right" then leaving: resume skips the card', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await take(RIGHT);
+    await card().findByText('Right');
+    await testRouter.navigate('/activities');
+    await testRouter.navigate('/exercise/speak?topic=restaurant&resume=1');
+    expect(await screen.findByText('At the restaurant · card 2 of 2')).toBeTruthy();
+    expect(attemptCount()).toBe(1);
   });
 
   it('a first mistake says try again and records nothing; the second shows and plays the answer, then grades wrong with what was heard', async () => {
