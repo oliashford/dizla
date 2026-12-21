@@ -20,11 +20,16 @@ class VoiceLabModule : Module() {
   private val waiting = mutableListOf<Pair<Promise, (TextToSpeech) -> Unit>>()
 
   private fun withTts(promise: Promise, block: (TextToSpeech) -> Unit) {
+    // A failed init (e.g. engine binding timeout) is reported once, then the next call retries.
+    if (initStatus != null && initStatus != TextToSpeech.SUCCESS) {
+      tts?.shutdown()
+      tts = null
+      initStatus = null
+    }
     val status = initStatus
     val engine = tts
     when {
       status == TextToSpeech.SUCCESS && engine != null -> block(engine)
-      status != null -> promise.reject(CodedException("TTS_INIT_FAILED", "TextToSpeech init failed with status $status", null))
       else -> {
         waiting.add(promise to block)
         if (engine == null) start()

@@ -82,12 +82,13 @@ export default function App() {
   const loadVoices = useCallback(async () => {
     try {
       const all = await VoiceLab.getVoiceDetails();
+      // Only offline European Portuguese voices: the app must work without a network.
       const pt = all
-        .filter((v) => v.language.toLowerCase().startsWith('pt'))
-        .sort((a, b) => Number(isPortugal(b.language)) - Number(isPortugal(a.language)) || b.quality - a.quality);
+        .filter((v) => isPortugal(v.language) && !v.networkRequired)
+        .sort((a, b) => b.quality - a.quality || a.name.localeCompare(b.name));
       setVoices(pt);
-      setVoiceError(pt.length === 0 ? `No Portuguese voices among ${all.length} voices` : null);
-      setVoiceId((prev) => prev ?? pt.find((v) => isPortugal(v.language) && !v.networkRequired && !v.notInstalled)?.id ?? null);
+      setVoiceError(pt.length === 0 ? `No offline pt-PT voices among ${all.length} voices` : null);
+      setVoiceId((prev) => prev ?? pt.find((v) => !v.notInstalled)?.id ?? null);
     } catch (e) {
       setVoiceError(`getVoiceDetails failed: ${String(e)}`);
     }
@@ -217,7 +218,7 @@ export default function App() {
     <SafeAreaView style={styles.root}>
       <StatusBar style="auto" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.h1}>pt-PT voice test · {Platform.OS}</Text>
+        <Text style={styles.h1}>pt-PT voice test · {Platform.OS} · v2</Text>
 
         <Text style={styles.h2}>Voices</Text>
         {voiceError && <Text style={styles.error}>{voiceError}</Text>}
