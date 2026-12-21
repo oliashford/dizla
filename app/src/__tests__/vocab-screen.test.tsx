@@ -180,7 +180,8 @@ describe('Vocab round', () => {
     await screen.findByText('At the restaurant · card 3 of 10');
     const states = await getStates(db);
     expect(states.get(TEN[1].id)?.say?.level).toBe(2);
-    expect(states.get(TEN[3].id)?.say?.level).toBe(3);
+    // Ruling 50: above the cap, Knew it leaves say as it was (no due push hiding it from Speak).
+    expect(states.get(TEN[3].id)?.say).toEqual({ level: 3, due: now - 1000 });
   });
 
   it('a second round on the topic grades the skills the first missed, never a skill not yet due (Ruling 34)', async () => {

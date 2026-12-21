@@ -41,6 +41,22 @@ describe('grade', () => {
   });
 });
 
+describe('grade: Speak early advance (Ruling 50, an exception to Ruling 35 for Speak only)', () => {
+  const early = { earlyUpTo: 2 as const };
+  it('correct before due at level 0–2 advances as if due', () => {
+    expect(grade({ level: 0, due: now + DAY_MS }, true, now, 4, early)).toEqual({ level: 1, due: now + DAY_MS });
+    expect(grade({ level: 1, due: now + 5 }, true, now, 4, early)).toEqual({ level: 2, due: now + 3 * DAY_MS });
+    expect(grade({ level: 2, due: now + 5 }, true, now, 4, early)).toEqual({ level: 3, due: now + 7 * DAY_MS });
+  });
+  it('above the limit, before due still keeps level and due date', () => {
+    expect(grade({ level: 3, due: now + 5 }, true, now, 4, early)).toEqual({ level: 3, due: now + 5 });
+  });
+  it('wrong still resets; without the option nothing changes', () => {
+    expect(grade({ level: 2, due: now + 5 }, false, now, 4, early)).toEqual({ level: 0, due: now + DAY_MS });
+    expect(grade({ level: 1, due: now + 5 }, true, now)).toEqual({ level: 1, due: now + 5 });
+  });
+});
+
 describe('gradeHelped (Ruling 43)', () => {
   const NOW = 1_000_000;
   it('keeps the level and sets due to tomorrow, even before the skill is due', () => {

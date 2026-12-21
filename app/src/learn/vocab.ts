@@ -36,7 +36,7 @@ export function vocabDirectionOf(skill: Skill): VocabDirection {
 
 /**
  * The skill a Vocab answer updates and its new state. PT→EN: `understand`, uncapped.
- * EN→PT: `say`, capped at VOCAB_SAY_CAP. Vocab captures no mistake of its own, so a mistake
+ * EN→PT: `say`, capped at VOCAB_SAY_CAP; Knew it above the cap leaves `say` unchanged (Ruling 50). Vocab captures no mistake of its own, so a mistake
  * another exercise recorded (`lastWrong`) is kept rather than wiped by a self-grade.
  */
 export function gradeVocab(
@@ -47,6 +47,9 @@ export function gradeVocab(
 ): { skill: Skill; state: SkillState } {
   const skill = vocabSkill(direction);
   const before = states?.[skill];
+  // Ruling 50: Knew it can't vouch for a say level only Speak could reach, so it changes nothing
+  // there (no due push that would hide the item from Speak). Not yet still resets: a self-admitted miss is real.
+  if (skill === 'say' && correct && before !== undefined && before.level > VOCAB_SAY_CAP) return { skill, state: { ...before } };
   const state = grade(before, correct, now, skill === 'say' ? VOCAB_SAY_CAP : 4);
   if (before?.lastWrong !== undefined) state.lastWrong = before.lastWrong;
   return { skill, state };

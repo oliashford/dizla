@@ -13,11 +13,21 @@ export const INTERVAL_DAYS = [1, 3, 7, 30] as const;
  * - Correct before the skill is due (Ruling 35): nothing changes, level and due date are kept,
  *   so practising early (the same evening, a Mixed fill) can't inflate the level.
  * - Wrong: level 0, due = now + 1 day, whenever it happens.
+ * - `opts.earlyUpTo` (Speak only, Ruling 50): a correct answer at a level ≤ this advances even
+ *   before due. Speak's check outranks Vocab's self-grade, which may have set the level and due
+ *   date; it is an explicit exception to Ruling 35, never a default.
  * `lastWrong` is never carried over; the caller sets it on a wrong answer.
  */
-export function grade(state: SkillState | undefined, correct: boolean, now: number, cap: Level = 4): SkillState {
+export function grade(
+  state: SkillState | undefined,
+  correct: boolean,
+  now: number,
+  cap: Level = 4,
+  opts: { earlyUpTo?: Level } = {},
+): SkillState {
   if (!correct) return { level: 0, due: now + DAY_MS };
-  if (state !== undefined && now < state.due) return { level: state.level, due: state.due };
+  const early = opts.earlyUpTo !== undefined && state !== undefined && state.level <= opts.earlyUpTo;
+  if (state !== undefined && now < state.due && !early) return { level: state.level, due: state.due };
   const current = state?.level ?? 0;
   const level = Math.max(current, Math.min(current + 1, cap, 4)) as Level;
   if (level === 0) {

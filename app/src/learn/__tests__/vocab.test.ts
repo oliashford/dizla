@@ -48,6 +48,16 @@ describe('gradeVocab', () => {
     expect(gradeVocab('en-pt', { say: { level: 3, due: 0 } }, true, now).state.level).toBe(3);
   });
 
+  it('Ruling 50: Knew it on say above the cap changes nothing (no due push), even when due', () => {
+    const before = { level: 3 as const, due: now - DAY_MS, lastWrong: 'a ementu' };
+    expect(gradeVocab('en-pt', { say: before }, true, now)).toEqual({ skill: 'say', state: before });
+    expect(gradeVocab('en-pt', { say: { level: 4, due: now - 1 } }, true, now).state).toEqual({ level: 4, due: now - 1 });
+  });
+
+  it('Ruling 50: Not yet on say above the cap still resets', () => {
+    expect(gradeVocab('en-pt', { say: { level: 3, due: now + DAY_MS } }, false, now).state).toEqual({ level: 0, due: now + DAY_MS });
+  });
+
   it('grades only its own skill: the other skill is ignored', () => {
     const s: ItemStates = { understand: { level: 4, due: 0 }, say: { level: 0, due: 0 } };
     expect(gradeVocab('en-pt', s, true, now).state.level).toBe(1);

@@ -17,6 +17,7 @@ import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { callTake, type Call } from '../../src/learn/judge';
 import { heardNothing, withTranscript } from '../../src/learn/open';
 import { pickRound } from '../../src/learn/round';
+import { VOCAB_SAY_CAP } from '../../src/learn/vocab';
 import { grade } from '../../src/learn/schedule';
 import type { Item, ItemStates, SkillState } from '../../src/learn/types';
 import type { Round } from '../../src/state/round';
@@ -211,7 +212,16 @@ type Face = {
 
 const BLANK: Face = { misses: 0, note: null, result: null };
 
-/** A new round: `item` -> that one card (Practise this word); `topic` -> up to ROUND_SIZE cards due or new in say. */
+/**
+ * Ruling 50: say levels Vocab's self-grade can reach. Speak may advance them before due, and a
+ * topic round with nothing due or new fills with them, so Speak verifies what Vocab only claimed.
+ */
+const SPEAK_EARLY_UP_TO = VOCAB_SAY_CAP;
+
+/**
+ * A new round: `item` -> that one card (Practise this word); `topic` -> up to ROUND_SIZE cards due
+ * or new in say, or else those at say level ≤ SPEAK_EARLY_UP_TO (Ruling 50).
+ */
 async function deal(db: SQLiteDatabase, p: Params, key: string, states: Map<string, ItemStates>, now: number): Promise<Round | Message> {
   if (p.item !== undefined) {
     const item = ITEM_BY_ID.get(p.item);
@@ -222,7 +232,7 @@ async function deal(db: SQLiteDatabase, p: Params, key: string, states: Map<stri
   if (bad !== null) return bad;
   const topicId = p.topic as string;
   const mine = await getMine(db);
-  const items = pickRound({ skill: 'say', topicId, items: ITEMS, states, mine, now, size: ROUND_SIZE });
+  const items = pickRound({ skill: 'say', topicId, items: ITEMS, states, mine, now, size: ROUND_SIZE, fillUpTo: SPEAK_EARLY_UP_TO });
   if (items.length === 0) return nothingToPractise(key, topicId, ITEMS.some((i) => mine.has(i.id)));
   return { activity: 'speak', topicId, itemIds: items.map((i) => i.id), startedAt: now };
 }
@@ -286,7 +296,7 @@ function outcomeOf(v: Call): (f: Face) => Face {
 /** What saving a result writes: say graded, the attempt with what was heard, a heard variant as the last mistake. */
 function gradeOf(r: { correct: boolean; heard: string | null }): (now: number, previous: SkillState | undefined) => Answer {
   return (now, previous) => {
-    const state = grade(previous, r.correct, now);
+    const state = grade(previous, r.correct, now, 4, { earlyUpTo: SPEAK_EARLY_UP_TO });
     if (!r.correct && r.heard !== null) state.lastWrong = r.heard;
     return { state, attempt: { correct: r.correct, heard: r.heard } };
   };
@@ -305,7 +315,8 @@ const NOTE_TEXT = {
  * One take per hold: recording starts on press and stops on release, or on leaving the screen
  * (then nothing is scored). It is judged (see judge: transcript, candidates, Hearing.score) and
  * deleted, whatever the outcome.
- * - Correct: "Right" and the Portuguese; Next saves say correct (uncapped; Ruling 35 applies).
+ * - Correct: "Right" and the Portuguese; Next saves say correct (uncapped; Ruling 35 applies above
+ *   say level 2, and at or below it a correct take advances even before due: Ruling 50).
  * - First mistake: "Not quite, try again"; nothing saved yet.
  * - Second mistake: the answer is shown and spoken, and say is saved wrong at once (Ruling 44),
  *   with the variant heard as the attempt's `heard` and the last mistake (the entry's

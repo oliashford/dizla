@@ -48,6 +48,35 @@ describe('pickRound (topic)', () => {
   });
 });
 
+describe('pickRound (topic fill, Ruling 50: Speak)', () => {
+  const items: Item[] = [t(1), t(2), t(3), t(4), t(5, 'travel')];
+  const later = (level: 0 | 1 | 2 | 3 | 4, days: number) => ({ say: { level, due: now + days * DAY_MS } });
+
+  it('nothing due or new: fills with items at say level <= fillUpTo, lowest level then earliest due', () => {
+    const s = states([
+      ['i1', later(2, 1)],
+      ['i2', later(3, 1)],
+      ['i3', later(1, 5)],
+      ['i4', later(1, 2)],
+      ['i5', later(0, 1)], // another topic
+    ]);
+    const round = pickRound({ skill: 'say', topicId: 'food', items, states: s, mine: new Set(), now, size: 10, fillUpTo: 2 });
+    expect(round.map((i) => i.id)).toEqual(['i4', 'i3', 'i1']);
+  });
+
+  it('no fill while anything is due or new, and none without fillUpTo', () => {
+    const s = states([['i1', later(1, 1)], ['i2', later(1, 1)], ['i3', later(1, 1)]]);
+    expect(pickRound({ skill: 'say', topicId: 'food', items, states: s, mine: new Set(), now, size: 10, fillUpTo: 2 }).map((i) => i.id)).toEqual(['i4']);
+    const all = states(items.map((i): [string, ItemStates] => [i.id, later(1, 1)]));
+    expect(pickRound({ skill: 'say', topicId: 'food', items, states: all, mine: new Set(), now, size: 10 })).toEqual([]);
+  });
+
+  it('fills at most size', () => {
+    const all = states(items.map((i): [string, ItemStates] => [i.id, later(1, 1)]));
+    expect(pickRound({ skill: 'say', topicId: 'food', items, states: all, mine: new Set(), now, size: 2, fillUpTo: 2 })).toHaveLength(2);
+  });
+});
+
 describe('pickRound (size)', () => {
   it('rejects a size that is not a non-negative integer', () => {
     const base = { skill: 'hear' as const, topicId: 'food', items: [t(1)], states: new Map(), mine: new Set<string>(), now };

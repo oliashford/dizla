@@ -346,15 +346,39 @@ describe('Speak card', () => {
     expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 3, due: expect.any(Number) });
   });
 
-  it('a correct take before the card is due keeps its level and due date (Ruling 35)', async () => {
-    const due = Date.now() + 2 * DAY_MS;
-    await saveGrade(db, CONTA.id, 'say', { level: 2, due }, { at: 1, correct: true });
+  it('Ruling 50: a correct take before due at say level <= 2 advances (Speak verifies)', async () => {
+    await saveGrade(db, CONTA.id, 'say', { level: 2, due: Date.now() + 2 * DAY_MS }, { at: 1, correct: true });
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
     await take(RIGHT);
     await tap('Next');
     await screen.findByText('Done: 1 of 1 said right');
-    expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 2, due });
+    expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 3, due: expect.any(Number) });
+  });
+
+  it('Ruling 50: a topic round with nothing due or new deals the words at say level <= 2', async () => {
+    const later = Date.now() + 2 * DAY_MS;
+    const rows = RESTAURANT.map((i, n) => ({ i, n, level: (n === 0 ? 3 : n % 3 === 0 ? 1 : 2) as 1 | 2 | 3 }));
+    for (const { i, n, level } of rows) await saveGrade(db, i.id, 'say', { level, due: later + n }, { at: 1, correct: true });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    const want = rows
+      .filter((r) => r.level <= 2)
+      .sort((a, b) => a.level - b.level || a.n - b.n)
+      .slice(0, 10)
+      .map((r) => r.i.id);
+    expect(await screen.findByText(/^At the restaurant · card 1 of /)).toBeTruthy();
+    expect((await savedRound()).itemIds).toEqual(want);
+  });
+
+  it('a correct take before the card is due keeps its level and due date above say level 2 (Ruling 35)', async () => {
+    const due = Date.now() + 2 * DAY_MS;
+    await saveGrade(db, CONTA.id, 'say', { level: 3, due }, { at: 1, correct: true });
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await take(RIGHT);
+    await tap('Next');
+    await screen.findByText('Done: 1 of 1 said right');
+    expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 3, due });
   });
 
   it('a first mistake says try again and records nothing; the second shows and plays the answer, then grades wrong with what was heard', async () => {
