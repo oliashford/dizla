@@ -17,7 +17,7 @@ import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { heardNothing, openCheck, withTranscript } from '../../src/learn/open';
 import { pickRound } from '../../src/learn/round';
 import { grade } from '../../src/learn/schedule';
-import type { Item, ItemStates } from '../../src/learn/types';
+import type { Item, ItemStates, SkillState } from '../../src/learn/types';
 import { verdict, type Verdict } from '../../src/learn/verdict';
 import type { Round } from '../../src/state/round';
 import {
@@ -35,7 +35,7 @@ import {
 } from '../../src/ui/exercise';
 import { HearIt } from '../../src/ui/HearIt';
 import { NoVoice } from '../../src/ui/NoVoice';
-import { isKnownCard, useRound, type Params } from '../../src/ui/useRound';
+import { isKnownCard, useRound, type Answer, type Params } from '../../src/ui/useRound';
 import { bestPtVoice } from '../../src/voice/voice';
 
 const ITEM_BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
@@ -157,17 +157,38 @@ export default function Speak() {
   const { mic, ask } = useMicPermission();
   const [modelReady, setModelReady] = useState(false);
   const onModelReady = useCallback(() => setModelReady(true), []);
+  /** A take left behind that couldn't be deleted. */
+  const [leftover, setLeftover] = useState<string | null>(null);
 
-  if (mic.kind === 'checking') return <View style={styles.screen} />;
-  if (mic.kind !== 'granted') return <MicScreen mic={mic} ask={ask} />;
-  if (!modelReady) {
-    return (
+  // A take left behind (the app was killed mid-take) is deleted as soon as Speak opens, before
+  // any gate, so a denied mic or an unloaded model can't leave it in the cache.
+  useEffect(() => {
+    try {
+      deleteTake();
+    } catch (e) {
+      setLeftover(messageOf(e));
+    }
+  }, []);
+
+  let body: React.ReactNode;
+  if (mic.kind === 'checking') body = <View style={styles.screen} />;
+  else if (mic.kind !== 'granted') body = <MicScreen mic={mic} ask={ask} />;
+  else if (!modelReady) {
+    body = (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
         <ModelPanel onReady={onModelReady} />
       </ScrollView>
     );
-  }
-  return <SpeakRound />;
+  } else body = <SpeakRound />;
+  if (leftover === null) return body;
+  return (
+    <View style={styles.screen}>
+      <Text style={[styles.error, own.banner]} accessibilityLiveRegion="polite">
+        {leftover}
+      </Text>
+      {body}
+    </View>
+  );
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -176,13 +197,16 @@ export default function Speak() {
 /**
  * The card on screen. `misses`: clear mistakes so far (the second shows the answer). `note`: what
  * the last take came to when it didn't end the card. `result`: the card's outcome, shown with
- * Next, which saves it.
+ * Next (which saves it, unless it was saved when shown).
  */
 type Face = {
   misses: number;
   note: null | 'mistake' | 'unsure' | 'other' | 'short' | { error: string };
-  /** `heard`: what was heard; null for I don't know (Ruling 42). */
-  result: null | { correct: boolean; heard: string | null };
+  /**
+   * `heard`: what was heard; null for I don't know (Ruling 42). `saved`: the attempt is in the
+   * database already (a shown answer is saved at once, Ruling 44), so Next only moves on.
+   */
+  result: null | { correct: boolean; heard: string | null; saved: boolean };
 };
 
 const BLANK: Face = { misses: 0, note: null, result: null };
@@ -259,8 +283,18 @@ function outcomeOf(v: Call): (f: Face) => Face {
   if (v.kind === 'unsure') return (f) => ({ ...f, note: 'unsure' });
   if (v.kind === 'other') return (f) => ({ ...f, note: 'other' });
   const heard = v.heard as string;
-  if (v.kind === 'correct') return (f) => ({ ...f, note: null, result: { correct: true, heard } });
-  return (f) => (f.misses >= 1 ? { ...f, note: null, result: { correct: false, heard } } : { ...f, misses: f.misses + 1, note: 'mistake' });
+  if (v.kind === 'correct') return (f) => ({ ...f, note: null, result: { correct: true, heard, saved: false } });
+  return (f) =>
+    f.misses >= 1 ? { ...f, note: null, result: { correct: false, heard, saved: false } } : { ...f, misses: f.misses + 1, note: 'mistake' };
+}
+
+/** What saving a result writes: say graded, the attempt with what was heard, a heard variant as the last mistake. */
+function gradeOf(r: { correct: boolean; heard: string | null }): (now: number, previous: SkillState | undefined) => Answer {
+  return (now, previous) => {
+    const state = grade(previous, r.correct, now);
+    if (!r.correct && r.heard !== null) state.lastWrong = r.heard;
+    return { state, attempt: { correct: r.correct, heard: r.heard } };
+  };
 }
 
 type Phase = 'idle' | 'starting' | 'recording' | 'scoring';
@@ -278,18 +312,20 @@ const NOTE_TEXT = {
  * deleted, whatever the outcome.
  * - Correct: "Right" and the Portuguese; Next saves say correct (uncapped; Ruling 35 applies).
  * - First mistake: "Not quite, try again"; nothing saved yet.
- * - Second mistake: the answer is shown and spoken; Next saves say wrong, with the variant heard
- *   as the attempt's `heard` and the last mistake (the entry's 'you said "…"').
+ * - Second mistake: the answer is shown and spoken, and say is saved wrong at once (Ruling 44),
+ *   with the variant heard as the attempt's `heard` and the last mistake (the entry's
+ *   'you said "…"'); Next only moves on.
  * - Unclear (nothing transcribed, or no clear winner), something else (Ruling 46), too short, or
  *   any failure: says so; nothing saved, and it isn't a miss.
- * - I don't know (Ruling 42; not while a take runs): the answer is shown and spoken; Next saves
- *   say wrong with nothing heard and no last mistake.
+ * - I don't know (Ruling 42; not while a take runs): the answer is shown and spoken, and say is
+ *   saved wrong at once with nothing heard and no last mistake.
+ * - Leaving or the app going to the background mid-take abandons it (stopped, deleted, ungraded).
  * One attempt row per card. Rounds, resume and the end are as in Vocab and Listen (useRound).
  */
 function SpeakRound() {
   const params = useLocalSearchParams<Params>();
   const { stream } = useAudioStream({ sampleRate: 16000, channels: 1, encoding: 'int16' });
-  const { session, tappedCard, cardNow, setFace, save } = useRound<Face>({
+  const { session, tappedCard, cardNow, setFace, save, advance } = useRound<Face>({
     activity: 'speak',
     name: 'Speak',
     params,
@@ -317,15 +353,6 @@ function SpeakRound() {
   /** A recording that couldn't be stopped or deleted: shown until the next take. */
   const [takeProblem, setTakeProblem] = useState<string | null>(null);
 
-  // A take left behind (the app was killed mid-take) is deleted on opening.
-  useEffect(() => {
-    try {
-      deleteTake();
-    } catch (e) {
-      setTakeProblem(messageOf(e));
-    }
-  }, []);
-
   /** Updates the card the take was for, if it is still on screen. */
   const update = useCallback(
     (cardId: string, startedAt: number, change: (f: Face) => Face) => {
@@ -352,6 +379,24 @@ function SpeakRound() {
     return problems.length > 0 ? problems.join(' ') : null;
   }, []);
 
+  /**
+   * Ends the take in progress, if any, without grading it. Starting or recording: stopped and
+   * deleted now. Being scored: finish() still deletes it, but its result is dropped (the stale
+   * take number), so nothing is graded after leaving.
+   */
+  const abandon = useCallback(
+    (why: string) => {
+      const p = phaseRef.current;
+      if (p === 'idle') return;
+      takeNo.current += 1;
+      if (p === 'scoring') return; // finish() owns the file and the phase until it ends
+      const problem = discard();
+      if (problem !== null) console.warn(`[dizla] ending a take on ${why}: ${problem}`);
+      setPhase('idle');
+    },
+    [discard, setPhase],
+  );
+
   // Leaving the screen (blur or unmount) ends a take in progress without scoring it; the voice is
   // checked again on each visit (it may have been installed meanwhile).
   useFocusEffect(
@@ -363,14 +408,33 @@ function SpeakRound() {
       );
       return () => {
         live = false;
-        const p = phaseRef.current;
-        if (p !== 'starting' && p !== 'recording') return;
-        takeNo.current += 1;
-        const problem = discard();
-        if (problem !== null) console.warn(`[dizla] ending a take on leaving Speak: ${problem}`);
-        setPhase('idle');
+        abandon('leaving Speak');
       };
-    }, [discard, setPhase]),
+    }, [abandon]),
+  );
+
+  // The app going to the background (or inactive) ends a take in progress the same way.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'background' || state === 'inactive') abandon('the app going to the background');
+    });
+    return () => sub.remove();
+  }, [abandon]);
+
+  /**
+   * A shown answer (second miss, I don't know) is saved at once (Ruling 44): leaving can't erase
+   * a miss the learner has seen the answer for. The card stays, with Next to move on. A failed
+   * save leaves `saved` false and the problem shown, and Next retries it.
+   */
+  const saveShown = useCallback(
+    async (cardId: string, startedAt: number) => {
+      const s = cardNow();
+      if (s === null || s.remaining[0] !== cardId || s.round.startedAt !== startedAt) return;
+      const r = s.face.result;
+      if (r === null || r.correct || r.saved) return;
+      await save(s, gradeOf(r), { stay: { ...s.face, result: { ...r, saved: true } } });
+    },
+    [cardNow, save],
   );
 
   const finish = useCallback(
@@ -389,19 +453,21 @@ function SpeakRound() {
       } finally {
         // Whatever happened, the recording goes.
         const problem = discard();
+        // finish() owns the phase from 'scoring' until here, abandoned or not.
+        setPhase('idle');
         if (takeNo.current === t) {
           if (change !== null) {
             const c = change;
             update(cardId, startedAt, c);
+            void saveShown(cardId, startedAt);
           }
           setTakeProblem(problem);
-          setPhase('idle');
         } else if (problem !== null) {
           console.warn(`[dizla] ending an abandoned take: ${problem}`);
         }
       }
     },
-    [discard, setPhase, update],
+    [discard, setPhase, update, saveShown],
   );
 
   const onPressIn = () => {
@@ -445,7 +511,8 @@ function SpeakRound() {
   const dontKnow = () => {
     const s = tappedCard();
     if (s === null || s.face.result !== null || phaseRef.current !== 'idle') return;
-    setFace(s, { ...s.face, note: null, result: { correct: false, heard: null } });
+    setFace(s, { ...s.face, note: null, result: { correct: false, heard: null, saved: false } });
+    void saveShown(s.remaining[0], s.round.startedAt);
   };
 
   const onPressOut = () => {
@@ -456,15 +523,12 @@ function SpeakRound() {
     else if (phaseRef.current === 'recording') void finish(takeNo.current, item, s.remaining[0], s.round.startedAt);
   };
 
+  /** Moves on: a result already saved is not saved again (one attempt row per card). */
   const next = async () => {
     const s = tappedCard();
     if (s === null || s.face.result === null) return;
-    const { correct, heard } = s.face.result;
-    await save(s, (now, previous) => {
-      const state = grade(previous, correct, now);
-      if (!correct && heard !== null) state.lastWrong = heard;
-      return { state, attempt: { correct, heard } };
-    });
+    if (s.face.result.saved) await advance(s);
+    else await save(s, gradeOf(s.face.result));
   };
 
   if (session.kind === 'loading') return <View style={styles.screen} />;
@@ -551,6 +615,7 @@ function SpeakRound() {
 }
 
 const own = StyleSheet.create({
+  banner: { marginHorizontal: 16 },
   note: { fontSize: 16, color: '#7a4b00', marginTop: 14 },
   hold: { paddingVertical: 28, borderRadius: 12, backgroundColor: '#2d6cdf', alignItems: 'center', marginTop: 18 },
   holdOn: { backgroundColor: '#d62828' },

@@ -244,13 +244,49 @@ export function useRound<F>(opts: RoundOptions<F>) {
   );
 
   /**
+   * After the card on screen is saved (`s.states` already updated): the next card, or the round's
+   * end with its numbers. `db` is the learner database if already open.
+   */
+  const moveOn = useCallback(
+    async (s: Card<F>, db: SQLiteDatabase | null) => {
+      const remaining = s.remaining.slice(1);
+      if (remaining.length > 0) {
+        setSession({ ...s, remaining, face: optsRef.current.blankFace, note: null, problem: null });
+        return;
+      }
+      try {
+        const learner = db ?? (await openLearner());
+        // Each card counts by answers in its own skill (Ruling 34).
+        const skillOf = new Map(s.round.itemIds.map((cardId, i) => [cardId, s.skills[i]]));
+        const answers = (await attemptsSince(learner, activityInfo(s.round.activity).skills, s.round.itemIds, s.round.startedAt)).filter(
+          (a) => skillOf.get(a.itemId) === a.skill,
+        );
+        const { known, answered } = tallyRound(s.round.itemIds, answers);
+        await clearRound(learner);
+        setSession({ kind: 'done', key: s.key, round: s.round, known, answered });
+      } catch (e) {
+        setSession({
+          kind: 'message',
+          key: s.key,
+          text: `Your answers are saved, but the round couldn't be closed: ${dbErrorText(e)}`,
+          actions: [toActivities],
+          error: true,
+        });
+      }
+    },
+    [setSession],
+  );
+
+  /**
    * Saves the answer to the card on screen (attempt + new state, at once, so the round can be
    * resumed from any card), then moves to the next card or closes the round. The card is in Mine
    * before it is graded; a failure leaves the card on screen with the problem shown.
    * `answer(now, previous)` gives what to save, from the time and the card skill's state.
+   * `then.stay` (Speak, Ruling 44): once saved, keep the card on screen showing this face instead
+   * of moving on; `advance` moves on later without saving again.
    */
   const save = useCallback(
-    async (s: Card<F>, answer: (now: number, previous: SkillState | undefined) => Answer) => {
+    async (s: Card<F>, answer: (now: number, previous: SkillState | undefined) => Answer, then?: { stay: F }) => {
       if (busy.current) return;
       busy.current = true;
       try {
@@ -276,37 +312,33 @@ export function useRound<F>(opts: RoundOptions<F>) {
           return;
         }
         const states = new Map(s.states).set(id, { ...s.states.get(id), [skill]: state });
-        const remaining = s.remaining.slice(1);
-        if (remaining.length > 0) {
-          setSession({ ...s, remaining, states, face: optsRef.current.blankFace, note: null, problem: null });
+        if (then !== undefined) {
+          setSession({ ...s, states, face: then.stay, problem: null });
           return;
         }
-        try {
-          // Each card counts by answers in its own skill (Ruling 34).
-          const skillOf = new Map(s.round.itemIds.map((cardId, i) => [cardId, s.skills[i]]));
-          const answers = (await attemptsSince(db, activityInfo(s.round.activity).skills, s.round.itemIds, s.round.startedAt)).filter(
-            (a) => skillOf.get(a.itemId) === a.skill,
-          );
-          const { known, answered } = tallyRound(s.round.itemIds, answers);
-          await clearRound(db);
-          setSession({ kind: 'done', key: s.key, round: s.round, known, answered });
-        } catch (e) {
-          setSession({
-            kind: 'message',
-            key: s.key,
-            text: `Your answers are saved, but the round couldn't be closed: ${dbErrorText(e)}`,
-            actions: [toActivities],
-            error: true,
-          });
-        }
+        await moveOn({ ...s, states }, db);
       } finally {
         busy.current = false;
       }
     },
-    [ensureMet, setSession],
+    [ensureMet, setSession, moveOn],
   );
 
-  return { session, tappedCard, cardNow, setFace, save };
+  /** Moves on from a card already saved with `save(…, { stay })`, saving nothing. */
+  const advance = useCallback(
+    async (s: Card<F>) => {
+      if (busy.current) return;
+      busy.current = true;
+      try {
+        await moveOn(s, null);
+      } finally {
+        busy.current = false;
+      }
+    },
+    [moveOn],
+  );
+
+  return { session, tappedCard, cardNow, setFace, save, advance };
 }
 
 /** Whether this version has a card with this id (for CardHeading). */

@@ -1,5 +1,5 @@
 import { act, fireEvent, renderRouter, screen, testRouter, waitFor, within } from 'expo-router/testing-library';
-import { Linking } from 'react-native';
+import { AppState, Linking } from 'react-native';
 
 import RootLayout from '../../app/_layout';
 import Home from '../../app/index';
@@ -350,7 +350,8 @@ describe('Speak card', () => {
     expect(await card().findByText(displayPt(CONTA))).toBeTruthy();
     expect(card().getByText('You said "o conta"')).toBeTruthy();
     await waitFor(() => spoke('a conta'));
-    expect(attemptCount()).toBe(0);
+    // Saved as soon as the answer is shown (Ruling 44); Next only moves on.
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 0, heard: 'o conta' }]);
     expect(screen.queryByLabelText(HOLD)).toBeNull();
 
     await tap('Next');
@@ -538,7 +539,8 @@ describe("I don't know (Ruling 42)", () => {
     expect(card().queryByText(/^You said/)).toBeNull();
     await waitFor(() => spoke('a conta'));
     expect(screen.queryByLabelText(HOLD)).toBeNull();
-    expect(attemptCount()).toBe(1);
+    // Saved as soon as the answer is shown (Ruling 44).
+    expect(attemptCount()).toBe(2);
     await tap('Next');
     expect(await screen.findByText('Done: 0 of 1 said right')).toBeTruthy();
     expect(attempts()).toEqual([
@@ -595,9 +597,10 @@ describe('One attempt per card', () => {
     await take(WRONG);
     await take(WRONG);
     await card().findByText('You said "o conta"');
+    expect(attemptCount()).toBe(1);
     // A tap landing as Next appears (the second half of a double tap) is ignored.
     await act(async () => fireEvent.press(screen.getByText('Next')));
-    expect(attemptCount()).toBe(0);
+    expect(screen.getByText('At the restaurant · card 1 of 2')).toBeTruthy();
     await tap('Next');
     await screen.findByText('At the restaurant · card 2 of 2');
     // a ementa: candidates ['a ementa', 'o ementa'].
@@ -799,5 +802,120 @@ describe('Open competitor (Ruling 46)', () => {
     expect(mockHearingModule.score).not.toHaveBeenCalled();
     expect(attemptCount()).toBe(0);
     expect(mockFiles.size).toBe(0);
+  });
+});
+
+describe('Fix round 1', () => {
+  it('the app going to the background mid-take abandons it: stopped, deleted, nothing scored or saved', async () => {
+    // Replaced by hand, not spied: jest-expo's AppState.addEventListener is itself a jest.fn,
+    // which mockRestore would leave returning undefined for later tests.
+    const handlers: ((s: string) => void)[] = [];
+    const original = AppState.addEventListener;
+    AppState.addEventListener = ((_type: string, fn: (s: string) => void) => {
+      handlers.push(fn);
+      return { remove: () => handlers.splice(handlers.indexOf(fn), 1) };
+    }) as unknown as typeof AppState.addEventListener;
+    try {
+      await resumeWith([CONTA.id]);
+      await screen.findByText('At the restaurant · card 1 of 1');
+      await tick();
+      await pressIn();
+      expect(mockFiles.size).toBe(1);
+      await act(async () => handlers.forEach((h) => h('background')));
+      expect(mockStream.isStreaming).toBe(false);
+      expect(mockFiles.size).toBe(0);
+      mockHearing.next = RIGHT;
+      await pressOut();
+      await tick(0);
+      expect(mockHearingModule.score).not.toHaveBeenCalled();
+      expect(mockStream.stopFileRecordingAsync).not.toHaveBeenCalled();
+      expect(attemptCount()).toBe(0);
+      expect(card().queryByText('Right')).toBeNull();
+      // A new take works.
+      await take(RIGHT);
+      expect(await card().findByText('Right')).toBeTruthy();
+    } finally {
+      AppState.addEventListener = original;
+    }
+  });
+
+  it('deletes a take left in the cache when Speak opens, even when the mic is denied', async () => {
+    mockFiles.add('file:///cache/speak-take.wav');
+    (requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue(DENIED);
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await screen.findByText(/^Speak needs the microphone/);
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('deletes a leftover take when the model panel is shown', async () => {
+    mockFiles.add('file:///cache/speak-take.wav');
+    mockHearing.status = { ...mockHearing.status, loaded: false };
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await screen.findByText('The speech model is on this phone. Load it to start speaking.');
+    expect(mockFiles.size).toBe(0);
+  });
+
+  it('leaving once the answer is shown keeps the miss (Ruling 44), and resume skips that card', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await screen.findByText('At the restaurant · card 1 of 10');
+    await tap("I don't know");
+    await card().findByText(displayPt(TEN[0]));
+    await testRouter.navigate('/activities');
+    expect(attempts()).toEqual([{ item_id: TEN[0].id, skill: 'say', correct: 0, heard: null }]);
+    await testRouter.navigate('/exercise/speak?topic=restaurant&resume=1');
+    expect(await screen.findByText('At the restaurant · card 2 of 10')).toBeTruthy();
+    expect(attemptCount()).toBe(1);
+  });
+
+  it('the miss count starts again on the next card', async () => {
+    await resumeWith([CONTA.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await take(WRONG);
+    await card().findByText('Not quite, try again');
+    await take(RIGHT);
+    await tap('Next');
+    await screen.findByText('At the restaurant · card 2 of 2');
+    await take(WRONG);
+    expect(await card().findByText('Not quite, try again')).toBeTruthy();
+    expect(card().queryByText(displayPt(EMENTA))).toBeNull();
+  });
+
+  it('the miss count starts again on resume', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await screen.findByText('At the restaurant · card 1 of 10');
+    // TEN[0] is a ementa: candidates ['a ementa', 'o ementa'].
+    await take(WRONG);
+    await card().findByText('Not quite, try again');
+    await testRouter.navigate('/activities');
+    await testRouter.navigate('/exercise/speak?topic=restaurant&resume=1');
+    await screen.findByText('At the restaurant · card 1 of 10');
+    expect(card().queryByText('Not quite, try again')).toBeNull();
+    await take(WRONG);
+    expect(await card().findByText('Not quite, try again')).toBeTruthy();
+    expect(card().queryByText(displayPt(TEN[0]))).toBeNull();
+    expect(attemptCount()).toBe(0);
+  });
+
+  it('leaving while a take is being scored deletes it and grades nothing', async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await take(WRONG);
+    await card().findByText('Not quite, try again');
+    let finishScore: () => void = () => {};
+    mockHearingModule.score.mockImplementationOnce(
+      (_uri: string, _cands: string[]) =>
+        new Promise((resolve) => {
+          finishScore = () => resolve({ scores: WRONG, encodeMs: 1, scoreMs: 1, audioSec: 1, rssMb: 1, peakRssMb: 1 });
+        }),
+    );
+    await tick();
+    await pressIn();
+    await pressOut();
+    await tick(0);
+    expect(mockHearingModule.score).toHaveBeenCalledTimes(2);
+    await testRouter.navigate('/activities');
+    await act(async () => finishScore());
+    expect(mockFiles.size).toBe(0);
+    expect(attemptCount()).toBe(0);
   });
 });
