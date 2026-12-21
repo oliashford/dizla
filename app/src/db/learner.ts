@@ -10,7 +10,16 @@ export const KV_CURRENT_TOPIC = 'currentTopic';
 /** The current round, as JSON (written by state/round.ts). */
 export const KV_ROUND = 'round';
 
-const SCHEMA_VERSION = 1;
+/** learner.db's PRAGMA user_version. A backup must be at or below it to be restored. */
+export const SCHEMA_VERSION = 1;
+
+/** Every learner table and its columns: what a restored backup must have (src/data/backup.ts). */
+export const LEARNER_COLUMNS: Readonly<Record<string, readonly string[]>> = {
+  mine: ['item_id', 'met_at'],
+  skill: ['item_id', 'skill', 'level', 'due', 'last_wrong'],
+  attempt: ['id', 'item_id', 'skill', 'at', 'correct', 'heard'],
+  kv: ['key', 'value'],
+};
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS mine (
@@ -158,4 +167,8 @@ export async function getKv(db: SQLiteDatabase, key: string): Promise<string | n
 
 export async function setKv(db: SQLiteDatabase, key: string, value: string): Promise<void> {
   await db.runAsync('INSERT INTO kv (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', key, value);
+}
+
+export async function deleteKv(db: SQLiteDatabase, key: string): Promise<void> {
+  await db.runAsync('DELETE FROM kv WHERE key = ?', key);
 }

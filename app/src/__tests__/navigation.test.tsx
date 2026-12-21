@@ -6,11 +6,22 @@ import Home from '../../app/index';
 import Activities from '../../app/activities/index';
 import Topics from '../../app/topics/index';
 import Library from '../../app/library/index';
+import { nodeDb } from '../db/__fixtures__/nodeDb';
+import { initLearner, openLearner } from '../db/learner';
 
 // The real layout declares HIDDEN_ROUTES with href: null; add a test-only one.
 jest.mock('../navigation', () => ({ HIDDEN_ROUTES: ['hidden'] }));
 // The layout's dev-only dictionary check needs the native database; not under test here.
 jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
+// The screens read the learner db: an empty in-memory one.
+jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
+jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), openLearner: jest.fn() }));
+
+beforeEach(async () => {
+  const db = nodeDb();
+  await initLearner(db);
+  (openLearner as jest.Mock).mockResolvedValue(db);
+});
 
 /** Stands in for a non-tab screen (e.g. a word entry or an exercise) reached from a tab. */
 function Hidden() {
@@ -41,7 +52,7 @@ describe('navigation', () => {
   it('opens on Home with exactly the three tabs visible and none lit', async () => {
     await renderRouter(routes);
     expect(screen).toHavePathname('/');
-    expect(screen.getByText("Home (Continue) isn't built yet.")).toBeTruthy();
+    expect(await screen.findByText('Olá')).toBeTruthy();
 
     const tabs = tabLabels();
     expect(tabs.map((t) => t.label)).toEqual(['Activities', 'Topics', 'Library']);

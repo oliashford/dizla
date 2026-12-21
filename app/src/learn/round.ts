@@ -52,6 +52,6 @@ export function pickRound(opts: PickRoundOptions): Item[] {
 export type SavedRound = { skill: Skill; topicId: string; itemIds: string[] };
 
 /** The ids still to play in a saved round: its cards minus those already answered, in order. */
-export function resumeRound(saved: SavedRound, answeredIds: Set<string>): string[] {
+export function resumeRound(saved: Pick<SavedRound, 'itemIds'>, answeredIds: Set<string>): string[] {
   return saved.itemIds.filter((id) => !answeredIds.has(id));
 }
