@@ -1,10 +1,32 @@
-import { OPEN_MARGIN, SPEAK_MARGIN } from '../../config';
-import { heardNothing, openCheck, withTranscript } from '../open';
+import { OPEN_DISSIMILAR, OPEN_MARGIN, SPEAK_MARGIN } from '../../config';
+import { dissimilarity, heardNothing, levenshtein, openCheck, plain, squash, withTranscript } from '../open';
 import { verdict } from '../verdict';
 
-// Device numbers from the Pixel, 21 Dec (Ruling 46).
 const TALHO = ['o talho', 'a talho'];
 const CONTA = ['a conta', 'o conta'];
+const JANTAR = ['eu estou a fazer o jantar agora'];
+
+/** openCheck with the config's margins. */
+const check = (t: string, cands: string[], scores: number[], tScore: number | null) =>
+  openCheck(t, cands, scores, tScore, OPEN_MARGIN, OPEN_DISSIMILAR);
+
+describe('plain, squash, levenshtein', () => {
+  it('plain folds accents and case and drops punctuation', () => {
+    expect(plain('O Pão, por favor!')).toBe('o pao por favor');
+    expect(plain('Io ești tu')).toBe('io esti tu');
+  });
+
+  it('squash also drops spaces', () => {
+    expect(squash('A talho.')).toBe('atalho');
+    expect(squash('Atalho')).toBe('atalho');
+  });
+
+  it('levenshtein counts edits', () => {
+    expect(levenshtein('', '')).toBe(0);
+    expect(levenshtein('abc', '')).toBe(3);
+    expect(levenshtein('kitten', 'sitting')).toBe(3);
+  });
+});
 
 describe('heardNothing', () => {
   it('empty, blank or punctuation-only transcripts are nothing', () => {
@@ -16,14 +38,18 @@ describe('heardNothing', () => {
 });
 
 describe('withTranscript', () => {
-  it('adds the transcript as the last entry', () => {
-    expect(withTranscript(TALHO, 'skibbedy bibbedy bibbedy')).toEqual([...TALHO, 'skibbedy bibbedy bibbedy']);
+  it('adds the normalised transcript as the last entry (no capitals or punctuation to penalise)', () => {
+    expect(withTranscript(TALHO, 'Skibbedy, bibbedy bibbedy!')).toEqual([...TALHO, 'skibbedy bibbedy bibbedy']);
   });
 
-  it('does not add a transcript that folds equal to a candidate (case, accents, punctuation)', () => {
-    expect(withTranscript(CONTA, 'A conta.')).toEqual(CONTA);
-    expect(withTranscript(CONTA, 'O CONTA')).toEqual(CONTA);
+  it('"O talho." is the target: nothing added', () => {
+    expect(withTranscript(TALHO, 'O talho.')).toEqual(TALHO);
     expect(withTranscript(['o pão'], 'O pao!')).toEqual(['o pão']);
+  });
+
+  it('"Atalho" equals the variant "a talho" with spaces ignored: nothing added, verdict decides', () => {
+    expect(withTranscript(TALHO, 'Atalho')).toEqual(TALHO);
+    expect(verdict([-30, -12], SPEAK_MARGIN, TALHO)).toEqual({ kind: 'mistake', heard: 'a talho' });
   });
 
   it('throws on an empty transcript', () => {
@@ -37,43 +63,65 @@ describe('withTranscript', () => {
   });
 });
 
-describe('openCheck', () => {
-  it('silence: an empty transcript is unsure (empty), whatever the closed scores say', () => {
-    expect(openCheck('', [-28.07, -27.8], null, OPEN_MARGIN)).toEqual({ kind: 'empty' });
-  });
-
-  it('nonsense whose transcript fits far better than any candidate is other', () => {
-    // "skibbedy bibbedy bibbedy" for o talho: the closed set alone called it correct.
-    expect(verdict([-33.4, -36.5], SPEAK_MARGIN, TALHO).kind).toBe('correct');
-    const r = openCheck('skibbedy bibbedy bibbedy', [-33.4, -36.5], -9.4, OPEN_MARGIN);
-    expect(r.kind).toBe('other');
-    expect(r.kind === 'other' && r.openGap).toBeCloseTo(24, 5);
-  });
-
-  it('a clear take whose transcript is the target adds nothing: closed, verdict as before', () => {
-    const texts = withTranscript(CONTA, 'A conta');
-    expect(texts).toEqual(CONTA);
-    expect(openCheck('A conta', [-16, -24], null, OPEN_MARGIN)).toEqual({ kind: 'closed', openGap: null });
-    expect(verdict([-16, -24], SPEAK_MARGIN, CONTA).kind).toBe('correct');
-  });
-
-  it('a transcript a little off the target (an ASR slip) stays closed', () => {
-    expect(openCheck('a contra', [-18.5, -26], -17, OPEN_MARGIN)).toEqual({ kind: 'closed', openGap: 1.5 });
-    expect(openCheck('a contra', [-18.5, -26], -30, OPEN_MARGIN)).toEqual({ kind: 'closed', openGap: -11.5 });
-  });
-
-  it('a gap exactly at the margin stays closed', () => {
-    expect(openCheck('x', [-10, -20], -10 + OPEN_MARGIN, OPEN_MARGIN)).toEqual({ kind: 'closed', openGap: OPEN_MARGIN });
-  });
-
-  it('throws on bad input', () => {
-    expect(() => openCheck('x', [], -1, 4)).toThrow(/no candidate scores/);
-    expect(() => openCheck('x', [NaN], -1, 4)).toThrow(/not a finite number/);
-    expect(() => openCheck('x', [-1], -Infinity, 4)).toThrow(/not a finite number/);
-    expect(() => openCheck('x', [-1], -1, 0)).toThrow(/margin/);
+describe('dissimilarity', () => {
+  it('edit distance over the longer length, to the closest candidate, spaces and punctuation ignored', () => {
+    expect(dissimilarity('Atalho', TALHO)).toBe(0);
+    expect(dissimilarity('a contra', CONTA)).toBeCloseTo(1 / 7, 5);
+    expect(dissimilarity('Io ești tu afaza o janta agora', JANTAR)).toBeLessThan(OPEN_DISSIMILAR);
+    expect(dissimilarity('skibbedy bibbedy bibbedy', TALHO)).toBeGreaterThan(OPEN_DISSIMILAR);
   });
 });
 
-it('OPEN_MARGIN is 4 (provisional, Ruling 46)', () => {
+describe('openCheck', () => {
+  it('silence: an empty transcript is empty (unsure), whatever the closed scores say', () => {
+    // Device numbers, Pixel 21 Dec: silence scored [-28.07, -27.80].
+    expect(check('', TALHO, [-28.07, -27.8], null)).toEqual({ kind: 'empty' });
+  });
+
+  it('nonsense: far better fit AND unlike every candidate -> other', () => {
+    // Device numbers for the closed set ([-33.4, -36.5]: alone, it calls this correct). The
+    // transcript's -9.4 is illustrative, not measured.
+    expect(verdict([-33.4, -36.5], SPEAK_MARGIN, TALHO).kind).toBe('correct');
+    const r = check('skibbedy bibbedy bibbedy', TALHO, [-33.4, -36.5], -9.4);
+    expect(r.kind).toBe('other');
+  });
+
+  it('accented but genuine speech: a big gap, yet close to the target -> closed (Ruling 47)', () => {
+    // The spike's transcript of a learner saying the target; a gap of 20 is in the 11–33 range seen.
+    const r = check('Io ești tu afaza o janta agora', JANTAR, [-60], -40);
+    expect(r.kind).toBe('closed');
+    expect(r.kind === 'closed' && r.openGap).toBe(20);
+  });
+
+  it('unlike every candidate but no better a fit -> closed', () => {
+    expect(check('skibbedy bibbedy bibbedy', TALHO, [-12, -30], -10).kind).toBe('closed');
+  });
+
+  it('a clear take whose transcript is the target adds nothing: closed, verdict as before', () => {
+    expect(withTranscript(CONTA, 'A conta')).toEqual(CONTA);
+    expect(check('A conta', CONTA, [-16, -24], null)).toEqual({ kind: 'closed', openGap: null, dissimilarity: 0 });
+  });
+
+  it('a gap exactly at the margin stays closed', () => {
+    expect(check('zzzzzzzz', CONTA, [-10, -20], -10 + OPEN_MARGIN).kind).toBe('closed');
+  });
+
+  it('reports openGap and dissimilarity', () => {
+    const r = check('a contra', CONTA, [-18.5, -26], -17);
+    expect(r).toEqual({ kind: 'closed', openGap: 1.5, dissimilarity: expect.closeTo(1 / 7, 5) });
+  });
+
+  it('throws on bad input', () => {
+    expect(() => openCheck('x', ['a'], [], -1, 4, 0.5)).toThrow(/no candidate scores/);
+    expect(() => openCheck('x', ['a'], [NaN], -1, 4, 0.5)).toThrow(/not a finite number/);
+    expect(() => openCheck('x', ['a'], [-1], -Infinity, 4, 0.5)).toThrow(/not a finite number/);
+    expect(() => openCheck('x', ['a'], [-1], -1, 0, 0.5)).toThrow(/margin/);
+    expect(() => openCheck('x', ['a'], [-1], -1, 4, 1.5)).toThrow(/dissimilar/);
+    expect(() => openCheck('x', ['a', 'b'], [-1], -1, 4, 0.5)).toThrow(/line up/);
+  });
+});
+
+it('OPEN_MARGIN is 4 and OPEN_DISSIMILAR 0.5 (provisional, Rulings 46–47)', () => {
   expect(OPEN_MARGIN).toBe(4);
+  expect(OPEN_DISSIMILAR).toBe(0.5);
 });

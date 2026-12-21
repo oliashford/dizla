@@ -748,8 +748,8 @@ describe('Errors', () => {
 });
 
 describe('Open competitor (Ruling 46)', () => {
-  it('transcribes first, then scores the transcript with the candidates in one call', async () => {
-    mockHearing.transcript = 'a contra';
+  it('transcribes first, then scores the normalised transcript with the candidates in one call', async () => {
+    mockHearing.transcript = 'A contra!';
     mockHearing.transcriptScore = -20;
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
@@ -760,7 +760,14 @@ describe('Open competitor (Ruling 46)', () => {
     expect(mockHearingModule.score).toHaveBeenCalledWith(expect.any(String), ['a conta', 'o conta', 'a contra']);
     expect(mockHearingModule.transcribe.mock.invocationCallOrder[0]).toBeLessThan(mockHearingModule.score.mock.invocationCallOrder[0]);
     const logged = log.mock.calls.filter((c) => c[0] === '[dizla] speak').map((c) => c[1]);
-    expect(logged).toEqual([expect.objectContaining({ transcript: 'a contra', transcriptScore: -20, openGap: -19.5, scores: RIGHT, verdict: 'correct' })]);
+    expect(logged).toEqual([expect.objectContaining({
+        transcript: 'A contra!',
+        transcriptScore: -20,
+        openGap: -19.5,
+        dissimilarity: expect.closeTo(1 / 7, 5),
+        scores: RIGHT,
+        verdict: 'correct',
+      }),]);
   });
 
   it('nothing transcribed (silence): unsure, not scored, nothing recorded, file deleted', async () => {
@@ -775,7 +782,8 @@ describe('Open competitor (Ruling 46)', () => {
   });
 
   it('a transcript far better than any candidate: "That didn\'t sound like it", nothing recorded, not a miss', async () => {
-    // The Pixel's numbers: the closed set alone calls this a clear mistake / correct.
+    // The closed-set scores are the Pixel's (alone, they call this a clear mistake / correct);
+    // the transcript's -9.4 is illustrative, not measured.
     mockHearing.transcript = 'skibbedy bibbedy bibbedy';
     mockHearing.transcriptScore = -9.4;
     await resumeWith([CONTA.id]);

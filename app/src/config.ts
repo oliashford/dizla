@@ -28,3 +28,12 @@ export const ROUND_SIZE = 10;
  * PROVISIONAL: calibrate on device from the '[dizla] speak' log (openGap), then tune.
  */
 export const OPEN_MARGIN = 4;
+
+/**
+ * Open-competitor similarity (Ruling 47): "other" also needs the transcript to be this unlike
+ * the closest candidate (edit distance / longer length, spaces and punctuation ignored, 0–1).
+ * The gap alone can't separate nonsense from accented genuine speech: a transcript sits near the
+ * model's own best, so real takes show gaps of 11–33 too. PROVISIONAL: tune from the
+ * '[dizla] speak' log (dissimilarity) with OPEN_MARGIN.
+ */
+export const OPEN_DISSIMILAR = 0.5;

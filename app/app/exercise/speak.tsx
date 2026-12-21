@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { hearing } from '../../modules/voice-lab/src/HearingModule';
-import { OPEN_MARGIN, ROUND_SIZE, SPEAK_MARGIN } from '../../src/config';
+import { OPEN_DISSIMILAR, OPEN_MARGIN, ROUND_SIZE, SPEAK_MARGIN } from '../../src/config';
 import { ITEMS } from '../../src/content/packs';
 import { formsOf, lookupLemma, openDictionary } from '../../src/db/dictionary';
 import { getMine } from '../../src/db/learner';
@@ -246,9 +246,10 @@ type Call = Verdict | { kind: 'other'; heard: null };
 
 /**
  * Judges the take at `uri` for `item` (Ruling 46): transcribe it; nothing transcribed -> unsure,
- * unscored. Else score the candidates plus the transcript (unless it is one of them) in one call;
- * a transcript beating the best candidate by more than OPEN_MARGIN -> other; else verdict() on
- * the candidate scores. Logs the numbers for tuning in dev builds.
+ * unscored. Else score the candidates plus the normalised transcript (unless it squashes to one
+ * of them) in one call; a transcript beating the best candidate by more than OPEN_MARGIN and
+ * unlike every candidate (OPEN_DISSIMILAR, Ruling 47) -> other; else verdict() on the candidate
+ * scores. Logs the numbers for tuning in dev builds.
  */
 async function judge(item: Item, uri: string): Promise<Call> {
   const cands = await candidatesFor(item);
@@ -269,8 +270,8 @@ async function judge(item: Item, uri: string): Promise<Call> {
     Object.assign(info, { scores, margin: sorted.length > 1 ? sorted[0] - sorted[1] : null, transcriptScore });
     // verdict first: it names a bad score (NaN) best; the open check then may overrule it.
     const v = verdict(scores, SPEAK_MARGIN, cands);
-    const open = openCheck(transcript, scores, transcriptScore, OPEN_MARGIN);
-    info.openGap = open.kind === 'empty' ? null : open.openGap;
+    const open = openCheck(transcript, cands, scores, transcriptScore, OPEN_MARGIN, OPEN_DISSIMILAR);
+    if (open.kind !== 'empty') Object.assign(info, { openGap: open.openGap, dissimilarity: open.dissimilarity });
     call = open.kind === 'other' ? { kind: 'other', heard: null } : v;
     return call;
   } finally {
