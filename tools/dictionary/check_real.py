@@ -10,6 +10,11 @@ import sqlite3
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from build import POINTER_GLOSS  # noqa: E402  (one definition of "pointer gloss")
+
+MAX_POINTER_FIRST = 0.01  # at most 1% of lemmas may still show a pointer first
+
 
 class CheckFailed(Exception):
     pass
@@ -25,11 +30,17 @@ def nouns(conn: sqlite3.Connection, word: str) -> list[tuple[str | None, list[st
     return [(gender, json.loads(senses)) for gender, senses in rows]
 
 
-def check_noun(conn: sqlite3.Connection, word: str, gender: str, sense: str | None = None) -> None:
+def check_noun(conn: sqlite3.Connection, word: str, gender: str, sense: str | None = None, contains: str | None = None) -> None:
     rows = nouns(conn, word)
     check(bool(rows), f"{word}: no noun lemma")
-    matching = [r for r in rows if r[0] == gender and (sense is None or sense in r[1])]
-    want = f"gender {gender}" + (f" with sense {sense!r}" if sense else "")
+    matching = [
+        r for r in rows
+        if r[0] == gender
+        and (sense is None or sense in r[1])
+        and (contains is None or any(contains in s and not POINTER_GLOSS.match(s) for s in r[1]))
+    ]
+    want = f"gender {gender}" + (f" with sense {sense!r}" if sense else "") + (
+        f" with a non-pointer sense containing {contains!r}" if contains else "")
     check(bool(matching), f"{word}: no noun lemma with {want}; got {rows}")
 
 
@@ -40,7 +51,8 @@ def run(db_path: Path) -> int:
         check_noun(conn, "comboio", "m", "train")
         check_noun(conn, "ementa", "f")
         check_noun(conn, "conta", "f")
-        check_noun(conn, "golo", "m")
+        check_noun(conn, "golo", "m", contains="goal")
+        check_noun(conn, "contacto", "m", contains="contact")
 
         verbs = conn.execute("SELECT id FROM lemma WHERE word = 'jogar' AND pos = 'verb'").fetchall()
         check(bool(verbs), "jogar: no verb lemma")
@@ -50,8 +62,21 @@ def run(db_path: Path) -> int:
         ).fetchone()[0]
         check(joguei > 0, "jogar: form 'joguei' missing")
 
-        brazil = conn.execute("SELECT word, senses FROM lemma WHERE instr(senses, 'Brazil') > 0 LIMIT 5").fetchall()
+        # The country's name (Brasil -> "Brazil") is the one allowed mention.
+        brazil = conn.execute(
+            "SELECT word, senses FROM lemma WHERE instr(senses, 'Brazil') > 0 "
+            "AND NOT (word = 'Brasil' AND senses = '[\"Brazil\"]') LIMIT 5"
+        ).fetchall()
         check(not brazil, f"senses mention Brazil: {brazil}")
+
+        total = conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0]
+        pointer_first = sum(
+            1 for (senses,) in conn.execute("SELECT senses FROM lemma")
+            if POINTER_GLOSS.match(json.loads(senses)[0])
+        )
+        share = pointer_first / total
+        print(f"first sense still a pointer: {pointer_first:,} of {total:,} lemmas ({share:.2%})")
+        check(share <= MAX_POINTER_FIRST, f"{share:.2%} of lemmas show a pointer first (max {MAX_POINTER_FIRST:.0%})")
     finally:
         conn.close()
 

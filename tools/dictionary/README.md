@@ -27,27 +27,34 @@ cd tools/dictionary
 curl -fL -o data/kaikki.org-dictionary-Portuguese.jsonl \
   https://kaikki.org/dictionary/Portuguese/kaikki.org-dictionary-Portuguese.jsonl
 .venv/bin/python build.py data/kaikki.org-dictionary-Portuguese.jsonl data/dictionary.db
-.venv/bin/python check_real.py data/dictionary.db   # prints "OK <path> <size>"
+.venv/bin/python check_real.py data/dictionary.db   # prints the pointer count, then "OK <path> <size>"
 ```
 
 `data/` is git-ignored: neither the extract nor the db is committed.
 
-`build.py` prints stats as JSON: `lemmas`, `forms`, `dropped_brazil` (entries
-left with no sense after Brazil filtering), `dropped_pos` (proper names,
-affixes, characters...), `dropped_pointer` (entries whose senses only point at
-another word), `bytes`.
+`build.py` reads the extract twice (pass 1 indexes every word's English
+senses for pointer resolution) and prints stats as JSON: `lemmas`, `forms`,
+`dropped_brazil` (entries left with no sense after Brazil filtering),
+`dropped_pos` (proper names outside `KEEP_NAMES`, affixes, characters...),
+`dropped_pointer` (entries whose senses only point at another word),
+`skipped_form_of` (entries with only inflection senses), `skipped_no_gloss`,
+`unresolved_pointer` (kept entries still showing pointer text), `bytes`.
 
 `check_real.py` checks a real build: comboio (m, "train"), ementa (f), conta (f),
-golo (m), jogar (verb) with form joguei, and no display sense containing "Brazil".
+golo (m) with a non-pointer sense containing "goal", contacto (m) with
+"contact", jogar (verb) with form joguei, no display sense containing "Brazil"
+(except Brasil → "Brazil"), and at most 1% of lemmas whose first sense is still
+a pointer (it prints that count).
 
 ## Measured size and shipping decision
 
-Build of 2026-12-21 (extract above): **58,515,456 bytes (58.5 MB)**, 61,066
-lemmas, 561,118 forms (`dropped_brazil` 4,025, `dropped_pos` 12,218,
-`dropped_pointer` 5,175). The build already ends with `VACUUM`.
+Build of 2026-12-21 (extract above): **58,605,568 bytes (58.6 MB)**, 61,083
+lemmas, 561,149 forms (`dropped_brazil` 4,026, `dropped_pos` 12,200,
+`dropped_pointer` 5,175, `skipped_form_of` 364,475, `skipped_no_gloss` 69,
+`unresolved_pointer` 286 = 0.47%). The build already ends with `VACUUM`.
 
 Decision: **≤ 60 MB, so the db is bundled in the app.** The margin is small
-(1.5 MB); if a later extract pushes it over 60 MB, first drop `search_en` for
+(1.4 MB); if a later extract pushes it over 60 MB, first drop `search_en` for
 lemmas with no English, and if it is still over, download it on first run like
 the hearing model.
 
@@ -55,21 +62,37 @@ the hearing model.
 
 - Only `lang_code == "pt"`.
 - POS `name`, `prefix`, `suffix`, `infix`, `interfix`, `circumfix`, `affix`,
-  `character`, `letter`, `symbol`, `punct` are dropped (not learner words).
-  Everything that isn't noun/verb/adj is stored as `other`.
+  `character`, `letter`, `symbol`, `punct` are dropped (not learner words),
+  except the names in `KEEP_NAMES` (Natal, Páscoa, Carnaval, Deus, Portugal,
+  Lisboa, Porto, Europa, Inglaterra, Espanha, França, Brasil, Algarve, Madeira,
+  Açores, Coimbra). Those keep their non-person senses ("a surname" and
+  "a … given name" are dropped). Everything that isn't noun/verb/adj, kept names
+  included, is stored as `other`.
 - Senses tagged `form-of`, or whose gloss is an untagged inflection
   ("third-person plural preterite/pluperfect indicative of achar"), are not lemma
   senses; entries with only those are skipped.
 - Senses tagged `Brazil` (and not also `Portugal`) are dropped, as are senses
   whose display text mentions "Brazil" ("Brazilian Portuguese standard spelling
-  of ...", "a Brazilian dessert"); entries left with none are dropped.
+  of ...", "a Brazilian dessert"); entries left with none are dropped. The one
+  exception is Brasil's sense "Brazil" (the country's name).
 - Entries whose every display sense is a pointer (tagged `alt-of` or
   `misspelling`: "alternative form of czar", "obsolete spelling of querosene")
   are dropped. Not pointers: senses also tagged `contraction` (ao, pela),
   `abbreviation` (Sr., tele, clippings) or `Portugal` (aspeto, brócolos).
   Entries with a mix keep all their senses.
-- Display senses: last gloss, bracketed notes removed (nested ones too, and a
-  stray unmatched bracket), trimmed, deduped, first 3.
+- Pointer resolution: a kept sense whose display text is "… form/spelling of X"
+  (up to 5 words before "form/spelling of", not "a form of …"; `POINTER_GLOSS`)
+  is replaced by X's English senses, taken from the whole extract (X may itself
+  have been dropped, e.g. Brazil's gol), without Brazil-only senses or senses
+  mentioning Brazil. X is `alt_of[0].word` if present, else the text after
+  "of" up to `;`/`:`/`,`. Same POS preferred, else any. At most 2 hops
+  (golo → gol, or X → pointer → real). Own real senses come first, then
+  resolved ones, deduped, first 3; the resolved glosses are added to
+  `search_en`. If nothing resolves, the pointer text stays and the entry counts
+  in `unresolved_pointer` (mostly pre-reform spellings of inflected forms).
+- Display senses: last gloss, bracketed notes removed (nested ones too; a
+  stray unmatched bracket becomes a space), whitespace collapsed, trimmed,
+  deduped, first 3.
 - Gender (nouns only), via `parse_gender`: specs from `pt-noun` args `1`/`g2` or
   `head` args `g`/`g2`. Specs split on commas outside `<...>`. Each part's
   `<...>` qualifier (its own commas read as spaces) drops it if Brazil-only (not
@@ -93,7 +116,10 @@ tools/dictionary/.venv/bin/python -m pytest tools/dictionary -q
 entry), jogar, puxar, pão, se (nested brackets), Lisboa and -ção (dropped POS),
 tsar and kerosene (pointer-only), ao (contraction), aspeto and Sr. (kept
 pointers), tablete and mangá (Brazil+Portugal), síndrome and bicha (commas in
-gender qualifiers), berinjela (Brazil in text) and acharam (untagged inflection).
+gender qualifiers), berinjela (Brazil in text), acharam (untagged inflection),
+golo/gol and contacto/contato (pointer resolution), Natal, Páscoa (+ surname),
+Brasil (+ surname) and Mekong (names), os (pronoun, not an inflection).
 Synthetic lines carry `"_synthetic": true`: `ônibus` (Brazil-only), the
 `zzgen*` gender cases, `feio` (adjective), `zzbrazilsense`, `zzbrazilwood`,
-`zzformbrpt` and `zzunbalanced`.
+`zzformbrpt`, `zzunbalanced`, `zzchain0`–`zzchain3`, `zzorphan`, `zzmixedptr`,
+`zzbracketjoin` and `zznogloss`.

@@ -91,7 +91,7 @@ def test_search_pt_folded(db):
 
 def test_stats(db):
     conn, stats = db
-    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 28
+    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 44
     assert stats["forms"] == conn.execute("SELECT COUNT(*) FROM form").fetchone()[0]
     assert stats["bytes"] > 0
 
@@ -186,11 +186,11 @@ def test_nested_brackets_stripped(db):
 
 
 def test_non_word_pos_dropped(db):
-    # Proper names and affixes are not learner words.
+    # Proper names (outside KEEP_NAMES) and affixes are not learner words.
     conn, stats = db
-    assert lemmas(conn, "Lisboa") == []
+    assert lemmas(conn, "Mekong") == []
     assert lemmas(conn, "-ção") == []
-    assert stats["dropped_pos"] == 2
+    assert stats["dropped_pos"] == 4  # Mekong, -ção, and the Páscoa/Brasil surname entries
 
 
 def test_pointer_only_lemmas_dropped(db):
@@ -235,8 +235,8 @@ def test_brazil_in_display_text_dropped(db):
     # "Brazil" only inside a stripped bracketed note doesn't count.
     assert json.loads(lemmas(conn, "zzbrazilwood")[0][4]) == ["brazilwood"]
     assert stats["dropped_brazil"] == 2  # ônibus, berinjela
-    for (senses,) in conn.execute("SELECT senses FROM lemma"):
-        assert "Brazil" not in senses
+    for word, senses in conn.execute("SELECT word, senses FROM lemma"):
+        assert "Brazil" not in senses or (word, senses) == ("Brasil", '["Brazil"]'), (word, senses)
 
 
 @pytest.mark.parametrize("word, gender", [("síndrome", "f"), ("bicha", "f")])
@@ -288,3 +288,87 @@ def test_untagged_inflection_senses_are_form_of(db):
     # with no form-of tag in the extract (true of ~5.9k "-aram" entries).
     conn, stats = db
     assert lemmas(conn, "acharam") == []
+
+
+# --- Fix round 1 (Task 2 review). ---
+
+from build import POINTER_GLOSS  # noqa: E402
+
+
+def senses_of(conn, word):
+    rows = lemmas(conn, word)
+    assert len(rows) == 1, (word, rows)
+    return json.loads(rows[0][4]), rows[0][5]
+
+
+@pytest.mark.parametrize("word, english", [("golo", "goal"), ("contacto", "contact")])
+def test_pt_pt_standard_form_resolved(db, word, english):
+    # golo: "European Portuguese standard form of gol"; contacto: "... of contato".
+    conn, _ = db
+    senses, search_en = senses_of(conn, word)
+    assert any(english in s for s in senses), senses
+    assert not any(POINTER_GLOSS.match(s) for s in senses), senses
+    assert english in search_en
+
+
+def test_pointer_chain_resolved_within_two_hops(db):
+    # zzchain1 -> zzchain2 (pointer) -> zzchain3: two hops; zzchain3's
+    # Brazil-only and Brazil-text senses are not borrowed.
+    conn, _ = db
+    senses, search_en = senses_of(conn, "zzchain1")
+    assert senses == ["synthetic chain sense"]
+    assert "synthetic chain sense" in search_en
+    assert senses_of(conn, "zzchain2")[0] == ["synthetic chain sense"]
+
+
+def test_unresolved_pointer_kept_and_counted(db):
+    # zzchain0 needs three hops; zzorphan's target doesn't exist; aspecto isn't in the fixture.
+    conn, stats = db
+    assert senses_of(conn, "zzchain0")[0] == ["European Portuguese standard form of zzchain1"]
+    assert senses_of(conn, "zzorphan")[0] == ["European Portuguese standard spelling of zzmissing"]
+    assert stats["unresolved_pointer"] == 3  # zzchain0, zzorphan, aspeto
+
+
+def test_own_senses_before_resolved(db):
+    conn, _ = db
+    assert senses_of(conn, "zzmixedptr")[0] == ["own synthetic sense", "synthetic chain sense"]
+
+
+@pytest.mark.parametrize("word, english", [("Natal", "Christmas"), ("Páscoa", "Easter"), ("Lisboa", "Lisbon")])
+def test_keep_names(db, word, english):
+    conn, _ = db
+    rows = [r for r in lemmas(conn, word) if english in r[4]]
+    assert len(rows) == 1, lemmas(conn, word)
+    assert rows[0][2] == "other"
+    assert rows[0][3] is None
+
+
+def test_pronoun_not_taken_for_inflection(db):
+    # os: "third-person plural direct objective personal pronoun; them"
+    conn, _ = db
+    senses, _ = senses_of(conn, "os")
+    assert any("them" in s for s in senses)
+
+
+def test_stray_bracket_becomes_space(db):
+    conn, _ = db
+    assert senses_of(conn, "zzbracketjoin")[0] == ["a word joined here"]
+
+
+def test_skip_stats(db):
+    _, stats = db
+    assert stats["skipped_form_of"] == 2  # comboio (verb form-of entry), acharam
+    assert stats["skipped_no_gloss"] == 1  # zznogloss
+
+
+def test_brasil_country_name_kept(db):
+    # The country's name is a fact, not Brazilian usage: "Brazil" is allowed here only.
+    conn, _ = db
+    assert senses_of(conn, "Brasil")[0] == ["Brazil"]
+
+
+@pytest.mark.parametrize("word", ["Páscoa", "Brasil"])
+def test_kept_names_lose_surname_senses(db, word):
+    conn, _ = db
+    for row in lemmas(conn, word):
+        assert "surname" not in row[4], row

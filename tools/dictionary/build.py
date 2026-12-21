@@ -18,7 +18,24 @@ DROP_POS = {
     "name", "prefix", "suffix", "infix", "interfix", "circumfix", "affix",
     "character", "letter", "symbol", "punct",
 }
-# Senses that only point at another word ("alternative form of X").
+# Proper names kept as learner words (stored with pos 'other'): holidays,
+# God, and the countries/places a pt-PT learner meets first. "Brasil" is the
+# country's name, a fact rather than Brazilian usage.
+KEEP_NAMES = {
+    "Natal", "Páscoa", "Carnaval", "Deus",
+    "Portugal", "Lisboa", "Porto", "Europa", "Inglaterra", "Espanha", "França", "Brasil",
+    "Algarve", "Madeira", "Açores", "Coimbra",
+}
+# In a kept name, senses that are people's names ("a surname") are dropped.
+PERSON_NAME_GLOSS = re.compile(r"^an? (?:[\w-]+ ){0,3}(?:surname|given name)\b", re.I)
+# The one sense allowed to say "Brazil": the country's name itself.
+BRAZIL_TEXT_EXEMPT = {("Brasil", "Brazil")}
+# Display text that only points at another word: "European Portuguese
+# standard form of gol", "alternative spelling of X", "obsolete form of X".
+# Up to 5 words before "form/spelling of"; not "a form of ...".
+POINTER_GLOSS = re.compile(r"^(?!(?:a|an|the|any|one|some)\s)((?:[\w'/-]+ ){0,5})(?:form|spelling) of (.+)$", re.I)
+MAX_HOPS = 2
+# Senses that only point at another word ("alternative form of X"), by tag.
 POINTER_TAGS = {"alt-of", "misspelling"}
 # ...except these, which are words in their own right for a pt-PT learner:
 # contractions (ao, pela), abbreviations/clippings (Sr., tele) and
@@ -93,7 +110,7 @@ def strip_brackets(text: str) -> str:
         if stripped == text:
             break
         text = stripped
-    return text.replace("(", "").replace(")", "").strip()
+    return re.sub(r"\s+", " ", re.sub(r"[()]", " ", text)).strip()
 
 
 def display_sense(sense: dict) -> str:
@@ -182,15 +199,85 @@ def gender_of(entry: dict, senses: list) -> str | None:
     return None
 
 
-def lemma_row(entry: dict):
-    """Turn one kaikki entry into (row, forms), or a reason string if it isn't a lemma."""
-    if entry.get("pos") in DROP_POS:
+def pointer_target(sense: dict) -> str | None:
+    """The word a pointer sense points at, or None if it isn't a pointer gloss."""
+    m = POINTER_GLOSS.match(display_sense(sense))
+    if not m:
+        return None
+    alt = sense.get("alt_of") or []
+    if alt and alt[0].get("word"):
+        return alt[0]["word"]
+    return re.split(r"[;:,]", m.group(2))[0].strip().rstrip(".") or None
+
+
+class Resolver:
+    """English senses of every word in the extract, to resolve pointer senses.
+
+    Built in a first pass over all pt entries (dropped ones too: a pt-PT form
+    may point at a Brazil-only lemma such as gol). Holds, per word and POS,
+    the real senses (display, full glosses) and the pointer targets.
+    Brazil-only senses and senses whose display mentions Brazil are left out.
+    """
+
+    def __init__(self):
+        self.real: dict[str, dict[str, list[tuple[str, list[str]]]]] = {}
+        self.targets: dict[str, dict[str, list[str]]] = {}
+
+    def add(self, entry: dict) -> None:
+        word, pos = entry.get("word"), entry.get("pos")
+        for s in entry.get("senses") or []:
+            if is_form_of(s) or is_brazil(s):
+                continue
+            d = display_sense(s)
+            if not d:
+                continue
+            target = pointer_target(s)
+            if target:
+                self.targets.setdefault(word, {}).setdefault(pos, []).append(target)
+            else:
+                glosses = [g.lower() for g in s.get("glosses") or []]
+                self.real.setdefault(word, {}).setdefault(pos, []).append((d, glosses))
+
+    def _by_pos(self, table: dict, word: str, pos: str) -> list:
+        per_pos = table.get(word) or {}
+        if per_pos.get(pos):
+            return per_pos[pos]
+        return [x for values in per_pos.values() for x in values]
+
+    def resolve(self, word: str, pos: str, hop: int = 1) -> list[tuple[str, list[str]]]:
+        """Real senses of `word`, following pointers for at most MAX_HOPS hops in all."""
+        real = self._by_pos(self.real, word, pos)
+        if real:
+            return real
+        if hop >= MAX_HOPS:
+            return []
+        for target in self._by_pos(self.targets, word, pos):
+            found = self.resolve(target, pos, hop + 1)
+            if found:
+                return found
+        return []
+
+
+def lemma_row(entry: dict, resolver: Resolver | None = None):
+    """Turn one kaikki entry into (row, forms, unresolved), or a reason string
+    if it isn't a lemma. `unresolved` is True when the display still holds
+    pointer text because no target sense could be found."""
+    is_kept_name = entry.get("pos") == "name" and entry.get("word") in KEEP_NAMES
+    if entry.get("pos") in DROP_POS and not is_kept_name:
         return "pos"
     senses = entry.get("senses") or []
+    if is_kept_name:
+        senses = [s for s in senses if not PERSON_NAME_GLOSS.match(display_sense(s))]
+        if not senses:
+            return "pos"
     real = [s for s in senses if not is_form_of(s)]
     if not real:
         return "form-of"
-    kept = [s for s in real if not is_brazil(s)]
+    kept = [
+        s for s in real
+        if not is_brazil(s)
+        or ((entry.get("word"), display_sense(s)) in BRAZIL_TEXT_EXEMPT and not is_brazil_tagged(s.get("tags")))
+    ]
     if not kept:
         return "brazil"
 
@@ -204,11 +291,35 @@ def lemma_row(entry: dict):
     if all(is_pointer(s) for s in kept if display_sense(s)):
         return "pointer"
 
+    # Replace pointer senses by their target's senses: own real senses first.
+    own, resolved, resolved_glosses, unresolved_text = [], [], [], []
+    for s in kept:
+        d = display_sense(s)
+        if not d:
+            continue
+        target = pointer_target(s)
+        if target is None:
+            own.append(d)
+            continue
+        found = resolver.resolve(target, entry.get("pos")) if resolver else []
+        if not found:
+            unresolved_text.append(d)
+        for rd, rglosses in found:
+            resolved.append(rd)
+            resolved_glosses.extend(rglosses)
+    display = []
+    for d in own + resolved:
+        if d not in display:
+            display.append(d)
+    unresolved = not display
+    if unresolved:
+        display = list(dict.fromkeys(unresolved_text))
+
     pos = POS_MAP.get(entry.get("pos"), "other")
     # Gender only means something for nouns; adjective head args hold
     # e.g. the feminine form, which must not be read as a gender.
     gender = gender_of(entry, kept) if pos == "noun" else None
-    search_en = "\n".join(g.lower() for s in kept for g in (s.get("glosses") or []))
+    search_en = "\n".join([g.lower() for s in kept for g in (s.get("glosses") or [])] + resolved_glosses)
     word = entry["word"]
     forms = [
         (f["form"], json.dumps(f.get("tags") or [], ensure_ascii=False))
@@ -218,7 +329,21 @@ def lemma_row(entry: dict):
         and not is_brazil_tagged(f.get("tags"))
     ]
     row = (word, pos, gender, json.dumps(display[:MAX_SENSES], ensure_ascii=False), search_en, fold(word))
-    return row, forms
+    return row, forms, unresolved
+
+
+def _pt_entries(jsonl_path: Path):
+    """Yield the lang_code 'pt' entries; bad JSON fails loudly with its line."""
+    with jsonl_path.open(encoding="utf-8") as f:
+        for lineno, line in enumerate(f, 1):
+            if not line.strip():
+                continue
+            try:
+                entry = json.loads(line)
+            except json.JSONDecodeError as e:
+                raise ValueError(f"{jsonl_path}:{lineno}: bad JSON: {e}") from e
+            if entry.get("lang_code") == "pt":
+                yield entry
 
 
 def build(jsonl_path: Path, out_db: Path) -> dict:
@@ -231,38 +356,40 @@ def build(jsonl_path: Path, out_db: Path) -> dict:
     if tmp_db.exists():
         tmp_db.unlink()
 
-    stats = {"lemmas": 0, "forms": 0, "dropped_brazil": 0, "dropped_pos": 0, "dropped_pointer": 0, "bytes": 0}
+    stats = {
+        "lemmas": 0, "forms": 0,
+        "dropped_brazil": 0, "dropped_pos": 0, "dropped_pointer": 0,
+        "skipped_form_of": 0, "skipped_no_gloss": 0,
+        "unresolved_pointer": 0, "bytes": 0,
+    }
+    reasons = {"brazil": "dropped_brazil", "pos": "dropped_pos", "pointer": "dropped_pointer",
+               "form-of": "skipped_form_of", "no-gloss": "skipped_no_gloss"}
     conn = sqlite3.connect(tmp_db)
     ok = False
     try:
+        # Pass 1: every word's English senses, for resolving pointers.
+        resolver = Resolver()
+        for entry in _pt_entries(jsonl_path):
+            resolver.add(entry)
+        # Pass 2: the lemmas.
         conn.executescript(SCHEMA)
-        with jsonl_path.open(encoding="utf-8") as f:
-            for lineno, line in enumerate(f, 1):
-                if not line.strip():
-                    continue
-                try:
-                    entry = json.loads(line)
-                except json.JSONDecodeError as e:
-                    raise ValueError(f"{jsonl_path}:{lineno}: bad JSON: {e}") from e
-                if entry.get("lang_code") != "pt":
-                    continue
-                result = lemma_row(entry)
-                if result in ("brazil", "pos", "pointer"):
-                    stats["dropped_" + result] += 1
-                    continue
-                if isinstance(result, str):
-                    continue
-                row, forms = result
-                cur = conn.execute(
-                    "INSERT INTO lemma (word, pos, gender, senses, search_en, search_pt) VALUES (?, ?, ?, ?, ?, ?)",
-                    row,
-                )
-                conn.executemany(
-                    "INSERT INTO form (form, lemma_id, tags) VALUES (?, ?, ?)",
-                    [(form, cur.lastrowid, tags) for form, tags in forms],
-                )
-                stats["lemmas"] += 1
-                stats["forms"] += len(forms)
+        for entry in _pt_entries(jsonl_path):
+            result = lemma_row(entry, resolver)
+            if isinstance(result, str):
+                stats[reasons[result]] += 1
+                continue
+            row, forms, unresolved = result
+            cur = conn.execute(
+                "INSERT INTO lemma (word, pos, gender, senses, search_en, search_pt) VALUES (?, ?, ?, ?, ?, ?)",
+                row,
+            )
+            conn.executemany(
+                "INSERT INTO form (form, lemma_id, tags) VALUES (?, ?, ?)",
+                [(form, cur.lastrowid, tags) for form, tags in forms],
+            )
+            stats["lemmas"] += 1
+            stats["forms"] += len(forms)
+            stats["unresolved_pointer"] += unresolved
         conn.commit()
         conn.execute("VACUUM")
         ok = True
