@@ -8,7 +8,8 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "dev.dizla.voicetest"
+      "bundleIdentifier": "dev.dizla.voicetest",
+      "appleTeamId": "928TLP75WM"
     },
     "android": {
       "adaptiveIcon": {
@@ -19,6 +20,9 @@
       },
       "predictiveBackGestureEnabled": false,
       "package": "dev.dizla.voicetest"
-    }
+    },
+    "plugins": [
+      "expo-audio"
+    ]
   }
 }

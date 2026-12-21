@@ -3,6 +3,8 @@ import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { HearScreen } from './hearing/HearScreen';
+import { RecordScreen } from './hearing/RecordScreen';
 import VoiceLab from './modules/voice-lab/src/VoiceLabModule';
 import type { VoiceDetail } from './modules/voice-lab/src/VoiceLab.types';
 
@@ -58,6 +60,7 @@ function isPortugal(language: string) {
 }
 
 export default function App() {
+  const [screen, setScreen] = useState<'speak' | 'record' | 'hear'>('speak');
   const [voices, setVoices] = useState<VoiceDetail[]>([]);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voiceId, setVoiceId] = useState<string | null>(null);
@@ -76,6 +79,7 @@ export default function App() {
 
   const addLog = useCallback((text: string) => {
     const t = startedAt.current ? Date.now() - startedAt.current : 0;
+    console.log(`[voicetest] ${text}`); // mirrored to Metro's terminal, so results reach the Mac without adb
     setLog((prev) => [{ t, text }, ...prev].slice(0, 60));
   }, []);
 
@@ -218,7 +222,19 @@ export default function App() {
     <SafeAreaView style={styles.root}>
       <StatusBar style="auto" />
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.h1}>pt-PT voice test · {Platform.OS} · v2</Text>
+        <Text style={styles.h1}>pt-PT voice test · {Platform.OS} · v5</Text>
+        <View style={styles.row}>
+          <Button label="Speak" active={screen === 'speak'} onPress={() => setScreen('speak')} />
+          <Button label="Record test set" active={screen === 'record'} onPress={() => setScreen('record')} />
+          {Platform.OS === 'android' && <Button label="Hear" active={screen === 'hear'} onPress={() => setScreen('hear')} />}
+        </View>
+
+        {screen === 'hear' ? (
+          <HearScreen log={addLog} />
+        ) : screen === 'record' ? (
+          <RecordScreen log={addLog} />
+        ) : (
+          <>
 
         <Text style={styles.h2}>Voices</Text>
         {voiceError && <Text style={styles.error}>{voiceError}</Text>}
@@ -275,6 +291,8 @@ export default function App() {
           <Button label="C · Word by word" onPress={playChunked} disabled={!!speaking} />
           <Button label="Stop" onPress={stop} />
         </View>
+          </>
+        )}
 
         <Text style={styles.h2}>Log (ms since start)</Text>
         {log.map((l, i) => (

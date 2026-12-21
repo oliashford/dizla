@@ -40,3 +40,5 @@ yarn-error.*
 /ios
 /android
 .build-logs/
+modules/voice-lab/android/build/
+modules/voice-lab/android/libs/
