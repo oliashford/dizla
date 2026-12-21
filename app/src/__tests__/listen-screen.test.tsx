@@ -22,6 +22,13 @@ import VoiceLab from '../../modules/voice-lab/src/VoiceLabModule';
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), openLearner: jest.fn() }));
 jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
+// Speak, one of the routes here, records with expo-audio, whose native module Jest doesn't have.
+jest.mock('expo-audio', () => ({
+  useAudioStream: jest.fn(),
+  requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied', expires: 'never' })),
+  getRecordingPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied', expires: 'never' })),
+  setAudioModeAsync: jest.fn(async () => {}),
+}));
 /** The engine as a fake: speech finishes as soon as it starts. */
 const mockListeners: { event: string; fn: (e: object) => void }[] = [];
 jest.mock('../../modules/voice-lab/src/VoiceLabModule', () => ({

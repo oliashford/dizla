@@ -249,7 +249,8 @@ function verbVariants(target: string, forms: { form: string; tags: string }[]): 
  * - Phrases: each article/contraction before a noun of known gender swapped, one per variant.
  *   Known gender = a pack noun's written article, else `nounGenders` (m/f).
  * - Never swaps before a noun `nounGenders` calls 'mf' (Ruling 39): both articles are right.
- * `nounGenders`: folded word -> dictionary gender, for the words `nounsNeedingGender(item)` lists.
+ * `nounGenders`: dictionary gender by word, keyed exactly as `nounsNeedingGender(item)` lists the
+ *   words (lowercased, accents kept: 'pão', not 'pao'); see NounGenders.
  * - Adjectives and other words: none ("magra" for "lean" isn't wrong).
  * No variants -> `[target]` (Speak then uses SINGLE_FLOOR).
  */

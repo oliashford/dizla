@@ -22,6 +22,13 @@ import { startRound } from '../state/round';
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), openLearner: jest.fn() }));
 jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
+// Speak, one of the routes here, records with expo-audio, whose native module Jest doesn't have.
+jest.mock('expo-audio', () => ({
+  useAudioStream: jest.fn(),
+  requestRecordingPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied', expires: 'never' })),
+  getRecordingPermissionsAsync: jest.fn(async () => ({ granted: false, canAskAgain: false, status: 'denied', expires: 'never' })),
+  setAudioModeAsync: jest.fn(async () => {}),
+}));
 jest.mock('../data/backup', () => ({
   backupSummary: jest.requireActual('../data/backup').backupSummary,
   RestoreError: jest.requireActual('../data/backup').RestoreError,
@@ -120,7 +127,7 @@ describe('Topic page', () => {
     await act(async () => fireEvent.press(screen.getByText('Speak')));
     expect(screen).toHavePathname('/exercise/speak');
     expect(screen).toHaveSearchParams({ topic: 'restaurant' });
-    expect(screen.getByText("Speak isn't built yet.")).toBeTruthy();
+    expect(await screen.findByText(/^Speak needs the microphone/)).toBeTruthy();
   });
 
   it('still lists the words when saving the current topic fails', async () => {
