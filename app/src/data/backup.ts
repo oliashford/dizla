@@ -8,7 +8,7 @@ import {
   type SQLiteDatabase,
 } from 'expo-sqlite';
 
-import { initLearner, LEARNER_COLUMNS, openLearner, SCHEMA_VERSION } from '../db/learner';
+import { COLUMN_ADDED_IN, initLearner, LEARNER_COLUMNS, openLearner, SCHEMA_VERSION } from '../db/learner';
 import { DB_HELP } from '../ui/messages';
 
 /**
@@ -71,7 +71,8 @@ export async function describeDatabase(db: SQLiteDatabase): Promise<DatabaseDesc
 
 /**
  * Throws, with a message for the learner, unless the file is a restorable learner database:
- * intact, with a data version from 1 up to `current`, and every learner table and column.
+ * intact, with a data version from 1 up to `current`, and every learner table and every column
+ * its version has (a column added later, COLUMN_ADDED_IN, is added by initLearner after restore).
  */
 export function checkBackup(header: SqliteHeader, db: DatabaseDescription, current: number = SCHEMA_VERSION): void {
   if (db.integrity !== 'ok') {
@@ -89,7 +90,9 @@ export function checkBackup(header: SqliteHeader, db: DatabaseDescription, curre
   if (missingTables.length > 0) throw new Error(`${NOT_BACKUP} (missing tables: ${missingTables.join(', ')}).`);
   if (db.userVersion < 1) throw new Error(`${NOT_BACKUP} (no data version).`);
   const missingColumns = Object.entries(LEARNER_COLUMNS)
-    .flatMap(([t, cols]) => cols.filter((c) => !db.tables[t].includes(c)).map((c) => `${t}.${c}`))
+    .flatMap(([t, cols]) =>
+      cols.filter((c) => (COLUMN_ADDED_IN[`${t}.${c}`] ?? 1) <= db.userVersion && !db.tables[t].includes(c)).map((c) => `${t}.${c}`),
+    )
     .sort();
   if (missingColumns.length > 0) throw new Error(`${NOT_BACKUP} (missing columns: ${missingColumns.join(', ')}).`);
 }

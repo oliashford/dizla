@@ -1,4 +1,4 @@
-import { DAY_MS, grade } from '../schedule';
+import { DAY_MS, grade, gradeHelped } from '../schedule';
 
 const now = 1_800_000_000_000;
 
@@ -38,5 +38,19 @@ describe('grade', () => {
   });
   it('Ruling 35: wrong before due still resets', () => {
     expect(grade({ level: 3, due: now + 5 * DAY_MS }, false, now)).toEqual({ level: 0, due: now + DAY_MS });
+  });
+});
+
+describe('gradeHelped (Ruling 43)', () => {
+  const NOW = 1_000_000;
+  it('keeps the level and sets due to tomorrow, even before the skill is due', () => {
+    expect(gradeHelped({ level: 3, due: NOW + 10 * DAY_MS }, NOW)).toEqual({ level: 3, due: NOW + DAY_MS });
+    expect(gradeHelped({ level: 2, due: NOW - DAY_MS }, NOW)).toEqual({ level: 2, due: NOW + DAY_MS });
+  });
+  it('a new skill stays at 0', () => {
+    expect(gradeHelped(undefined, NOW)).toEqual({ level: 0, due: NOW + DAY_MS });
+  });
+  it('drops the last mistake, as a right answer does', () => {
+    expect(gradeHelped({ level: 1, due: NOW, lastWrong: 'train' }, NOW)).toEqual({ level: 1, due: NOW + DAY_MS });
   });
 });

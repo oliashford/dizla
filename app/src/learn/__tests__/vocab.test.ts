@@ -1,6 +1,6 @@
 import { DAY_MS } from '../schedule';
 import type { Item, ItemStates } from '../types';
-import { gradeVocab, pickVocabRound, tallyRound, vocabDirection, vocabDirectionOf, vocabSkill } from '../vocab';
+import { gradeVocab, pickVocabRound, tallyRound, helpedInRound, vocabDirection, vocabDirectionOf, vocabSkill } from '../vocab';
 import { item } from '../__fixtures__/item';
 
 const now = 1_800_000_000_000;
@@ -180,5 +180,23 @@ describe('tallyRound', () => {
         ],
       ),
     ).toEqual({ known: 2, answered: 3 });
+  });
+});
+
+describe('helpedInRound (Ruling 43)', () => {
+  it('counts the cards whose latest answer was helped', () => {
+    expect(
+      helpedInRound(
+        ['a', 'b', 'c', 'd'],
+        [
+          { itemId: 'a', correct: false, helped: true },
+          { itemId: 'b', correct: false, helped: true },
+          { itemId: 'b', correct: true },
+          { itemId: 'c', correct: false },
+          { itemId: 'c', correct: false, helped: true },
+          { itemId: 'x', correct: false, helped: true }, // not in the round
+        ],
+      ),
+    ).toBe(2);
   });
 });

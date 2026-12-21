@@ -8,6 +8,7 @@ import * as Sharing from 'expo-sharing';
 import { backupDatabaseAsync, openDatabaseAsync } from 'expo-sqlite';
 
 import { nodeDb } from '../../db/__fixtures__/nodeDb';
+import { V1_SCHEMA } from '../../db/__fixtures__/v1Schema';
 import { getMine, initLearner, LEARNER_COLUMNS, markMet, openLearner, saveGrade } from '../../db/learner';
 import {
   backupSummary,
@@ -288,6 +289,38 @@ describe('restoreBackup', () => {
     expect(scratchFiles()).toEqual([]);
   });
 
+  it('restores a v1 backup and brings it up to v2, keeping its rows', async () => {
+    const path = join(dir('cache'), 'v1.db');
+    const v1 = nodeDb(path);
+    v1.raw.exec(V1_SCHEMA);
+    v1.raw.exec(`INSERT INTO mine VALUES ('a-conta', 1);
+      INSERT INTO skill VALUES ('a-conta', 'hear', 2, 100, 'train');
+      INSERT INTO attempt (item_id, skill, at, correct, heard) VALUES ('a-conta', 'hear', 50, 0, 'train');`);
+    v1.raw.close();
+    picks(path);
+    const picked = (await pickBackup())!;
+    // As the real backup API does, the copy brings the v1 schema with it.
+    (backupDatabaseAsync as jest.Mock).mockImplementationOnce(async ({ sourceDatabase, destDatabase }: { sourceDatabase: Db; destDatabase: Db }) => {
+      const dst = destDatabase.raw;
+      dst.exec('DROP TABLE mine; DROP TABLE skill; DROP TABLE attempt; DROP TABLE kv;');
+      dst.exec(V1_SCHEMA);
+      for (const t of ['mine', 'skill', 'attempt', 'kv']) {
+        for (const row of sourceDatabase.raw.prepare(`SELECT * FROM ${t}`).all()) {
+          const cols = Object.keys(row);
+          dst.prepare(`INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(...cols.map((c) => row[c] as never));
+        }
+      }
+    });
+    await restoreBackup(picked, NOW);
+    expect(learner.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+    expect(await mineOf(learner)).toEqual(['a-conta']);
+    expect(learner.raw.prepare('SELECT item_id, at, correct, heard, helped FROM attempt').all()).toEqual([
+      { item_id: 'a-conta', at: 50, correct: 0, heard: 'train', helped: 0 },
+    ]);
+    await saveGrade(learner, 'a-conta', 'hear', { level: 2, due: 1 }, { at: 60, correct: false, helped: true });
+    expect(learner.raw.prepare('SELECT helped FROM attempt ORDER BY id').all()).toEqual([{ helped: 0 }, { helped: 1 }]);
+  });
+
   it('never overwrites a safety copy: two restores in the same second keep both, with the right contents', async () => {
     expect(await restoreBackup(await pickValid(), NOW)).toEqual({ safetyCopy: SAFETY });
     // Now learner.db holds a-conta; restore a different backup at the same moment.
@@ -387,7 +420,7 @@ describe('restoreBackup', () => {
     const err = await restoreBackup(picked, NOW).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(RestoreError);
     expect((err as RestoreError).message).toBe(
-      `The copy was restored, but learner.db has schema version 99; this app knows up to 1. Your progress from before is in "${SAFETY}". Close and reopen dizla. If it keeps happening, tell Oli.`,
+      `The copy was restored, but learner.db has schema version 99; this app knows up to 2. Your progress from before is in "${SAFETY}". Close and reopen dizla. If it keeps happening, tell Oli.`,
     );
     expect((err as RestoreError).safetyCopy).toBe(SAFETY);
     expect((err as RestoreError).message).not.toMatch(/unchanged/);
