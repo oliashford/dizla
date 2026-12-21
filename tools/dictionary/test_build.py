@@ -91,7 +91,7 @@ def test_search_pt_folded(db):
 
 def test_stats(db):
     conn, stats = db
-    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 52
+    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 57
     assert stats["forms"] == conn.execute("SELECT COUNT(*) FROM form").fetchone()[0]
     assert stats["bytes"] > 0
 
@@ -292,7 +292,7 @@ def test_unbalanced_bracket_removed(db):
 @pytest.mark.parametrize(
     "word, sense",
     [
-        ("aspeto", "alternative form of aspecto"),  # Portugal-tagged: the pt-PT spelling itself
+        ("aspeto", "appearance, look"),  # Portugal-tagged pt-PT spelling, resolved via aspecto
         ("Sr.", "abbreviation of Senhor; Mr."),     # abbreviations are tokens learners meet
     ],
 )
@@ -300,7 +300,7 @@ def test_pt_pt_and_abbreviation_pointers_kept(db, word, sense):
     conn, _ = db
     rows = lemmas(conn, word)
     assert len(rows) == 1
-    assert json.loads(rows[0][4]) == [sense]
+    assert json.loads(rows[0][4])[0] == sense
 
 
 def test_untagged_inflection_senses_are_form_of(db):
@@ -344,9 +344,9 @@ def test_pointer_chain_resolved_within_two_hops(db):
 def test_unresolved_pointer_kept_and_counted(db):
     # zzchain0 needs three hops; zzorphan's target doesn't exist; aspecto isn't in the fixture.
     conn, stats = db
-    assert senses_of(conn, "zzchain0")[0] == ["European Portuguese standard form of zzchain1"]
+    assert senses_of(conn, "zzchain0")[0] == ["pre-reform spelling of zzchain1"]
     assert senses_of(conn, "zzorphan")[0] == ["European Portuguese standard spelling of zzmissing"]
-    assert stats["unresolved_pointer"] == 5  # zzchain0, zzorphan, aspeto, zzverbptr, pô (pôr not in fixture)
+    assert stats["unresolved_pointer"] == 4  # zzchain0, zzorphan, zzverbptr, pô (pôr not in fixture)
 
 
 def test_own_senses_before_resolved(db):
@@ -425,3 +425,72 @@ def test_caipira_eye_dialect_is_brazilian_usage(db):
     rows = [r for r in lemmas(conn, "pô") if r[2] == "verb"]
     assert len(rows) == 1
     assert "caipira" not in rows[0][5]
+
+
+# --- Task 2b: Brazilian lemmas Wiktionary leaves untagged. ---
+
+
+@pytest.mark.parametrize(
+    "br, pt, english",
+    [("contato", "contacto", "contact"), ("recepção", "receção", "reception"), ("pênalti", "penálti", "penalty")],
+)
+def test_pt_pt_standard_target_dropped(db, br, pt, english):
+    # X = "European Portuguese standard form/spelling of Y" -> Y is the Brazilian word.
+    conn, _ = db
+    assert lemmas(conn, br) == []
+    assert conn.execute("SELECT COUNT(*) FROM form WHERE form = ?", (br,)).fetchone()[0] == 0
+    senses, _ = senses_of(conn, pt)
+    assert any(english in s for s in senses), senses
+
+
+def test_pt_pt_standard_target_with_portugal_sense_kept(db):
+    # Guard: Y with a Portugal-tagged sense is pt-PT too.
+    conn, _ = db
+    assert senses_of(conn, "zzbrcounter")[0] == ["synthetic counterpart sense"]
+
+
+def test_alternative_form_target_not_dropped(db):
+    # aspeto: "alternative form of aspecto" (Portugal) is not a pt-PT-standard pointer.
+    conn, _ = db
+    assert senses_of(conn, "aspecto")[0][0] == "appearance, look"
+    assert senses_of(conn, "aspeto")[0][0] == "appearance, look"
+
+
+def test_historical_remnant_after_brazil_dropped(db):
+    # Like real ônibus ("bus" Brazil-tagged, only "horse bus" historical left).
+    # ônibus itself is also listed in BRAZILIAN_LEMMAS, so zzremnant tests the rule.
+    conn, stats = db
+    assert lemmas(conn, "ônibus") == []
+    assert lemmas(conn, "zzremnant") == []
+    assert stats["dropped_brazil_remnant"] == 2  # real ônibus, zzremnant
+
+
+def test_brazilian_drop_stats(db):
+    _, stats = db
+    assert stats["dropped_brazil_listed"] == 1  # xícara (only what no other rule caught)
+    assert stats["dropped_brazil_counterpart"] == 5  # contato, recepção, pênalti, gol (via golo), zzadjtarget
+
+
+def test_obsolete_only_without_brazil_kept(db):
+    # The remnant rule needs a Brazil sense to have been dropped first.
+    conn, _ = db
+    assert senses_of(conn, "zzoldonly")[0] == ["synthetic obsolete sense"]
+
+
+def test_listed_brazilian_lemma_dropped(db):
+    # xícara: no Brazil signal in Wiktionary; dropped because it is listed.
+    conn, _ = db
+    assert lemmas(conn, "xícara") == []
+
+
+def test_remnant_rule_needs_brazilian_main_sense(db):
+    # Real tu: "you; thou" is tagged archaic/informal and its Brazil sense is
+    # second; tu must stay. Only a Brazilian *first* sense makes it a remnant.
+    conn, _ = db
+    assert senses_of(conn, "zztulike")[0] == ["synthetic main sense"]
+
+
+def test_brazil_plus_portuguese_region_is_pt_pt(db):
+    # Like lapinha: tagged Azores + Brazil (Azores and Madeira are Portugal).
+    conn, _ = db
+    assert senses_of(conn, "zzazores")[0] == ["synthetic Azores and Brazil sense", "synthetic archaic sense"]

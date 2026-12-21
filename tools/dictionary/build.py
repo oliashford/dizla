@@ -12,6 +12,9 @@ import sys
 import unicodedata
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # also under python -I
+from brazilian import BRAZILIAN_LEMMAS  # noqa: E402  (shared with validate_packs.py)
+
 POS_MAP = {"noun": "noun", "verb": "verb", "adj": "adj"}
 # Proper names, affixes and characters are not learner words.
 DROP_POS = {
@@ -58,6 +61,15 @@ POINTER_GLOSS = re.compile(
     re.I,
 )
 MAX_HOPS = 2
+# Pointers that name the pt-PT standard: "European Portuguese standard
+# spelling of recepção", "European Portuguese form of gêiser", "Portugal form
+# of anime". Their target is the Brazilian counterpart (see Resolver).
+PT_STANDARD_GLOSS = re.compile(r"^(?:European Portuguese(?: standard)?|Portugal) (?:form|spelling) of ", re.I)
+# Tags of senses that are only history. An entry whose main (first) sense was
+# dropped as Brazilian and that is left with only these (ônibus -> "horse bus")
+# is dropped too. Requiring the first sense keeps tu ("you; thou" is tagged
+# archaic, its Brazil sense comes second) and bobo ("jester", historical).
+PAST_TAGS = {"historical", "obsolete", "archaic"}
 # Senses that only point at another word ("alternative form of X"), by tag.
 POINTER_TAGS = {"alt-of", "misspelling"}
 # ...except these, which are words in their own right for a pt-PT learner:
@@ -107,10 +119,14 @@ def is_form_of(sense: dict) -> bool:
     return bool(glosses) and bool(INFLECTION_GLOSS.match(glosses[-1]))
 
 
+# Tags that make a Brazil-tagged sense or form pt-PT as well.
+PORTUGAL_TAGS = {"Portugal", "Azores", "Madeira"}
+
+
 def is_brazil_tagged(tags: list | None) -> bool:
-    """Brazil-tagged and not also Portugal-tagged."""
+    """Brazil-tagged and not also tagged Portugal (or the Azores/Madeira)."""
     tags = tags or []
-    return "Brazil" in tags and "Portugal" not in tags
+    return "Brazil" in tags and not PORTUGAL_TAGS.intersection(tags)
 
 
 def is_brazil(sense: dict) -> bool:
@@ -249,10 +265,16 @@ class Resolver:
     def __init__(self):
         self.real: dict[str, dict[str, list[tuple[str, list[str]]]]] = {}
         self.targets: dict[str, dict[str, list[str]]] = {}
+        # Brazilian counterparts: (word, pos) named by a pt-PT-standard pointer.
+        self.counterparts: set[tuple[str, str]] = set()
+        # (word, pos) with a Portugal/Azores/Madeira-tagged sense: never a Brazilian counterpart.
+        self.portugal: set[tuple[str, str]] = set()
 
     def add(self, entry: dict) -> None:
         word, pos = entry.get("word"), entry.get("pos")
         for s in entry.get("senses") or []:
+            if PORTUGAL_TAGS.intersection(s.get("tags") or []):
+                self.portugal.add((word, pos))
             if is_form_of(s) or is_brazil(s):
                 continue
             d = display_sense(s)
@@ -261,6 +283,9 @@ class Resolver:
             target = pointer_target(s)
             if target:
                 self.targets.setdefault(word, {}).setdefault(pos, []).append(target)
+                if PT_STANDARD_GLOSS.match(d) and (pos not in DROP_POS or word in KEEP_NAMES):
+                    for p in self.COMPATIBLE_POS.get(pos, (pos,)):
+                        self.counterparts.add((target, p))
             else:
                 glosses = [g.lower() for g in s.get("glosses") or []]
                 self.real.setdefault(word, {}).setdefault(pos, []).append((d, glosses))
@@ -277,6 +302,13 @@ class Resolver:
                 return per_pos[p]
         return []
 
+    def is_counterpart(self, word: str, pos: str) -> bool:
+        """Named by a pt-PT-standard pointer, and without a Portugal-tagged sense."""
+        return (word, pos) in self.counterparts and (word, pos) not in self.portugal
+
+    def counterpart_words(self) -> set[str]:
+        return {w for w, p in self.counterparts if (w, p) not in self.portugal}
+
     def resolve(self, word: str, pos: str, hop: int = 1) -> list[tuple[str, list[str]]]:
         """Real senses of `word` in `pos` (or a compatible POS), following
         pointers for at most MAX_HOPS hops in all."""
@@ -292,7 +324,7 @@ class Resolver:
         return []
 
 
-def lemma_row(entry: dict, resolver: Resolver | None = None):
+def lemma_row(entry: dict, resolver: Resolver | None = None, dropped_words: set[str] | None = None):
     """Turn one kaikki entry into (row, forms, unresolved), or a reason string
     if it isn't a lemma. `unresolved` is True when the display still holds
     pointer text because no target sense could be found."""
@@ -310,6 +342,13 @@ def lemma_row(entry: dict, resolver: Resolver | None = None):
     kept = [s for s in real if not is_brazil(s)]
     if not kept:
         return "brazil"
+    if is_brazil(real[0]) and all(PAST_TAGS.intersection(s.get("tags") or []) for s in kept):
+        return "brazil-remnant"
+    if resolver and resolver.is_counterpart(entry.get("word"), entry.get("pos")):
+        return "brazil-counterpart"
+    # Last, so the stat counts only what no Wiktionary signal caught.
+    if entry.get("word") in BRAZILIAN_LEMMAS:
+        return "brazil-listed"
 
     display = []
     for s in kept:
@@ -357,6 +396,7 @@ def lemma_row(entry: dict, resolver: Resolver | None = None):
         if f.get("form")
         and not SKIP_FORM_TAGS.intersection(f.get("tags") or [])
         and not is_brazil_tagged(f.get("tags"))
+        and not (dropped_words and f["form"] in dropped_words)
     ]
     row = (word, pos, gender, json.dumps(display[:MAX_SENSES], ensure_ascii=False), search_en, fold(word))
     return row, forms, unresolved
@@ -389,11 +429,14 @@ def build(jsonl_path: Path, out_db: Path) -> dict:
     stats = {
         "lemmas": 0, "forms": 0,
         "dropped_brazil": 0, "dropped_pos": 0, "dropped_pointer": 0,
+        "dropped_brazil_listed": 0, "dropped_brazil_counterpart": 0, "dropped_brazil_remnant": 0,
         "skipped_form_of": 0, "skipped_no_gloss": 0,
         "unresolved_pointer": 0, "bytes": 0,
     }
     reasons = {"brazil": "dropped_brazil", "pos": "dropped_pos", "pointer": "dropped_pointer",
-               "form-of": "skipped_form_of", "no-gloss": "skipped_no_gloss"}
+               "form-of": "skipped_form_of", "no-gloss": "skipped_no_gloss",
+               "brazil-listed": "dropped_brazil_listed", "brazil-counterpart": "dropped_brazil_counterpart",
+               "brazil-remnant": "dropped_brazil_remnant"}
     conn = sqlite3.connect(tmp_db)
     ok = False
     try:
@@ -401,10 +444,13 @@ def build(jsonl_path: Path, out_db: Path) -> dict:
         resolver = Resolver()
         for entry in _pt_entries(jsonl_path):
             resolver.add(entry)
+        # Words that must not be stored as forms either: listed Brazilian
+        # lemmas and Brazilian counterparts of pt-PT-standard pointers.
+        dropped_words = set(BRAZILIAN_LEMMAS) | resolver.counterpart_words()
         # Pass 2: the lemmas.
         conn.executescript(SCHEMA)
         for entry in _pt_entries(jsonl_path):
-            result = lemma_row(entry, resolver)
+            result = lemma_row(entry, resolver, dropped_words)
             if isinstance(result, str):
                 stats[reasons[result]] += 1
                 continue

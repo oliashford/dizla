@@ -37,6 +37,8 @@ import sqlite3
 import sys
 from pathlib import Path
 
+from brazilian import BRAZILIAN  # shared with build.py
+
 ARTICLE_GENDER = {"o": "m", "os": "m", "um": "m", "a": "f", "as": "f", "uma": "f"}
 POS = {"noun", "verb", "adj", "other"}
 KINDS = {"word", "phrase"}
@@ -47,36 +49,6 @@ FUNCTION_WORDS = {
     "por", "para", "com", "e", "se", "me", "te",
 }
 
-# Brazilian choice -> pt-PT word to use. Each key is a real word (or phrase)
-# that a Brazil-trained writer might reach for, which the dictionary can't
-# reject: either it is also pt-PT with another meaning (banheiro = lifeguard,
-# trem = set/kit), or it is built from pt-PT words (café da manhã).
-BRAZILIAN = {
-    "trem": "comboio",
-    "time": "equipa",
-    "banheiro": "casa de banho",
-    "café da manhã": "pequeno-almoço",
-    "goleiro": "guarda-redes",
-    "gol": "golo",
-    "garçom": "empregado (de mesa)",
-    "cardápio": "ementa",
-    "açougue": "talho",
-    "açougueiro": "talhante",
-    "ônibus": "autocarro",
-    "suco": "sumo",
-    "geladeira": "frigorífico",
-    "ponto de ônibus": "paragem",
-    "torcedor": "adepto",
-    "pênalti": "penálti",
-    "contato": "contacto",
-    "recepção": "receção",
-    "xícara": "chávena",
-    "sorvete": "gelado",
-    "carne moída": "carne picada",
-    "filé": "bife do lombo / filete",
-    "bonde": "elétrico",
-    "aeromoça": "hospedeira",
-}
 # Why a BRAZILIAN key is reported, when it isn't simply "the Brazilian choice".
 BRAZILIAN_WHY = {"recepção": "Brazilian or pre-AO90 spelling"}
 

@@ -70,6 +70,15 @@ def run(db_path: Path) -> int:
             if BRAZIL_USAGE_GLOSS.search(sense)
         ]
         check(not usage, f"senses are Brazilian-usage markers: {usage[:5]}")
+        # Brazilian lemmas Wiktionary leaves untagged are gone (Task 2b);
+        # their pt-PT counterparts, and tu, stay.
+        for word in ("contato", "recepção", "pênalti", "ônibus", "xícara"):
+            n = conn.execute("SELECT COUNT(*) FROM lemma WHERE word = ?", (word,)).fetchone()[0]
+            check(n == 0, f"{word}: Brazilian lemma present ({n} rows)")
+        for word in ("contacto", "receção", "penálti", "tu"):
+            n = conn.execute("SELECT COUNT(*) FROM lemma WHERE word = ?", (word,)).fetchone()[0]
+            check(n > 0, f"{word}: pt-PT lemma missing")
+
         # Pointers resolve within their POS only (noun<->adj allowed): no homographs.
         for word, bad in (("tou", "hello"), ("fêz", "faeces")):
             hits = [

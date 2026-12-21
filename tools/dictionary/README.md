@@ -37,26 +37,29 @@ senses for pointer resolution) and prints stats as JSON: `lemmas`, `forms`,
 `dropped_brazil` (entries left with no sense after Brazil filtering),
 `dropped_pos` (proper names outside `KEEP_NAMES`, affixes, characters...),
 `dropped_pointer` (entries whose senses only point at another word),
-`skipped_form_of` (entries with only inflection senses), `skipped_no_gloss`,
+`dropped_brazil_counterpart`, `dropped_brazil_remnant`, `dropped_brazil_listed`
+(untagged Brazilian lemmas, see below), `skipped_form_of` (entries with only inflection senses), `skipped_no_gloss`,
 `unresolved_pointer` (kept entries still showing pointer text), `bytes`.
 
 `check_real.py` checks a real build: comboio (m, "train"), ementa (f), conta (f),
 golo (m) with a non-pointer sense containing "goal", contacto (m) with
 "contact", jogar (verb) with form joguei, tou without "hello" and fêz without
-"faeces" (no cross-POS homographs), no display sense that is a
+"faeces" (no cross-POS homographs), contato, recepção, pênalti, ônibus and
+xícara absent while contacto, receção, penálti and tu are present, no display sense that is a
 Brazilian-usage marker (`BRAZIL_USAGE_GLOSS`), capoeira with a martial-art
 sense, and at most 1% of lemmas whose first sense is still a pointer (it prints
 that count).
 
 ## Measured size and shipping decision
 
-Build of 2026-12-21 (extract above): **58,679,296 bytes (58.7 MB)**, 61,239
-lemmas, 561,518 forms (`dropped_brazil` 3,905, `dropped_pos` 12,200,
-`dropped_pointer` 5,140, `skipped_form_of` 364,475, `skipped_no_gloss` 69,
-`unresolved_pointer` 318 = 0.52%). The build already ends with `VACUUM`.
+Build of 2026-12-21 (extract above): **58,503,168 bytes (58.5 MB)**, 60,895
+lemmas, 559,781 forms (`dropped_brazil` 3,896, `dropped_pos` 12,200,
+`dropped_pointer` 5,134, `dropped_brazil_counterpart` 350,
+`dropped_brazil_remnant` 3, `dropped_brazil_listed` 6, `skipped_form_of`
+364,475, `skipped_no_gloss` 69, `unresolved_pointer` 317 = 0.52%). The build already ends with `VACUUM`.
 
 Decision: **≤ 60 MB, so the db is bundled in the app.** The margin is small
-(1.3 MB); if a later extract pushes it over 60 MB, first drop `search_en` for
+(1.5 MB); if a later extract pushes it over 60 MB, first drop `search_en` for
 lemmas with no English, and if it is still over, download it on first run like
 the hearing model.
 
@@ -75,7 +78,7 @@ the hearing model.
   senses; entries with only those are skipped.
 - Brazilian *words* go, Brazilian *things* stay (Oli's decision). A sense is
   dropped when it is Brazilian usage: tagged `Brazil` (and not also
-  `Portugal`), or its gloss matches `BRAZIL_USAGE_GLOSS`, the markers found in
+  `Portugal`, `Azores` or `Madeira`), or its gloss matches `BRAZIL_USAGE_GLOSS`, the markers found in
   the extract: "Brazil[ian] [Portuguese] [standard] spelling/form of X",
   "representing … Brazil/Brazilian/Caipira/Rio de Janeiro/Minas Gerais …
   Portuguese" (eye-dialect and pronunciation spellings of Brazilian speech;
@@ -83,6 +86,27 @@ the hearing model.
   Senses merely about Brazil are kept: capoeira ("a martial art developed in
   Brazil"), carioca, Brazilian dishes, parties, gentilics. Entries left with no
   sense are dropped (e.g. berinjela, oxigênio).
+- Brazilian lemmas that Wiktionary leaves untagged (contato, recepção, gol):
+  - Counterparts: if an entry has a sense "European Portuguese [standard]
+    form/spelling of Y" or "Portugal form of Y" (`PT_STANDARD_GLOSS`), Y is the
+    Brazilian counterpart and is dropped in that POS (noun/adj together),
+    unless Y has a sense tagged Portugal/Azores/Madeira. contacto → contato,
+    receção → recepção, penálti → pênalti, golo → gol. AO90 note: this also
+    drops pre-AO90 spellings that Portugal used before 2009 (detectar,
+    óptica), since Wiktionary points from the current pt-PT standard to them.
+  - Remnants: an entry whose first sense was dropped as Brazilian and that is
+    left only with senses tagged historical/obsolete/archaic is dropped
+    (ônibus → "horse bus"). Requiring the first sense keeps tu ("you; thou" is
+    tagged archaic; its Brazil sense is second) and bobo ("jester").
+  - Listed: `BRAZILIAN_LEMMAS` in `brazilian.py`, the one source of truth
+    shared with `validate_packs.py` (its `BRAZILIAN` map minus
+    `PT_PT_HOMONYMS`, plus pedágio). **Known limit:** untagged vocabulary
+    differences (xícara, sorvete, pedágio) are only caught when listed there.
+    `PT_PT_HOMONYMS` (trem, banheiro, suco, açougue, torcedor, geladeira) stay:
+    their Brazilian sense is tagged and already dropped, and what remains is
+    a pt-PT meaning (trem = set, banheiro = lifeguard, torcedor = garrote).
+  - Counterparts and listed words are not stored as forms of other lemmas
+    either.
 - Entries whose every display sense is a pointer (tagged `alt-of` or
   `misspelling`: "alternative form of czar", "obsolete spelling of querosene")
   are dropped. Not pointers: senses also tagged `contraction` (ao, pela),
@@ -132,12 +156,15 @@ gender qualifiers), berinjela and fumo (Brazilian-usage markers), capoeira
 and carioca (Brazilian things, kept), acharam (untagged inflection),
 golo/gol and contacto/contato (pointer resolution), rótulo ("form of" inside a
 real gloss), animar and pô (Caipira eye dialect), Natal, Páscoa (+ surname),
-Brasil (+ surname) and Mekong (names), os (pronoun, not an inflection).
+Brasil (+ surname) and Mekong (names), os (pronoun, not an inflection),
+aspecto, recepção/receção, pênalti/penálti, xícara and ônibus (Task 2b).
 Synthetic lines carry `"_synthetic": true`: `ônibus` (Brazil-only), the
 `zzgen*` gender cases, `feio` (adjective), `zzbrazilsense`, `zzbrazilwood`,
 `zzformbrpt`, `zzunbalanced`, `zzchain0`–`zzchain3`, `zzorphan`, `zzmixedptr`,
 `zzbracketjoin`, `zznogloss`, `zzverbptr`/`zzhomo` (no cross-POS fallback) and
-`zznounptr`/`zzadjtarget` (noun → adj allowed).
+`zznounptr`/`zzadjtarget` (noun → adj allowed), `zzptcounter`/`zzbrcounter`
+(Portugal guard), `zzoldonly`, `zzremnant`, `zztulike` (remnant rule) and
+`zzazores` (Azores + Brazil is pt-PT).
 
 ## Topic packs
 
