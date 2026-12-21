@@ -70,6 +70,13 @@ def run(db_path: Path) -> int:
             if BRAZIL_USAGE_GLOSS.search(sense)
         ]
         check(not usage, f"senses are Brazilian-usage markers: {usage[:5]}")
+        # Pointers resolve within their POS only (noun<->adj allowed): no homographs.
+        for word, bad in (("tou", "hello"), ("fêz", "faeces")):
+            hits = [
+                (pos, senses) for pos, senses in conn.execute("SELECT pos, senses FROM lemma WHERE word = ?", (word,))
+                if any(bad in x for x in json.loads(senses))
+            ]
+            check(not hits, f"{word}: has a homograph sense containing {bad!r}: {hits}")
         capoeira = [json.loads(s) for (s,) in conn.execute("SELECT senses FROM lemma WHERE word = 'capoeira'")]
         check(any("martial art" in x for senses in capoeira for x in senses),
               f"capoeira: no martial-art sense; got {capoeira}")

@@ -42,17 +42,18 @@ senses for pointer resolution) and prints stats as JSON: `lemmas`, `forms`,
 
 `check_real.py` checks a real build: comboio (m, "train"), ementa (f), conta (f),
 golo (m) with a non-pointer sense containing "goal", contacto (m) with
-"contact", jogar (verb) with form joguei, no display sense that is a
+"contact", jogar (verb) with form joguei, tou without "hello" and fêz without
+"faeces" (no cross-POS homographs), no display sense that is a
 Brazilian-usage marker (`BRAZIL_USAGE_GLOSS`), capoeira with a martial-art
 sense, and at most 1% of lemmas whose first sense is still a pointer (it prints
 that count).
 
 ## Measured size and shipping decision
 
-Build of 2026-12-21 (extract above): **58,687,488 bytes (58.7 MB)**, 61,239
-lemmas, 561,518 forms (`dropped_brazil` 3,847, `dropped_pos` 12,200,
-`dropped_pointer` 5,198, `skipped_form_of` 364,475, `skipped_no_gloss` 69,
-`unresolved_pointer` 282 = 0.46%). The build already ends with `VACUUM`.
+Build of 2026-12-21 (extract above): **58,679,296 bytes (58.7 MB)**, 61,239
+lemmas, 561,518 forms (`dropped_brazil` 3,905, `dropped_pos` 12,200,
+`dropped_pointer` 5,140, `skipped_form_of` 364,475, `skipped_no_gloss` 69,
+`unresolved_pointer` 318 = 0.52%). The build already ends with `VACUUM`.
 
 Decision: **≤ 60 MB, so the db is bundled in the app.** The margin is small
 (1.3 MB); if a later extract pushes it over 60 MB, first drop `search_en` for
@@ -76,8 +77,9 @@ the hearing model.
   dropped when it is Brazilian usage: tagged `Brazil` (and not also
   `Portugal`), or its gloss matches `BRAZIL_USAGE_GLOSS`, the markers found in
   the extract: "Brazil[ian] [Portuguese] [standard] spelling/form of X",
-  "representing [rural] Brazil[ian] [rural] Portuguese" (eye-dialect and
-  pronunciation spellings), "of Brazilian usage", "Brazilian variant of".
+  "representing … Brazil/Brazilian/Caipira/Rio de Janeiro/Minas Gerais …
+  Portuguese" (eye-dialect and pronunciation spellings of Brazilian speech;
+  Lisbon, Porto, Azores… are not markers), "of Brazilian usage", "Brazilian variant of".
   Senses merely about Brazil are kept: capoeira ("a martial art developed in
   Brazil"), carioca, Brazilian dishes, parties, gentilics. Entries left with no
   sense are dropped (e.g. berinjela, oxigênio).
@@ -86,12 +88,16 @@ the hearing model.
   are dropped. Not pointers: senses also tagged `contraction` (ao, pela),
   `abbreviation` (Sr., tele, clippings) or `Portugal` (aspeto, brócolos).
   Entries with a mix keep all their senses.
-- Pointer resolution: a kept sense whose display text is "… form/spelling of X"
-  (up to 5 words before "form/spelling of", not "a form of …"; `POINTER_GLOSS`)
+- Pointer resolution: a kept sense whose display text starts with
+  "form/spelling of X", optionally after modifiers from `POINTER_MODIFIERS`
+  ("alternative", "pre-reform", "European Portuguese standard", "eye dialect"…;
+  `POINTER_GLOSS`), so "label in the form of a sticker" stays a real sense,
   is replaced by X's English senses, taken from the whole extract (X may itself
   have been dropped, e.g. Brazil's gol), without Brazil-only senses or senses
   of Brazilian usage. X is `alt_of[0].word` if present, else the text after
-  "of" up to `;`/`:`/`,`. Same POS preferred, else any. At most 2 hops
+  "of" up to `;`/`:`/`,`. X's senses are taken from the same POS only, except
+  that nouns and adjectives may resolve to each other (a wider fallback picked
+  homographs: tou → "hello", fêz → "faeces"). At most 2 hops
   (golo → gol, or X → pointer → real). Own real senses come first, then
   resolved ones, deduped, first 3; the resolved glosses are added to
   `search_en`. If nothing resolves, the pointer text stays and the entry counts
@@ -124,9 +130,11 @@ tsar and kerosene (pointer-only), ao (contraction), aspeto and Sr. (kept
 pointers), tablete and mangá (Brazil+Portugal), síndrome and bicha (commas in
 gender qualifiers), berinjela and fumo (Brazilian-usage markers), capoeira
 and carioca (Brazilian things, kept), acharam (untagged inflection),
-golo/gol and contacto/contato (pointer resolution), Natal, Páscoa (+ surname),
+golo/gol and contacto/contato (pointer resolution), rótulo ("form of" inside a
+real gloss), animar and pô (Caipira eye dialect), Natal, Páscoa (+ surname),
 Brasil (+ surname) and Mekong (names), os (pronoun, not an inflection).
 Synthetic lines carry `"_synthetic": true`: `ônibus` (Brazil-only), the
 `zzgen*` gender cases, `feio` (adjective), `zzbrazilsense`, `zzbrazilwood`,
 `zzformbrpt`, `zzunbalanced`, `zzchain0`–`zzchain3`, `zzorphan`, `zzmixedptr`,
-`zzbracketjoin` and `zznogloss`.
+`zzbracketjoin`, `zznogloss`, `zzverbptr`/`zzhomo` (no cross-POS fallback) and
+`zznounptr`/`zzadjtarget` (noun → adj allowed).

@@ -66,7 +66,7 @@ def test_brazil_only_word_dropped(db):
     conn, stats = db
     assert lemmas(conn, "ônibus") == []
     assert conn.execute("SELECT COUNT(*) FROM form WHERE form = 'ônibus'").fetchone()[0] == 0
-    assert stats["dropped_brazil"] == 3  # ônibus (tagged), berinjela and fumo (usage markers)
+    assert stats["dropped_brazil"] == 4  # ônibus (tagged); berinjela, fumo, animar (usage markers)
 
 
 def test_brackets_stripped(db):
@@ -91,7 +91,7 @@ def test_search_pt_folded(db):
 
 def test_stats(db):
     conn, stats = db
-    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 46
+    assert stats["lemmas"] == conn.execute("SELECT COUNT(*) FROM lemma").fetchone()[0] == 52
     assert stats["forms"] == conn.execute("SELECT COUNT(*) FROM form").fetchone()[0]
     assert stats["bytes"] > 0
 
@@ -234,7 +234,7 @@ def test_brazilian_usage_dropped_brazilian_things_kept(db):
     # A sense about a Brazilian thing stays.
     assert senses_of(conn, "zzbrazilsense")[0] == ["synthetic pt-PT sense", "a Brazilian dessert made with milk"]
     assert json.loads(lemmas(conn, "zzbrazilwood")[0][4]) == ["brazilwood"]
-    assert stats["dropped_brazil"] == 3  # ônibus (tagged), berinjela and fumo (usage markers)
+    assert stats["dropped_brazil"] == 4  # ônibus (tagged); berinjela, fumo, animar (usage markers)
     for (senses,) in conn.execute("SELECT senses FROM lemma"):
         for sense in json.loads(senses):
             assert not BRAZIL_USAGE_GLOSS.search(sense), sense
@@ -346,7 +346,7 @@ def test_unresolved_pointer_kept_and_counted(db):
     conn, stats = db
     assert senses_of(conn, "zzchain0")[0] == ["European Portuguese standard form of zzchain1"]
     assert senses_of(conn, "zzorphan")[0] == ["European Portuguese standard spelling of zzmissing"]
-    assert stats["unresolved_pointer"] == 3  # zzchain0, zzorphan, aspeto
+    assert stats["unresolved_pointer"] == 5  # zzchain0, zzorphan, aspeto, zzverbptr, pô (pôr not in fixture)
 
 
 def test_own_senses_before_resolved(db):
@@ -377,7 +377,7 @@ def test_stray_bracket_becomes_space(db):
 
 def test_skip_stats(db):
     _, stats = db
-    assert stats["skipped_form_of"] == 2  # comboio (verb form-of entry), acharam
+    assert stats["skipped_form_of"] == 3  # comboio (verb form-of entry), acharam, zzhomo (verb)
     assert stats["skipped_no_gloss"] == 1  # zznogloss
 
 
@@ -392,3 +392,36 @@ def test_kept_names_lose_surname_senses(db, word):
     conn, _ = db
     for row in lemmas(conn, word):
         assert "surname" not in row[4], row
+
+
+# --- Fix round 2 (Task 2 re-review). ---
+
+
+def test_no_cross_pos_fallback_for_verbs(db):
+    # zzverbptr (verb) -> zzhomo, whose verb entry is form-of only: it must not
+    # borrow zzhomo's noun sense (real case: tou -> "hello", fêz -> "faeces").
+    conn, _ = db
+    senses, search_en = senses_of(conn, "zzverbptr")
+    assert senses == ["pre-reform spelling of zzhomo"]
+    assert "homograph" not in search_en
+
+
+def test_noun_pointer_may_take_adj_senses(db):
+    conn, _ = db
+    assert senses_of(conn, "zznounptr")[0] == ["synthetic adjective sense"]
+
+
+def test_form_of_inside_a_real_gloss_is_not_a_pointer(db):
+    conn, _ = db
+    senses, _ = senses_of(conn, "rótulo")
+    assert senses[0] == "label in the form of a sticker"
+
+
+def test_caipira_eye_dialect_is_brazilian_usage(db):
+    # animar (noun): "eye dialect spelling of animal, representing Caipira Portuguese"
+    conn, _ = db
+    assert lemmas(conn, "animar") == []
+    # pô (verb): the Caipira sense goes, the apocopic one stays.
+    rows = [r for r in lemmas(conn, "pô") if r[2] == "verb"]
+    assert len(rows) == 1
+    assert "caipira" not in rows[0][5]

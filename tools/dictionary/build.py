@@ -33,14 +33,30 @@ PERSON_NAME_GLOSS = re.compile(r"^an? (?:[\w-]+ ){0,3}(?:surname|given name)\b",
 # Brazilian dishes or parties) don't match and are kept.
 BRAZIL_USAGE_GLOSS = re.compile(
     r"Brazil(?:ian)? (?:Portuguese )?(?:standard )?(?:spelling|form) of"  # "Brazilian Portuguese standard spelling of oxigénio", "Brazil spelling of skatista"
-    r"|representing (?:rural )?Brazil(?:ian)? (?:rural )?Portuguese"      # eye dialect / pronunciation spellings
+    # eye dialect / pronunciation spellings of Brazilian speech: "representing Brazil
+    # Portuguese", "… Northeast Brazil …", "… rural Brazilian …", "… Caipira …",
+    # "… Rio de Janeiro …", "… Minas Gerais …" (Lisbon, Porto, Azores etc. are not markers)
+    r"|representing [\w ]*?(?:Brazil(?:ian)?|Caipira|Rio de Janeiro|Minas Gerais)\b[\w ]*?Portuguese"
     r"|of Brazilian usage"                                                # "a male given name of Brazilian usage"
     r"|Brazilian variant of"                                              # "Brazilian variant of Jerónimo"
 )
 # Display text that only points at another word: "European Portuguese
 # standard form of gol", "alternative spelling of X", "obsolete form of X".
-# Up to 5 words before "form/spelling of"; not "a form of ...".
-POINTER_GLOSS = re.compile(r"^(?!(?:a|an|the|any|one|some)\s)((?:[\w'/-]+ ){0,5})(?:form|spelling) of (.+)$", re.I)
+# The gloss must START with the pointer phrase, optionally after these
+# modifiers (all seen in the extract), so "label in the form of a sticker"
+# is a real sense.
+POINTER_MODIFIERS = (
+    "alternative", "pre-reform", "obsolete", "archaic", "dated", "nonstandard",
+    "superseded", "rare", "uncommon", "informal", "proscribed", "prescribed",
+    "standard", "european", "brazilian", "brazil", "portugal", "madeira", "portuguese",
+    "eye", "dialect", "pronunciation", "letter-case", "honorific",
+    "apocopic", "syncopic", "apheretic", "adapted", "unadapted",
+    "filter-avoidance", "censored", "pet", "or", "rural",
+)
+POINTER_GLOSS = re.compile(
+    r"^((?:(?:" + "|".join(re.escape(m) for m in POINTER_MODIFIERS) + r") )*)(?:form|spelling) of (.+)$",
+    re.I,
+)
 MAX_HOPS = 2
 # Senses that only point at another word ("alternative form of X"), by tag.
 POINTER_TAGS = {"alt-of", "misspelling"}
@@ -249,14 +265,21 @@ class Resolver:
                 glosses = [g.lower() for g in s.get("glosses") or []]
                 self.real.setdefault(word, {}).setdefault(pos, []).append((d, glosses))
 
+    # A pointer resolves only within its POS, except nouns and adjectives
+    # (many pt words are both). Any wider fallback picks unrelated homographs:
+    # tou (verb) -> "hello", fêz (verb) -> "faeces".
+    COMPATIBLE_POS = {"noun": ("noun", "adj"), "adj": ("adj", "noun")}
+
     def _by_pos(self, table: dict, word: str, pos: str) -> list:
         per_pos = table.get(word) or {}
-        if per_pos.get(pos):
-            return per_pos[pos]
-        return [x for values in per_pos.values() for x in values]
+        for p in self.COMPATIBLE_POS.get(pos, (pos,)):
+            if per_pos.get(p):
+                return per_pos[p]
+        return []
 
     def resolve(self, word: str, pos: str, hop: int = 1) -> list[tuple[str, list[str]]]:
-        """Real senses of `word`, following pointers for at most MAX_HOPS hops in all."""
+        """Real senses of `word` in `pos` (or a compatible POS), following
+        pointers for at most MAX_HOPS hops in all."""
         real = self._by_pos(self.real, word, pos)
         if real:
             return real
