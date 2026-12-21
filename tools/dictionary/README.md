@@ -138,3 +138,25 @@ Synthetic lines carry `"_synthetic": true`: `ônibus` (Brazil-only), the
 `zzformbrpt`, `zzunbalanced`, `zzchain0`–`zzchain3`, `zzorphan`, `zzmixedptr`,
 `zzbracketjoin`, `zznogloss`, `zzverbptr`/`zzhomo` (no cross-POS fallback) and
 `zznounptr`/`zzadjtarget` (noun → adj allowed).
+
+## Topic packs
+
+`app-content/topics/*.json` are the hand-written topic packs (format in
+`validate_packs.py`'s docstring). Validate them against a real build:
+
+```bash
+cd tools/dictionary
+.venv/bin/python validate_packs.py data/dictionary.db ../../app-content/topics/*.json   # ends "0 errors"
+```
+
+A word's lemma (`pt` without its leading article) must be in the dictionary with
+the item's `pos`; a noun's article must agree with its gender. Every phrase token
+not on `FUNCTION_WORDS` must be a lemma or form. `BRAZILIAN` lists Brazilian
+choices the dictionary can't reject (trem, banheiro, café da manhã…); the
+Brazilian gerund (estou comendo) and a sentence-initial clitic (me chamo) are
+also reported. If a word fails, fix the pack, not the validator.
+
+`test_validate_packs.py` builds its db from `fixtures/sample.jsonl` plus
+`fixtures/packs_extra.jsonl` (the real ementa noun line; kept separate so
+`test_build.py`'s counts don't change). `test_real_packs_validate` runs the CLI
+on the real packs and is skipped when `data/dictionary.db` isn't built.

@@ -1,0 +1,31 @@
+{
+  "id": "butcher",
+  "name": "At the butcher's",
+  "items": [
+    {"pt": "o talho", "en": "the butcher's", "kind": "word", "pos": "noun"},
+    {"pt": "o talhante", "en": "the butcher", "kind": "word", "pos": "noun"},
+    {"pt": "a carne", "en": "the meat", "kind": "word", "pos": "noun"},
+    {"pt": "o frango", "en": "the chicken", "kind": "word", "pos": "noun"},
+    {"pt": "o borrego", "en": "the lamb", "kind": "word", "pos": "noun"},
+    {"pt": "a vitela", "en": "the veal", "kind": "word", "pos": "noun"},
+    {"pt": "o coelho", "en": "the rabbit", "kind": "word", "pos": "noun"},
+    {"pt": "o peru", "en": "the turkey", "kind": "word", "pos": "noun"},
+    {"pt": "o bife", "en": "the steak", "kind": "word", "pos": "noun"},
+    {"pt": "a costeleta", "en": "the chop", "kind": "word", "pos": "noun"},
+    {"pt": "o lombo", "en": "the loin", "kind": "word", "pos": "noun"},
+    {"pt": "a salsicha", "en": "the sausage", "kind": "word", "pos": "noun"},
+    {"pt": "o fiambre", "en": "the ham", "kind": "word", "pos": "noun"},
+    {"pt": "o osso", "en": "the bone", "kind": "word", "pos": "noun"},
+    {"pt": "o quilo", "en": "the kilo", "kind": "word", "pos": "noun"},
+    {"pt": "a fatia", "en": "the slice", "kind": "word", "pos": "noun"},
+    {"pt": "picar", "en": "to mince", "kind": "word", "pos": "verb"},
+    {"pt": "cortar", "en": "to cut", "kind": "word", "pos": "verb"},
+    {"pt": "magro", "en": "lean", "kind": "word", "pos": "adj"},
+    {"pt": "a carne picada", "en": "mince (minced meat)", "kind": "phrase"},
+    {"pt": "a carne de porco", "en": "pork", "kind": "phrase"},
+    {"pt": "a carne de vaca", "en": "beef", "kind": "phrase"},
+    {"pt": "queria meio quilo, por favor", "en": "I'd like half a kilo, please", "kind": "phrase"},
+    {"pt": "pode cortar às fatias?", "en": "could you slice it?", "kind": "phrase"},
+    {"pt": "mais alguma coisa?", "en": "anything else?", "kind": "phrase"}
+  ]
+}
