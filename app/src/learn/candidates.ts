@@ -45,60 +45,122 @@ function sameCase(original: string, replacement: string): string {
 }
 
 /**
- * Nouns whose gender is known, for phrases: the head word of every pack noun, gender from its
- * written article (Ruling 11). Keyed by folded word ('agua' for 'a água').
+ * Dictionary gender of a noun, keyed by the lowercased word exactly as `nounsNeedingGender`
+ * returns it (accents kept, so it can be looked up). 'mf' = common gender ("o/a talhante").
  */
-export const PACK_NOUN_GENDERS: ReadonlyMap<string, NounGender> = (() => {
+export type NounGenders = ReadonlyMap<string, 'm' | 'f' | 'mf'>;
+
+/**
+ * Pack nouns' head words with the gender of their written article (Ruling 11), keyed by the
+ * lowercased word ('água' for 'a água'). Wins over the dictionary for m/f, but a dictionary 'mf' vetoes.
+ */
+const PACK_NOUN_GENDERS: ReadonlyMap<string, NounGender> = (() => {
   const m = new Map<string, NounGender>();
   for (const i of ITEMS) {
     if (i.kind !== 'word' || i.pos !== 'noun' || (i.gender !== 'm' && i.gender !== 'f')) continue;
     const head = i.pt.split(' ')[1];
-    if (head !== undefined) m.set(fold(head), i.gender);
+    if (head !== undefined) m.set(head.toLowerCase(), i.gender);
   }
   return m;
 })();
 
-/** Gender of a noun token, singular as written or (for a plural article) with -s / -es stripped. */
-function nounGender(token: string, plural: boolean, nouns: ReadonlyMap<string, NounGender>): NounGender | undefined {
-  const w = fold(token.match(/^[\p{L}-]+/u)?.[0] ?? '');
-  if (w === '') return undefined;
-  if (!plural) return nouns.get(w);
-  for (const stem of [w.replace(/s$/, ''), w.replace(/es$/, '')]) {
-    if (stem !== w && nouns.has(stem)) return nouns.get(stem);
+const WORD = /^[\p{L}-]+/u;
+
+/**
+ * Singular look-up words for a noun token: as written, or for a plural article the token with
+ * -s and with -es stripped (both tried; the dictionary decides which is a word).
+ * Limit: plurals in -ões/-ães/-ãos (estações, pães) and -is (papéis) don't strip to their
+ * singular, so such nouns are never swapped. None of the packs' phrases has one yet.
+ */
+function stems(token: string, plural: boolean): string[] {
+  const w = (token.match(WORD)?.[0] ?? '').toLowerCase();
+  if (w === '') return [];
+  if (!plural) return [w];
+  return [...new Set([w.replace(/s$/, ''), w.replace(/es$/, '')])].filter((x) => x !== w && x !== '');
+}
+
+/**
+ * Gender to swap against, or undefined for "don't swap": a dictionary 'mf' always vetoes
+ * (Ruling 39: "a talhante" is right for a woman); else a pack noun's written-article gender
+ * (Ruling 11); else the dictionary's m/f.
+ */
+function swapGender(words: string[], nounGenders: NounGenders): NounGender | undefined {
+  for (const w of words) {
+    const dict = nounGenders.get(w);
+    if (dict === 'mf') return undefined;
+    const g = PACK_NOUN_GENDERS.get(w) ?? dict;
+    if (g !== undefined) return g;
   }
   return undefined;
 }
 
-/** Leading article swaps for a noun item: opposite gender; a plural also gets its own singular. */
-function nounVariants(target: string): string[] {
+/** The token after each article/contraction in a phrase: [index of article, article, next word]. */
+function articleSlots(parts: string[]): { i: number; a: Article; next: string }[] {
+  const out: { i: number; a: Article; next: string }[] = [];
+  for (let i = 0; i + 2 < parts.length; i += 2) {
+    const a = ARTICLES.get(parts[i].toLowerCase());
+    if (a !== undefined) out.push({ i, a, next: parts[i + 2] });
+  }
+  return out;
+}
+
+/** A noun item's leading article and head word, or null (no article written). */
+function leadingArticle(target: string): { first: string; a: Article; rest: string; head: string } | null {
   const space = target.indexOf(' ');
-  if (space < 0) return [];
+  if (space < 0) return null;
   const first = target.slice(0, space);
-  const rest = target.slice(space);
   const a = ARTICLES.get(first.toLowerCase());
   // A noun item's own article is o/a/os/as/um/uma/uns/umas, never a contraction.
-  if (a === undefined || (a.row[0] !== 'o' && a.row[0] !== 'um')) return [];
+  if (a === undefined || (a.row[0] !== 'o' && a.row[0] !== 'um')) return null;
+  const rest = target.slice(space);
+  return { first, a, rest, head: rest.trim().split(' ')[0] };
+}
+
+/**
+ * The words whose dictionary gender `candidates` needs for this item (lowercased, accents kept),
+ * so the screen can build `nounGenders` before scoring:
+ *   for (const w of nounsNeedingGender(item)) { const g = (await lookupLemma(db, w, 'noun'))?.gender; if (g) map.set(w, g); } A word the
+ * dictionary doesn't have is simply left out of the map.
+ * - Noun item: its head word. Phrase: the word after every article/contraction (singular stems
+ *   for a plural article). Anything else: none.
+ */
+export function nounsNeedingGender(item: Item): string[] {
+  if (item.kind === 'phrase') {
+    const parts = item.pt.split(/(\s+)/);
+    return [...new Set(articleSlots(parts).flatMap(({ a, next }) => stems(next, a.plural)))];
+  }
+  if (item.pos !== 'noun') return [];
+  const lead = leadingArticle(displayPt(item));
+  if (lead === null) return [];
+  return stems(lead.head, false);
+}
+
+/**
+ * Leading article swaps for a noun item: opposite gender; a plural also gets its own singular.
+ * None when the dictionary says the noun is common gender (mf).
+ */
+function nounVariants(target: string, nounGenders: NounGenders): string[] {
+  const lead = leadingArticle(target);
+  if (lead === null) return [];
+  if (nounGenders.get(stems(lead.head, false)[0] ?? '') === 'mf') return [];
+  const { first, a, rest } = lead;
   const out = [articleWord(a, other(a.gender), a.plural)];
   if (a.plural) out.push(articleWord(a, a.gender, false));
   return out.map((w) => sameCase(first, w) + rest);
 }
 
 /**
- * Phrase variants: for every article (or contraction) directly before a noun of known, agreeing
- * gender, the phrase with that one article swapped to the other gender. "a" before a word that
- * isn't a known noun ("a que horas", "estou a ver") is a preposition and is left alone.
+ * Phrase variants: for every article (or contraction) directly before a noun of known, agreeing,
+ * non-mf gender, the phrase with that one article swapped to the other gender. "a" before a word
+ * that isn't a known noun ("a que horas", "estou a ver") is a preposition and is left alone.
  */
-function phraseVariants(target: string, nouns: ReadonlyMap<string, NounGender>): string[] {
+function phraseVariants(target: string, nounGenders: NounGenders): string[] {
   const parts = target.split(/(\s+)/); // words at even indexes, whitespace at odd ones
   const out: string[] = [];
-  for (let i = 0; i + 2 < parts.length; i += 2) {
-    const word = parts[i];
-    const a = ARTICLES.get(word.toLowerCase());
-    if (a === undefined) continue;
-    const g = nounGender(parts[i + 2], a.plural, nouns);
-    if (g !== a.gender) continue;
+  for (const { i, a, next } of articleSlots(parts)) {
+    if (swapGender(stems(next, a.plural), nounGenders) !== a.gender) continue;
     const swapped = [...parts];
-    swapped[i] = sameCase(word, articleWord(a, other(a.gender), a.plural));
+    swapped[i] = sameCase(parts[i], articleWord(a, other(a.gender), a.plural));
     out.push(swapped.join(''));
   }
   return out;
@@ -185,19 +247,21 @@ function verbVariants(target: string, forms: { form: string; tags: string }[]): 
  * - Verbs: up to 4 other real forms of the lemma from `formsOf(db, lemma, 'verb')` (see
  *   verbVariants). Throws if `forms` is empty: a pack verb missing from the dictionary is a bug.
  * - Phrases: each article/contraction before a noun of known gender swapped, one per variant.
- *   Known gender = a pack noun (`nouns`, default PACK_NOUN_GENDERS).
+ *   Known gender = a pack noun's written article, else `nounGenders` (m/f).
+ * - Never swaps before a noun `nounGenders` calls 'mf' (Ruling 39): both articles are right.
+ * `nounGenders`: folded word -> dictionary gender, for the words `nounsNeedingGender(item)` lists.
  * - Adjectives and other words: none ("magra" for "lean" isn't wrong).
  * No variants -> `[target]` (Speak then uses SINGLE_FLOOR).
  */
 export function candidates(
   item: Item,
   forms: { form: string; tags: string }[],
-  nouns: ReadonlyMap<string, NounGender> = PACK_NOUN_GENDERS,
+  nounGenders: NounGenders,
 ): string[] {
   const target = item.kind === 'word' && item.pos === 'noun' && item.gender === 'mf' ? item.pt : displayPt(item);
   let variants: string[] = [];
-  if (item.kind === 'phrase') variants = phraseVariants(target, nouns);
-  else if (item.pos === 'noun') variants = item.gender === null || item.gender === 'mf' ? [] : nounVariants(target);
+  if (item.kind === 'phrase') variants = phraseVariants(target, nounGenders);
+  else if (item.pos === 'noun') variants = item.gender === null || item.gender === 'mf' ? [] : nounVariants(target, nounGenders);
   else if (item.pos === 'verb') variants = verbVariants(target, forms);
 
   const out = [target];

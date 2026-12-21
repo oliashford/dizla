@@ -112,6 +112,65 @@ describe('<ModelPanel>', () => {
     expect(await screen.findByText('Load')).toBeTruthy();
   });
 
+  it('Busy: offers Check again, which re-reads the status (ready -> Load)', async () => {
+    mockModule.downloadModel.mockImplementationOnce(async () => {
+      throw coded('Busy', 'A download is already running');
+    });
+    await render(<ModelPanel onReady={jest.fn()} />);
+    await act(async () => fireEvent.press(await screen.findByText('Download (672 MB)')));
+    expect(screen.getByText('A download is already running.')).toBeTruthy();
+    mockHearing.status = { ...missingAll(), missing: [], ready: true };
+    const calls = mockModule.modelStatus.mock.calls.length;
+    await act(async () => fireEvent.press(screen.getByText('Check again')));
+    expect(mockModule.modelStatus.mock.calls.length).toBe(calls + 1);
+    expect(screen.getByText('Load')).toBeTruthy();
+    expect(screen.queryByText('Downloading…')).toBeNull();
+  });
+
+  it('Busy: Check again with the model still missing offers Download again, not an endless wait', async () => {
+    mockModule.downloadModel.mockImplementationOnce(async () => {
+      throw coded('Busy', 'A download is already running');
+    });
+    await render(<ModelPanel onReady={jest.fn()} />);
+    await act(async () => fireEvent.press(await screen.findByText('Download (672 MB)')));
+    await act(async () => fireEvent.press(screen.getByText('Check again')));
+    expect(screen.getByText('Download (672 MB)')).toBeTruthy();
+    // A progress event means a download is in fact running: back to showing it.
+    await act(async () => mockHearing.emit({ file: 'encoder.int8.onnx', bytes: 50_000_000, total: TOTAL }));
+    expect(screen.getByText('Downloading…')).toBeTruthy();
+    expect(screen.getByText('50 of 672 MB')).toBeTruthy();
+  });
+
+  describe('no progress for 30 s', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('says so and offers Check again; any progress event resets the clock', async () => {
+      await render(<ModelPanel onReady={jest.fn()} />);
+      await act(async () => {});
+      await act(async () => fireEvent.press(screen.getByText('Download (672 MB)')));
+      const stalled = 'No progress for a while — Check again';
+
+      await act(async () => jest.advanceTimersByTime(29_000));
+      expect(screen.queryByText(stalled)).toBeNull();
+      await act(async () => mockHearing.emit({ file: 'encoder.int8.onnx', bytes: 10_000_000, total: TOTAL }));
+      await act(async () => jest.advanceTimersByTime(29_000));
+      expect(screen.queryByText(stalled)).toBeNull();
+
+      await act(async () => jest.advanceTimersByTime(1_000));
+      expect(screen.getByText(stalled)).toBeTruthy();
+      expect(screen.getByText('Downloading…')).toBeTruthy();
+
+      await act(async () => mockHearing.emit({ file: 'encoder.int8.onnx', bytes: 20_000_000, total: TOTAL }));
+      expect(screen.queryByText(stalled)).toBeNull();
+
+      await act(async () => jest.advanceTimersByTime(30_000));
+      mockHearing.status = { ...missingAll(), missing: [], ready: true };
+      await act(async () => fireEvent.press(screen.getByText('Check again')));
+      expect(screen.getByText('Load')).toBeTruthy();
+    });
+  });
+
   it('downloaded but not loaded: offers Load; a successful download leads there too', async () => {
     await render(<ModelPanel onReady={jest.fn()} />);
     await act(async () => fireEvent.press(await screen.findByText('Download (672 MB)')));

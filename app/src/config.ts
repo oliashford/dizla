@@ -6,10 +6,11 @@
 export const SPEAK_MARGIN = 1.0;
 
 /**
- * Speak floor when there is nothing to compare against (a phrase or word with no generated
- * mistake candidates): the take is called correct only if log P(target | audio) is above this
- * much per word of the target; otherwise it is "not sure" and nothing is recorded. With a
- * single candidate there is no runner-up, so a mumble would otherwise always "win".
+ * Speak floor, log P per word: a take is called at all (correct or mistake) only if the winning
+ * candidate's log P(candidate | audio) is above this much per word of that candidate; otherwise
+ * it is "not sure" and nothing is recorded. It is the whole test when there is a single
+ * candidate (no runner-up), and with several it stops a mumble that is merely "less bad" for one
+ * candidate from being called (Ruling 40).
  */
 export const SINGLE_FLOOR = -5;
 

@@ -8,6 +8,11 @@ const LOAD_THREADS = 4;
 
 const mb = (bytes: number) => Math.round(bytes / 1e6);
 
+/** A download with no progress event for this long is flagged (the native side sends ~2/s). */
+export const STALL_MS = 30_000;
+
+const STALLED = 'No progress for a while — Check again';
+
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -48,6 +53,9 @@ export function ModelPanel({ onReady }: { onReady: () => void }) {
   const [busy, setBusy] = useState<'download' | 'load' | null>(null);
   const [progress, setProgress] = useState<{ bytes: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** downloadModel said Busy: a download this panel didn't start is running (or was). */
+  const [elsewhere, setElsewhere] = useState(false);
+  const [stalled, setStalled] = useState(false);
   const mounted = useRef(true);
   const readyCalled = useRef(false);
 
@@ -74,9 +82,14 @@ export function ModelPanel({ onReady }: { onReady: () => void }) {
           // Also ends a download this panel didn't start (Busy): back to the real status.
           setBusy((b) => (b === 'download' ? null : b));
           setProgress(null);
+          setElsewhere(false);
+          setStalled(false);
           void refresh();
         } else {
+          // Progress means a download is running, whoever started it: show it.
+          setBusy((b) => b ?? 'download');
           setProgress({ bytes: e.bytes, total: e.total });
+          setStalled(false);
         }
       });
     } catch (e) {
@@ -87,6 +100,13 @@ export function ModelPanel({ onReady }: { onReady: () => void }) {
       sub?.remove();
     };
   }, [refresh]);
+
+  // Restarted by every progress event (progress changes) and by starting a download.
+  useEffect(() => {
+    if (busy !== 'download') return;
+    const t = setTimeout(() => setStalled(true), STALL_MS);
+    return () => clearTimeout(t);
+  }, [busy, progress]);
 
   const ready = status !== null && status.ready && status.loaded;
 
@@ -100,18 +120,36 @@ export function ModelPanel({ onReady }: { onReady: () => void }) {
   const download = async () => {
     setError(null);
     setProgress(null);
+    setElsewhere(false);
+    setStalled(false);
     setBusy('download');
     try {
       await hearing().downloadModel();
     } catch (e) {
       // A download already running (e.g. started before this screen opened): keep showing its
       // progress; its "done" event ends the wait.
-      if (codeOf(e) === 'Busy') return;
+      if (codeOf(e) === 'Busy') {
+        if (mounted.current) setElsewhere(true);
+        return;
+      }
       if (mounted.current) setError(downloadError(e));
     }
     if (!mounted.current) return;
     setBusy(null);
     setProgress(null);
+    await refresh();
+  };
+
+  /**
+   * Leaves the download wait and re-reads the real status: ready -> Load; still missing ->
+   * Download again (which says Busy again if one really is running). A later progress event
+   * brings the progress view back.
+   */
+  const checkAgain = async () => {
+    setElsewhere(false);
+    setStalled(false);
+    setProgress(null);
+    setBusy((b) => (b === 'download' ? null : b));
     await refresh();
   };
 
@@ -160,6 +198,9 @@ export function ModelPanel({ onReady }: { onReady: () => void }) {
           </Text>
         )}
         <Text style={styles.muted}>Keep dizla open until it finishes. If it stops, tap Download again: finished files are kept.</Text>
+        {elsewhere && <Text style={styles.text}>A download is already running.</Text>}
+        {stalled && <Text style={styles.error}>{STALLED}</Text>}
+        {(elsewhere || stalled) && <Action label="Check again" onPress={checkAgain} />}
       </>
     );
   } else if (busy === 'load') {

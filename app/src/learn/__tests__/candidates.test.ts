@@ -1,9 +1,10 @@
 import { ITEMS } from '../../content/packs';
-import { candidates, MAX_CANDIDATES } from '../candidates';
+import { candidates as candidatesWith, MAX_CANDIDATES, nounsNeedingGender, type NounGenders } from '../candidates';
 import { displayPt } from '../display';
 import { fold } from '../search';
 import type { Item } from '../types';
 import { item } from '../__fixtures__/item';
+import NOUN_GENDERS from '../__fixtures__/noun-genders.json';
 import VERB_FORMS from '../__fixtures__/verb-forms.json';
 
 /**
@@ -13,6 +14,17 @@ import VERB_FORMS from '../__fixtures__/verb-forms.json';
  *   where l.word = ? and l.pos = 'verb' order by f.rowid
  */
 const FORMS: Record<string, { form: string; tags: string }[]> = VERB_FORMS;
+
+/**
+ * noun-genders.json: for every word nounsNeedingGender lists across the packs, the gender the
+ * real dictionary.db gives it the way lookupLemma(db, word, 'noun') picks a lemma
+ * (select gender from lemma where word = ? and pos = 'noun' order by id limit 1); words with no
+ * noun lemma ("ver", "que") are absent.
+ */
+const GENDERS: NounGenders = new Map(Object.entries(NOUN_GENDERS as Record<string, 'm' | 'f' | 'mf'>));
+
+/** candidates with the real dictionary genders. */
+const candidates = (i: Item, forms: { form: string; tags: string }[]) => candidatesWith(i, forms, GENDERS);
 
 const pack = (pt: string): Item => {
   const found = ITEMS.find((i) => i.pt === pt);
@@ -59,6 +71,16 @@ describe('candidates: nouns', () => {
   it('indefinite articles swap um <-> uma', () => {
     const mesa = item({ id: 'uma-mesa', pt: 'uma mesa', gender: 'f' });
     expect(candidates(mesa, [])).toEqual(['uma mesa', 'um mesa']);
+  });
+
+  it('common-gender (mf in the dictionary) pack nouns get no article variant (Ruling 39)', () => {
+    expect(candidates(pack('o guarda-redes'), [])).toEqual(['o guarda-redes']);
+    expect(candidates(pack('o talhante'), [])).toEqual(['o talhante']);
+    expect(candidates(pack('o árbitro'), [])).toEqual(['o árbitro']);
+  });
+
+  it('a pack noun keeps its written-article gender when the map is silent (Ruling 11)', () => {
+    expect(candidatesWith(pack('a ementa'), [], new Map())).toEqual(['a ementa', 'o ementa']);
   });
 
   it('a bare noun with known gender is scored as displayed (article added)', () => {
@@ -141,6 +163,7 @@ describe('candidates: phrases', () => {
     ]);
     expect(candidates(pack('estou à espera do autocarro'), [])).toEqual([
       'estou à espera do autocarro',
+      'estou ao espera do autocarro',
       'estou à espera da autocarro',
     ]);
     expect(candidates(pack('pode cortar às fatias?'), [])).toEqual(['pode cortar às fatias?', 'pode cortar aos fatias?']);
@@ -155,9 +178,23 @@ describe('candidates: phrases', () => {
     expect(candidates(pack('estou a ver o jogo'), [])).toEqual(['estou a ver o jogo', 'estou a ver a jogo']);
   });
 
-  it('leaves nouns whose gender is unknown (not a pack noun) alone', () => {
-    expect(candidates(pack('queria um café'), [])).toEqual(['queria um café']);
-    expect(candidates(pack('qual é o resultado?'), [])).toEqual(['qual é o resultado?']);
+  it('swaps before a non-pack noun when the dictionary gives m or f (café -> m)', () => {
+    expect(candidates(pack('queria um café'), [])).toEqual(['queria um café', 'queria uma café']);
+    expect(candidatesWith(pack('queria um café'), [], new Map([['café', 'm']]))).toContain('queria uma café');
+    expect(candidates(pack('qual é o resultado?'), [])).toEqual(['qual é o resultado?', 'qual é a resultado?']);
+  });
+
+  it('leaves nouns of unknown gender alone (not a pack noun, not in the map)', () => {
+    expect(candidatesWith(pack('queria um café'), [], new Map())).toEqual(['queria um café']);
+  });
+
+  it('never swaps before a common-gender (mf) noun, even a pack one (Ruling 39)', () => {
+    const p = item({ id: 'p', pt: 'o árbitro e a conta', kind: 'phrase', pos: 'other', gender: null });
+    expect(candidates(p, [])).toEqual(['o árbitro e a conta', 'o árbitro e o conta']);
+    const q = item({ id: 'q', pt: 'onde está o talhante?', kind: 'phrase', pos: 'other', gender: null });
+    expect(candidates(q, [])).toEqual(['onde está o talhante?']);
+    // The veto beats the pack's written article: conta made mf here.
+    expect(candidatesWith(pack('a conta, por favor'), [], new Map([['conta', 'mf']]))).toEqual(['a conta, por favor']);
   });
 
   it('keeps a capitalised article capitalised', () => {
@@ -190,7 +227,8 @@ describe('candidates for every real pack item', () => {
     for (const i of ITEMS.filter((x) => x.kind === 'word' && x.pos === 'noun')) {
       const [target, ...variants] = candidates(i, []);
       const rest = target.slice(target.indexOf(' '));
-      expect(variants.length).toBeGreaterThan(0);
+      const common = GENDERS.get(target.split(' ')[1]) === 'mf';
+      expect(variants.length).toBe(common ? 0 : 1);
       for (const v of variants) {
         expect(v.slice(v.indexOf(' '))).toBe(rest);
         expect(v.split(' ')[0]).toMatch(/^(o|a|os|as|um|uma)$/);
@@ -206,5 +244,32 @@ describe('candidates for every real pack item', () => {
       const real = new Set(FORMS[i.pt].map((f) => f.form));
       expect(out.every((c) => real.has(c))).toBe(true);
     }
+  });
+});
+
+describe('nounsNeedingGender', () => {
+  it('a noun item: its head word, accents kept', () => {
+    expect(nounsNeedingGender(pack('a água'))).toEqual(['água']);
+    expect(nounsNeedingGender(pack('o cartão amarelo'))).toEqual(['cartão']);
+    expect(nounsNeedingGender(item({ id: 'c', pt: 'comboio', gender: 'm' }))).toEqual(['comboio']);
+  });
+
+  it('a phrase: the word after each article or contraction, singular for a plural article', () => {
+    expect(nounsNeedingGender(pack('onde é a paragem do autocarro?'))).toEqual(['paragem', 'autocarro']);
+    expect(nounsNeedingGender(pack('pode cortar às fatias?'))).toEqual(['fatia']);
+    expect(nounsNeedingGender(pack('a que horas parte o comboio?'))).toEqual(['que', 'comboio']);
+    expect(nounsNeedingGender(pack('faz favor!'))).toEqual([]);
+  });
+
+  it('verbs and adjectives: none', () => {
+    expect(nounsNeedingGender(pack('pedir'))).toEqual([]);
+    expect(nounsNeedingGender(pack('magro'))).toEqual([]);
+  });
+
+  it('the fixture covers every word the packs need (so these tests use real genders)', () => {
+    const fixtureWords = new Set(Object.keys(NOUN_GENDERS));
+    const missing = ITEMS.flatMap(nounsNeedingGender).filter((w) => !fixtureWords.has(w));
+    // Only words with no noun lemma in the dictionary.
+    expect([...new Set(missing)].sort()).toEqual(['que', 'ver']);
   });
 });

@@ -76,4 +76,19 @@ describe('verdict edge cases', () => {
     expect(verdict([-9, -1, -1.5], 1, ['a', 'b', 'c'])).toEqual({ kind: 'unsure', heard: null });
     expect(verdict([-9, -5, -1], 1, ['a', 'b', 'c'])).toEqual({ kind: 'mistake', heard: 'c' });
   });
+
+  it('the floor applies with several candidates too (Ruling 40): margin >= 1 but winner below floor -> unsure', () => {
+    // 'a conta' is 2 words -> floor -10.
+    expect(verdict([-10.5, -20], 1, PAIR)).toEqual({ kind: 'unsure', heard: null });
+    expect(verdict([-20, -10.5], 1, PAIR)).toEqual({ kind: 'unsure', heard: null });
+    expect(verdict([-10, -20], 1, PAIR)).toEqual({ kind: 'unsure', heard: null });
+    expect(verdict([-9.9, -20], 1, PAIR)).toEqual({ kind: 'correct', heard: 'a conta' });
+    expect(verdict([-20, -9.9], 1, PAIR)).toEqual({ kind: 'mistake', heard: 'o conta' });
+  });
+
+  it('the floor is per word of the winner, not the target', () => {
+    // Winner 'b c d' has 3 words -> floor -15.
+    expect(verdict([-30, -14, -30], 1, ['a', 'b c d', 'e'])).toEqual({ kind: 'mistake', heard: 'b c d' });
+    expect(verdict([-30, -16, -30], 1, ['a', 'b c d', 'e'])).toEqual({ kind: 'unsure', heard: null });
+  });
 });
