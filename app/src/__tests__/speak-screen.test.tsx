@@ -767,15 +767,25 @@ describe('Microphone permission', () => {
 });
 
 describe('Hearing model', () => {
-  it('not loaded: shows the model panel instead of the card and deals nothing; Load starts the round', async () => {
+  it('not loaded: shows the model panel loading it by itself and deals nothing until loaded; then the round starts', async () => {
     mockHearing.status = { ...mockHearing.status, loaded: false };
+    let finishLoad: () => void = () => {};
+    mockHearingModule.load.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finishLoad = () => {
+            mockHearing.status = { ...mockHearing.status, loaded: true };
+            resolve({ loadMs: 1, rssMb: 1, peakRssMb: 1 });
+          };
+        }),
+    );
     await startRound(db, { activity: 'listen', topicId: 'travel', itemIds: [CONTA.id], startedAt: 1000 });
     await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
-    expect(await screen.findByText('The speech model is on this phone. Load it to start speaking.')).toBeTruthy();
+    expect(await screen.findByText('Loading the speech model…')).toBeTruthy();
     expect(screen.queryByTestId('speak-card')).toBeNull();
     expect(await savedRound()).toMatchObject({ activity: 'listen' });
 
-    await act(async () => fireEvent.press(screen.getByText('Load')));
+    await act(async () => finishLoad());
     expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
     expect(await savedRound()).toMatchObject({ activity: 'speak' });
   });
@@ -928,8 +938,9 @@ describe('Fix round 1', () => {
   it('deletes a leftover take when the model panel is shown', async () => {
     mockFiles.add('file:///cache/speak-take.wav');
     mockHearing.status = { ...mockHearing.status, loaded: false };
+    mockHearingModule.load.mockImplementationOnce(() => new Promise(() => {}));
     await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
-    await screen.findByText('The speech model is on this phone. Load it to start speaking.');
+    await screen.findByText('Loading the speech model…');
     expect(mockFiles.size).toBe(0);
   });
 

@@ -38,12 +38,14 @@ function loadError(e: unknown): string {
   const msg = messageOf(e);
   return codeOf(e) === 'ModelMissing'
     ? `Some model files are missing or damaged (${msg}). Tap Download to fetch them again.`
-    : `Couldn't load the speech model (${msg}). Close other apps and tap Load again. If it keeps happening, tell Oli.`;
+    : `Couldn't load the speech model (${msg}). Close other apps and tap Try again. If it keeps happening, tell Oli.`;
 }
 
 /**
  * The hearing model's status, download (with progress) and load, shown where Speak would be
- * until the model is on the phone and loaded; then calls `onReady()` once.
+ * until the model is on the phone and loaded; then calls `onReady()` once. Files on the phone
+ * but not loaded are loaded by itself ("Loading the speech model…", final review M6); a failed
+ * load is shown with Try again and is never retried by itself.
  * Logic follows the spike's HearScreen. The native module has no cancel, so none is offered.
  * Every failure is shown in red with what to do next.
  */
@@ -53,6 +55,8 @@ export function ModelPanel({ onReady }: { onReady: () => void }) {
   const [busy, setBusy] = useState<'download' | 'load' | null>(null);
   const [progress, setProgress] = useState<{ bytes: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The last load failed: shown with Try again; no automatic load until then. */
+  const [loadFailed, setLoadFailed] = useState(false);
   /** downloadModel said Busy: a download this panel didn't start is running (or was). */
   const [elsewhere, setElsewhere] = useState(false);
   const [stalled, setStalled] = useState(false);
@@ -119,6 +123,8 @@ export function ModelPanel({ onReady }: { onReady: () => void }) {
 
   const download = async () => {
     setError(null);
+    // Fresh files get a fresh automatic load.
+    setLoadFailed(false);
     setProgress(null);
     setElsewhere(false);
     setStalled(false);
@@ -153,18 +159,28 @@ export function ModelPanel({ onReady }: { onReady: () => void }) {
     await refresh();
   };
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setError(null);
+    setLoadFailed(false);
     setBusy('load');
     try {
       await hearing().load(LOAD_THREADS);
     } catch (e) {
-      if (mounted.current) setError(loadError(e));
+      if (mounted.current) {
+        setError(loadError(e));
+        setLoadFailed(true);
+      }
     }
     if (!mounted.current) return;
     setBusy(null);
     await refresh();
-  };
+  }, [refresh]);
+
+  // On the phone but not loaded: load it now, unless the last load failed (Try again does it).
+  const needsLoad = status !== null && status.ready && !status.loaded && statusError === null;
+  useEffect(() => {
+    if (needsLoad && busy === null && !loadFailed) void load();
+  }, [needsLoad, busy, loadFailed, load]);
 
   let body: React.ReactNode;
   if (statusError !== null) {
@@ -213,11 +229,14 @@ export function ModelPanel({ onReady }: { onReady: () => void }) {
         <Text style={styles.muted}>It is large: use Wi-Fi if you can.</Text>
       </>
     );
+  } else if (!loadFailed) {
+    // About to load (the effect above starts it).
+    body = <Text style={styles.text}>Loading the speech model…</Text>;
   } else {
     body = (
       <>
-        <Text style={styles.text}>The speech model is on this phone. Load it to start speaking.</Text>
-        <Action label="Load" onPress={load} />
+        <Text style={styles.text}>The speech model is on this phone, but it didn&apos;t load.</Text>
+        <Action label="Try again" onPress={load} />
       </>
     );
   }

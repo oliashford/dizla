@@ -106,13 +106,14 @@ describe('<ModelPanel>', () => {
     expect(screen.getByText('Downloading…')).toBeTruthy();
     await act(async () => mockHearing.emit({ file: 'encoder.int8.onnx', bytes: 100_000_000, total: TOTAL }));
     expect(screen.getByText('100 of 672 MB')).toBeTruthy();
-    // The other download's "done" event brings the panel to Load.
+    // The other download's "done" event brings the panel to loading the model.
     mockHearing.status = { ...missingAll(), missing: [], ready: true };
     await act(async () => mockHearing.emit({ file: 'done', bytes: TOTAL, total: TOTAL }));
-    expect(await screen.findByText('Load')).toBeTruthy();
+    expect(await screen.findByText('Loading the speech model…')).toBeTruthy();
+    expect(mockModule.load).toHaveBeenCalledTimes(1);
   });
 
-  it('Busy: offers Check again, which re-reads the status (ready -> Load)', async () => {
+  it('Busy: offers Check again, which re-reads the status (ready -> loads)', async () => {
     mockModule.downloadModel.mockImplementationOnce(async () => {
       throw coded('Busy', 'A download is already running');
     });
@@ -123,7 +124,7 @@ describe('<ModelPanel>', () => {
     const calls = mockModule.modelStatus.mock.calls.length;
     await act(async () => fireEvent.press(screen.getByText('Check again')));
     expect(mockModule.modelStatus.mock.calls.length).toBe(calls + 1);
-    expect(screen.getByText('Load')).toBeTruthy();
+    expect(screen.getByText('Loading the speech model…')).toBeTruthy();
     expect(screen.queryByText('Downloading…')).toBeNull();
   });
 
@@ -167,54 +168,73 @@ describe('<ModelPanel>', () => {
       await act(async () => jest.advanceTimersByTime(30_000));
       mockHearing.status = { ...missingAll(), missing: [], ready: true };
       await act(async () => fireEvent.press(screen.getByText('Check again')));
-      expect(screen.getByText('Load')).toBeTruthy();
+      expect(screen.getByText('Loading the speech model…')).toBeTruthy();
     });
   });
 
-  it('downloaded but not loaded: offers Load; a successful download leads there too', async () => {
+  it('downloaded but not loaded: loads by itself, saying so; a successful download leads there too', async () => {
     await render(<ModelPanel onReady={jest.fn()} />);
     await act(async () => fireEvent.press(await screen.findByText('Download (672 MB)')));
     mockHearing.status = { ...missingAll(), missing: [], ready: true };
     await act(async () => mockHearing.download!.resolve());
-    expect(await screen.findByText('The speech model is on this phone. Load it to start speaking.')).toBeTruthy();
-    expect(screen.getByText('Load')).toBeTruthy();
+    expect(await screen.findByText('Loading the speech model…')).toBeTruthy();
+    expect(mockModule.load).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Load')).toBeNull();
     expect(screen.queryByText(/^Download/)).toBeNull();
   });
 
-  it('a load failure is shown in red with what to do', async () => {
+  it('files ready on open: loads by itself, with no button to tap', async () => {
     mockHearing.status = { ...missingAll(), missing: [], ready: true };
     await render(<ModelPanel onReady={jest.fn()} />);
-    await act(async () => fireEvent.press(await screen.findByText('Load')));
-    expect(screen.getByText('Loading the speech model…')).toBeTruthy();
+    expect(await screen.findByText('Loading the speech model…')).toBeTruthy();
+    expect(mockModule.load).toHaveBeenCalledWith(4);
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('a load failure is shown in red with Try again, and is not retried by itself', async () => {
+    mockHearing.status = { ...missingAll(), missing: [], ready: true };
+    await render(<ModelPanel onReady={jest.fn()} />);
+    await screen.findByText('Loading the speech model…');
     await act(async () => mockHearing.load!.reject(coded('LoadFailed', 'OrtException: out of memory')));
     expect(
-      screen.getByText("Couldn't load the speech model (OrtException: out of memory). Close other apps and tap Load again. If it keeps happening, tell Oli."),
+      screen.getByText("Couldn't load the speech model (OrtException: out of memory). Close other apps and tap Try again. If it keeps happening, tell Oli."),
     ).toHaveStyle({ color: '#b00020' });
-    expect(screen.getByText('Load')).toBeTruthy();
+    expect(mockModule.load).toHaveBeenCalledTimes(1);
+    await act(async () => fireEvent.press(screen.getByText('Try again')));
+    expect(mockModule.load).toHaveBeenCalledTimes(2);
+    expect(screen.getByText('Loading the speech model…')).toBeTruthy();
   });
 
   it('ModelMissing on load: the files went missing, so offer Download again', async () => {
     mockHearing.status = { ...missingAll(), missing: [], ready: true };
     await render(<ModelPanel onReady={jest.fn()} />);
-    await act(async () => fireEvent.press(await screen.findByText('Load')));
+    await screen.findByText('Loading the speech model…');
     mockHearing.status = missingAll();
     await act(async () => mockHearing.load!.reject(coded('ModelMissing', 'Missing, incomplete or unverified: [encoder.int8.onnx]')));
     expect(
       screen.getByText('Some model files are missing or damaged (Missing, incomplete or unverified: [encoder.int8.onnx]). Tap Download to fetch them again.'),
     ).toHaveStyle({ color: '#b00020' });
     expect(await screen.findByText('Download (672 MB)')).toBeTruthy();
+    expect(mockModule.load).toHaveBeenCalledTimes(1);
+    // Downloaded again: loads by itself again.
+    await act(async () => fireEvent.press(screen.getByText('Download (672 MB)')));
+    mockHearing.status = { ...missingAll(), missing: [], ready: true };
+    await act(async () => mockHearing.download!.resolve());
+    expect(await screen.findByText('Loading the speech model…')).toBeTruthy();
+    expect(mockModule.load).toHaveBeenCalledTimes(2);
   });
 
-  it('ready: loading succeeds -> onReady once', async () => {
+  it('ready: the automatic load succeeds -> onReady once', async () => {
     mockHearing.status = { ...missingAll(), missing: [], ready: true };
     const onReady = jest.fn();
     await render(<ModelPanel onReady={onReady} />);
-    await act(async () => fireEvent.press(await screen.findByText('Load')));
+    await screen.findByText('Loading the speech model…');
     mockHearing.status = { ...missingAll(), missing: [], ready: true, loaded: true };
     await act(async () => mockHearing.load!.resolve());
     expect(mockModule.load).toHaveBeenCalledWith(4);
     expect(await screen.findByText('Speech model ready.')).toBeTruthy();
     expect(onReady).toHaveBeenCalledTimes(1);
+    expect(mockModule.load).toHaveBeenCalledTimes(1);
   });
 
   it('already downloaded and loaded on open -> onReady straight away', async () => {
