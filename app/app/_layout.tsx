@@ -3,12 +3,24 @@ import { useEffect } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { logDictionaryCheck } from '../src/db/devCheck';
+import { deleteTake } from '../src/hearing/takeFile';
 import { HIDDEN_ROUTES } from '../src/navigation';
 import { DetailNav, HomeButton } from '../src/ui/HeaderButtons';
 
 export default function RootLayout() {
   useEffect(() => {
     if (__DEV__) logDictionaryCheck();
+  }, []);
+
+  // A Speak take left in the cache by a kill mid-take is deleted at app start, whether or not Speak
+  // is opened (Speak deletes it again when it opens, and shows a failure there). Voice recordings
+  // never persist; a failure here is logged loudly.
+  useEffect(() => {
+    try {
+      deleteTake();
+    } catch (e) {
+      console.error(`[dizla] Couldn't delete your recording at app start: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }, []);
 
   return (

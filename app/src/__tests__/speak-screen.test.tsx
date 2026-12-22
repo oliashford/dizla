@@ -1038,3 +1038,29 @@ describe('No surprise rounds (final review M3)', () => {
     expect(await savedRound()).toMatchObject({ activity: 'speak', itemIds: [CONTA.id] });
   });
 });
+
+describe('Leftover take at app start (final review M4)', () => {
+  it('is deleted when the app starts, before any exercise opens', async () => {
+    mockFiles.add('file:///cache/speak-take.wav');
+    await renderRouter(routes, { initialUrl: '/activities' });
+    await waitFor(() => expect(mockFiles.size).toBe(0));
+  });
+
+  it('a delete that fails is logged loudly, not swallowed', async () => {
+    mockFiles.add('file:///cache/speak-take.wav');
+    const { File } = jest.requireMock('expo-file-system');
+    const del = jest.spyOn(File.prototype, 'delete').mockImplementationOnce(() => {
+      throw new Error('read-only cache');
+    });
+    const err = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await renderRouter(routes, { initialUrl: '/activities' });
+      await waitFor(() =>
+        expect(err).toHaveBeenCalledWith(expect.stringMatching(/^\[dizla\] Couldn't delete your recording at app start: .*read-only cache/)),
+      );
+    } finally {
+      del.mockRestore();
+      err.mockRestore();
+    }
+  });
+});

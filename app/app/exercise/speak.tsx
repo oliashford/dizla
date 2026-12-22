@@ -1,5 +1,4 @@
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioStream } from 'expo-audio';
-import { File, Paths } from 'expo-file-system';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -12,6 +11,7 @@ import { formsOf, lookupLemma, openDictionary } from '../../src/db/dictionary';
 import { getMine } from '../../src/db/learner';
 import { ModelPanel } from '../../src/hearing/ModelPanel';
 import { takeTooShort, TOO_SHORT } from '../../src/hearing/take';
+import { deleteTake, takeFile } from '../../src/hearing/takeFile';
 import { nounsNeedingGender, speakCandidates, wrongAnswers } from '../../src/learn/candidates';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { callTake, type Call } from '../../src/learn/judge';
@@ -48,23 +48,6 @@ const toWord: Action = { label: 'Back to the word', onPress: () => (router.canGo
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
-}
-
-/**
- * The one take in flight, in the app cache. A fixed name: only one take runs at a time, and a
- * take left behind by a crash is deleted the next time Speak opens. Voice recordings never persist.
- */
-const takeFile = () => new File(Paths.cache, 'speak-take.wav');
-
-/** Deletes the take if it is there. Throws if it can't, naming why. */
-function deleteTake(): void {
-  const f = takeFile();
-  if (!f.exists) return;
-  try {
-    f.delete();
-  } catch (e) {
-    throw new Error(`Couldn't delete your recording: ${messageOf(e)}`);
-  }
 }
 
 // ---------------------------------------------------------------------------------------------
