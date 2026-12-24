@@ -1,0 +1,31 @@
+{
+  "id": "football",
+  "name": "Football",
+  "items": [
+    {"pt": "o futebol", "en": "football", "kind": "word", "pos": "noun"},
+    {"pt": "o jogo", "en": "the match", "kind": "word", "pos": "noun"},
+    {"pt": "a equipa", "en": "the team", "kind": "word", "pos": "noun"},
+    {"pt": "o jogador", "en": "the player", "kind": "word", "pos": "noun"},
+    {"pt": "o golo", "en": "the goal (scored)", "kind": "word", "pos": "noun"},
+    {"pt": "a baliza", "en": "the goal (posts and net)", "kind": "word", "pos": "noun"},
+    {"pt": "o guarda-redes", "en": "the goalkeeper", "kind": "word", "pos": "noun"},
+    {"pt": "o relvado", "en": "the pitch", "kind": "word", "pos": "noun"},
+    {"pt": "a bola", "en": "the ball", "kind": "word", "pos": "noun"},
+    {"pt": "o árbitro", "en": "the referee", "kind": "word", "pos": "noun"},
+    {"pt": "o treinador", "en": "the coach", "kind": "word", "pos": "noun"},
+    {"pt": "o adepto", "en": "the fan", "kind": "word", "pos": "noun"},
+    {"pt": "o estádio", "en": "the stadium", "kind": "word", "pos": "noun"},
+    {"pt": "o penálti", "en": "the penalty", "kind": "word", "pos": "noun"},
+    {"pt": "o cartão amarelo", "en": "the yellow card", "kind": "word", "pos": "noun"},
+    {"pt": "o cartão vermelho", "en": "the red card", "kind": "word", "pos": "noun"},
+    {"pt": "marcar", "en": "to score", "kind": "word", "pos": "verb"},
+    {"pt": "ganhar", "en": "to win", "kind": "word", "pos": "verb"},
+    {"pt": "perder", "en": "to lose", "kind": "word", "pos": "verb"},
+    {"pt": "empatar", "en": "to draw", "kind": "word", "pos": "verb"},
+    {"pt": "qual é o resultado?", "en": "what's the score?", "kind": "phrase"},
+    {"pt": "quem ganhou?", "en": "who won?", "kind": "phrase"},
+    {"pt": "é golo!", "en": "it's a goal!", "kind": "phrase"},
+    {"pt": "o jogo está empatado", "en": "the match is level", "kind": "phrase"},
+    {"pt": "estou a ver o jogo", "en": "I'm watching the match", "kind": "phrase"}
+  ]
+}

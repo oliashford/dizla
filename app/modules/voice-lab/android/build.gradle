@@ -1,0 +1,23 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.voicelab'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.voicelab"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // Parakeet v3 int8 ONNX files are run directly (Parakeet.kt), so only onnxruntime is needed.
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.32.0'
+}

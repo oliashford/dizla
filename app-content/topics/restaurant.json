@@ -1,0 +1,31 @@
+{
+  "id": "restaurant",
+  "name": "At the restaurant",
+  "items": [
+    {"pt": "a ementa", "en": "the menu", "kind": "word", "pos": "noun"},
+    {"pt": "o empregado", "en": "the waiter", "kind": "word", "pos": "noun"},
+    {"pt": "a conta", "en": "the bill", "kind": "word", "pos": "noun"},
+    {"pt": "a mesa", "en": "the table", "kind": "word", "pos": "noun"},
+    {"pt": "o prato", "en": "the dish", "kind": "word", "pos": "noun"},
+    {"pt": "a sopa", "en": "the soup", "kind": "word", "pos": "noun"},
+    {"pt": "o peixe", "en": "the fish", "kind": "word", "pos": "noun"},
+    {"pt": "a salada", "en": "the salad", "kind": "word", "pos": "noun"},
+    {"pt": "o pão", "en": "the bread", "kind": "word", "pos": "noun"},
+    {"pt": "a água", "en": "the water", "kind": "word", "pos": "noun"},
+    {"pt": "o vinho", "en": "the wine", "kind": "word", "pos": "noun"},
+    {"pt": "a sobremesa", "en": "the dessert", "kind": "word", "pos": "noun"},
+    {"pt": "o pequeno-almoço", "en": "breakfast", "kind": "word", "pos": "noun"},
+    {"pt": "o almoço", "en": "lunch", "kind": "word", "pos": "noun"},
+    {"pt": "o jantar", "en": "dinner", "kind": "word", "pos": "noun"},
+    {"pt": "a garrafa", "en": "the bottle", "kind": "word", "pos": "noun"},
+    {"pt": "a casa de banho", "en": "the toilet", "kind": "word", "pos": "noun"},
+    {"pt": "pedir", "en": "to order", "kind": "word", "pos": "verb"},
+    {"pt": "comer", "en": "to eat", "kind": "word", "pos": "verb"},
+    {"pt": "beber", "en": "to drink", "kind": "word", "pos": "verb"},
+    {"pt": "a conta, por favor", "en": "the bill, please", "kind": "phrase"},
+    {"pt": "uma mesa para dois, por favor", "en": "a table for two, please", "kind": "phrase"},
+    {"pt": "queria um café", "en": "I'd like a coffee", "kind": "phrase"},
+    {"pt": "onde é a casa de banho?", "en": "where's the toilet?", "kind": "phrase"},
+    {"pt": "faz favor!", "en": "excuse me! (to the waiter)", "kind": "phrase"}
+  ]
+}
