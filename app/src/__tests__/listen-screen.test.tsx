@@ -77,6 +77,7 @@ const byId = (id: string) => {
 };
 const CONTA = byId('a-conta');
 const EMENTA = byId('a-ementa');
+const EMPREGADO = byId('o-empregado'); // "the waiter"
 
 const INPUT = 'What it means, in English';
 
@@ -217,6 +218,40 @@ describe('Listen round', () => {
     await tap('Next');
     expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, heard: 'bill' }]);
     expect((await getStates(db)).get(CONTA.id)).toEqual({ hear: { level: 1, due: expect.any(Number) } });
+  });
+
+  it('accepts a misspelling as right and shows the spelling: "Right — spelt: the waiter" (Ruling 52)', async () => {
+    await resumeWith([EMPREGADO.id, EMENTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 2');
+    await check('the waitre');
+    expect(card().getByText('Right — spelt: the waiter')).toBeTruthy();
+    expect(card().getByText('You typed "the waitre"')).toBeTruthy();
+    expect(attempts()).toEqual([{ item_id: EMPREGADO.id, skill: 'hear', correct: 1, heard: 'the waitre' }]);
+    await tap('I was wrong');
+    expect(card().getByText('Not quite (your call)')).toBeTruthy();
+    await tap('I was right');
+    expect(card().getByText('Right — spelt: the waiter')).toBeTruthy();
+    await tap('Next');
+    await screen.findByText('At the restaurant · card 2 of 2');
+
+    await check('menu');
+    expect(card().getByText('Right')).toBeTruthy();
+    expect(card().queryByText(/spelt/)).toBeNull();
+    await tap('Next');
+    expect(attempts()).toEqual([
+      { item_id: EMPREGADO.id, skill: 'hear', correct: 1, heard: 'the waitre' },
+      { item_id: EMENTA.id, skill: 'hear', correct: 1, heard: 'menu' },
+    ]);
+    expect((await getStates(db)).get(EMPREGADO.id)).toEqual({ hear: { level: 1, due: expect.any(Number) } });
+  });
+
+  it('a misspelling with the word shown is helped, and still shows the spelling', async () => {
+    await resumeWith([EMPREGADO.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap('Show the word');
+    await check('waitre');
+    expect(card().getByText('Right, with the word shown — spelt: the waiter')).toBeTruthy();
+    expect(db.raw.prepare('SELECT correct, heard, helped FROM attempt').all()).toEqual([{ correct: 0, heard: 'waitre', helped: 1 }]);
   });
 
   it('marks "train" wrong for a conta, saves what was typed as the last mistake, and the entry shows it', async () => {

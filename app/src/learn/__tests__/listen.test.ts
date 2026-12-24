@@ -1,5 +1,5 @@
 import { ITEMS } from '../../content/packs';
-import { matchesMeaning, STOPWORDS } from '../listen';
+import { matchesMeaning, meaningMatch, STOPWORDS } from '../listen';
 import type { Item } from '../types';
 
 function item(pt: string, en: string[], extra: Partial<Item> = {}): Item {
@@ -230,5 +230,195 @@ describe('matchesMeaning against real pack data', () => {
       }
     }
     expect(collisions).toEqual([]);
+  });
+});
+
+describe('matchesMeaning (typos, Ruling 52)', () => {
+  const find = (pt: string) => {
+    const i = ITEMS.find((x) => x.pt === pt);
+    if (!i) throw new Error(`pack item missing: ${pt}`);
+    return i;
+  };
+  const coelho = find('o coelho'); // "the rabbit"
+  const restaurant = item('o restaurante', ['the restaurant']);
+  const pequeno = find('o pequeno-almoço'); // "breakfast" (9 letters)
+
+  it('"the rabit" passes for "the rabbit", reported as a typo with the sense as spelt', () => {
+    expect(coelho.en).toEqual(['the rabbit']);
+    expect(matchesMeaning('the rabit', coelho)).toBe(true);
+    expect(meaningMatch('the rabit', coelho)).toEqual({ ok: true, typo: true, spelt: 'the rabbit' });
+    expect(meaningMatch('rabbitt', coelho)).toEqual({ ok: true, typo: true, spelt: 'the rabbit' });
+  });
+  it('an exact answer is not a typo', () => {
+    expect(meaningMatch('the rabbit', coelho)).toEqual({ ok: true, typo: false, spelt: null });
+    expect(meaningMatch('rabbits', coelho)).toEqual({ ok: true, typo: false, spelt: null });
+    expect(meaningMatch('the bill', conta)).toEqual({ ok: true, typo: false, spelt: null });
+    expect(meaningMatch('train', conta)).toEqual({ ok: false, typo: false, spelt: null });
+  });
+  it('an adjacent swap counts as one edit: "restuarant" passes for "restaurant"', () => {
+    expect(matchesMeaning('restuarant', restaurant)).toBe(true);
+    expect(matchesMeaning('the resturant', restaurant)).toBe(true);
+  });
+  it('5-8 letters allow one edit, never two', () => {
+    expect(matchesMeaning('rabit', coelho)).toBe(true);
+    expect(matchesMeaning('rabt', coelho)).toBe(false);
+    expect(matchesMeaning('rbbt', coelho)).toBe(false);
+  });
+  it('9+ letters allow two edits, never three', () => {
+    expect(matchesMeaning('brekfast', pequeno)).toBe(true);
+    expect(matchesMeaning('brekfst', pequeno)).toBe(true);
+    expect(matchesMeaning('brkfst', pequeno)).toBe(false);
+    expect(matchesMeaning('restrnt', restaurant)).toBe(false);
+  });
+  it('words of 4 letters or fewer are exact only: "bil" fails for "the bill"', () => {
+    expect(matchesMeaning('the bill', conta)).toBe(true);
+    expect(matchesMeaning('bil', conta)).toBe(false);
+    expect(matchesMeaning('the bil', conta)).toBe(false);
+    expect(matchesMeaning('bilk', conta)).toBe(false);
+    expect(matchesMeaning('beer', item('o urso', ['the bear']))).toBe(false);
+    expect(matchesMeaning('meal', item('a carne', ['meat']))).toBe(false);
+    expect(matchesMeaning('coal', find('o golo'))).toBe(false);
+    expect(matchesMeaning('cart', item('o cartão', ['the card']))).toBe(false);
+  });
+  it('a word in any pack gloss is never a typo of another word ("water" is not "waiter")', () => {
+    const waiter = find('o empregado'); // "the waiter"
+    const water = find('a água'); // "the water"
+    expect(matchesMeaning('the water', waiter)).toBe(false);
+    expect(matchesMeaning('the waiter', water)).toBe(false);
+    expect(matchesMeaning('the waitr', waiter)).toBe(true);
+    // "match" and "catch" are both pack words, one edit apart.
+    expect(matchesMeaning('match', find('apanhar'))).toBe(false);
+    // A typo as near to another pack word as to the gloss word is not read as either.
+    expect(matchesMeaning('the witer', waiter)).toBe(false);
+    expect(matchesMeaning('the witer', water)).toBe(false);
+    expect(matchesMeaning('the waitre', waiter)).toBe(true);
+    expect(matchesMeaning('steak', item('x', ['the steam']))).toBe(false); // "steak" is a pack word
+    expect(matchesMeaning('steem', item('x', ['the steam']))).toBe(true);
+  });
+  it('the guards still apply after a typo', () => {
+    expect(matchesMeaning('not the rabit', coelho)).toBe(false);
+    expect(matchesMeaning('never rabit', coelho)).toBe(false);
+    expect(matchesMeaning('dont rabit', coelho)).toBe(false);
+    const ticket = item('x', ['a ticket to Lisbon, please'], { kind: 'phrase', pos: 'other' });
+    expect(matchesMeaning('tiket to lisbon', ticket)).toBe(true);
+    expect(matchesMeaning('tiket from lisbon', ticket)).toBe(false);
+  });
+  it('a negator or "from" never stands in for a word', () => {
+    expect(matchesMeaning('never', item('x', ['the fever']))).toBe(false);
+    expect(matchesMeaning('nevr', item('x', ['never']))).toBe(false);
+    expect(matchesMeaning('fever mind', item('x', ['never mind']))).toBe(false);
+    expect(matchesMeaning('frome', item('x', ['from']))).toBe(false);
+  });
+  it('every content word outside parentheses must still be covered; parenthesised ones still never count', () => {
+    const glass = item('o copo de vinho', ['the wine glass']);
+    expect(matchesMeaning('wine glas', glass)).toBe(true); // the gloss word sets the allowance: "glass" is 5 letters
+    expect(matchesMeaning('wine glasss', glass)).toBe(true);
+    expect(matchesMeaning('glasss', glass)).toBe(false);
+    expect(matchesMeaning('gmae', jogar)).toBe(false);
+    expect(matchesMeaning('plaay', item('x', ['to play (a game)']))).toBe(false); // "play" is 4 letters
+  });
+  it('stopwords stay stopwords: a typo of one is never an answer', () => {
+    expect(matchesMeaning('pleese', item('x', ['the bill, please'], { kind: 'phrase', pos: 'other' }))).toBe(false);
+  });
+
+  it('a real English word is never a typo (Ruling 52b)', () => {
+    const bread = find('o pão'); // "the bread"
+    expect(bread.en).toEqual(['the bread']);
+    for (const w of ['break', 'broad', 'bead', 'the breaks']) expect(matchesMeaning(w, bread)).toBe(false);
+    expect(matchesMeaning('drunk', find('beber'))).toBe(false);
+    expect(matchesMeaning('desert', find('a sobremesa'))).toBe(false);
+    expect(matchesMeaning('diner', find('o jantar'))).toBe(false);
+    expect(matchesMeaning('winner', find('o jantar'))).toBe(false);
+    expect(matchesMeaning('wafer', find('a água'))).toBe(false);
+    expect(matchesMeaning('punch', find('o almoço'))).toBe(false);
+    expect(matchesMeaning('cable', find('a mesa'))).toBe(false);
+    // Misspellings still pass.
+    expect(matchesMeaning('rabit', coelho)).toBe(true);
+    expect(matchesMeaning('restuarant', restaurant)).toBe(true);
+    expect(matchesMeaning('resturant', restaurant)).toBe(true);
+    expect(matchesMeaning('brekfast', pequeno)).toBe(true);
+    expect(matchesMeaning('the braed', bread)).toBe(true);
+  });
+  it('a typo and a plural together: the singular gloss word sets the allowance', () => {
+    expect(matchesMeaning('rabits', coelho)).toBe(true);
+    expect(matchesMeaning('the rabits', coelho)).toBe(true);
+    expect(matchesMeaning('rabit', item('x', ['the rabbits']))).toBe(true);
+    expect(matchesMeaning('tiket', item('x', ['the tickets']))).toBe(true);
+    expect(matchesMeaning('sanwiches', item('x', ['the sandwich']))).toBe(true);
+    expect(meaningMatch('sanwiches', item('x', ['the sandwich']))).toEqual({ ok: true, typo: true, spelt: 'the sandwich' });
+    // A real word's plural is that word: "breaks" is not "bread".
+    expect(matchesMeaning('breaks', find('o pão'))).toBe(false);
+    expect(matchesMeaning('waters', find('o empregado'))).toBe(false);
+    // 4-letter singulars stay exact: "bils" is not "bills".
+    expect(matchesMeaning('bils', item('x', ['the bills']))).toBe(false);
+  });
+  it('misspelt negators are negators: "nto the rabit" and "nto the bill" are rejected', () => {
+    expect(matchesMeaning('nto the rabit', coelho)).toBe(false);
+    expect(matchesMeaning('nto the bill', conta)).toBe(false);
+    for (const n of ['ont', 'nott', 'nevr', 'nver', 'neve', 'dnt', 'dotn', 'dnot']) expect(matchesMeaning(`${n} the bill`, conta)).toBe(false);
+    // Real words near a negator are not negators.
+    for (const w of ['net', 'bone', 'won', 'note']) expect(matchesMeaning(`the bill ${w}`, conta)).toBe(true);
+  });
+
+  it('cross-item scan: another item\'s gloss with one typo is never newly accepted', () => {
+    // An item that already accepts the gloss as written (the known overlaps above, and a phrase's
+    // gloss covering a word's, "waiting for the bus" -> "the bus") is not a new accept.
+    // Realistic one-edit typos: a letter dropped, doubled or swapped with its neighbour; a vowel
+    // for a vowel; a letter replaced by, or with, a key next to it on a QWERTY keyboard.
+    const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
+    const near = (c: string): string[] => {
+      const r = ROWS.findIndex((row) => row.includes(c));
+      if (r < 0) return [];
+      const k = ROWS[r].indexOf(c);
+      const out = [ROWS[r][k - 1], ROWS[r][k + 1], ROWS[r - 1]?.[k], ROWS[r - 1]?.[k + 1], ROWS[r + 1]?.[k], ROWS[r + 1]?.[k - 1]];
+      return out.filter((x): x is string => x !== undefined);
+    };
+    /**
+     * Every drop, double and swap of `w`, and a deterministic quarter (every 4th, in a fixed
+     * order) of its vowel and keyboard-neighbour substitutions and insertions, for runtime.
+     */
+    const typos = (w: string): string[] => {
+      const classic = new Set<string>();
+      const rest = new Set<string>();
+      for (let i = 0; i < w.length; i++) {
+        classic.add(w.slice(0, i) + w.slice(i + 1));
+        classic.add(w.slice(0, i) + w[i] + w.slice(i));
+        if (i < w.length - 1) classic.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2));
+        const subs = [...near(w[i]), ...('aeiou'.includes(w[i]) ? 'aeiou' : '')];
+        for (const c of subs) {
+          rest.add(w.slice(0, i) + c + w.slice(i + 1));
+          rest.add(w.slice(0, i) + c + w.slice(i));
+          rest.add(w.slice(0, i + 1) + c + w.slice(i + 1));
+        }
+      }
+      const sampled = [...rest].filter((x) => !classic.has(x)).filter((_, k) => k % 4 === 0);
+      return [...classic, ...sampled].filter((x) => x !== w);
+    };
+    // A "typo" that is itself a word of some pack gloss ("waiter" -> "water") is that word, not a typo.
+    const packWords = new Set(
+      ITEMS.flatMap((i) => i.en.flatMap((g) => g.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w !== ''))),
+    );
+    const collisions: string[] = [];
+    let tried = 0;
+    for (const a of ITEMS) {
+      for (const g0 of a.en) {
+        const g = g0.replace(/\([^)]*\)/g, ' ').toLowerCase();
+        const words = g.split(/[^\p{L}\p{N}']+/u).filter((w) => w !== '');
+        const others = ITEMS.filter((b) => a !== b && !matchesMeaning(g0, b) && !matchesMeaning(g, b));
+        words.forEach((w, k) => {
+          // Words of 4 letters or fewer are exact only.
+          if (STOPWORDS.has(w) || w.length < 5) return;
+          for (const t of typos(w).filter((x) => !packWords.has(x))) {
+            const typed = [...words.slice(0, k), t, ...words.slice(k + 1)].join(' ');
+            for (const b of others) {
+              tried++;
+              if (matchesMeaning(typed, b)) collisions.push(`"${typed}" (${a.pt}) accepted by ${b.pt}`);
+            }
+          }
+        });
+      }
+    }
+    expect(tried).toBeGreaterThan(200000);
+    expect([...new Set(collisions)]).toEqual([]);
   });
 });

@@ -12,13 +12,20 @@ import { HearIt } from '../../src/ui/HearIt';
 import { DB_HELP } from '../../src/ui/messages';
 import { startToken } from '../../src/navigation';
 
-/** `hearHelped`: the latest Listen answer was right only with the word shown (Ruling 43). */
-type EntryRecord = { kind: 'loading' } | { kind: 'ready'; states: ItemStates; hearHelped: boolean } | { kind: 'error'; message: string };
+/**
+ * `hearHelped`: the latest Listen answer was right only with the word shown (Ruling 43).
+ * `sayHelped`: the latest Speak answer was right only after I don't know showed it (Ruling 53).
+ */
+type EntryRecord =
+  | { kind: 'loading' }
+  | { kind: 'ready'; states: ItemStates; hearHelped: boolean; sayHelped: boolean }
+  | { kind: 'error'; message: string };
 
 /**
  * Word entry: the Portuguese, its English, its topics, ▶︎ Hear it, the dots per skill with the
  * recorded mistakes (and, under Hearing it, "Last time: needed to see it written" when the latest
- * Listen answer was helped), and Practise this word. Opening it does not add the item to Mine.
+ * Listen answer was helped; under Saying it, "Last time: needed the prompt" when the latest Speak
+ * answer was), and Practise this word. Opening it does not add the item to Mine.
  */
 export default function WordEntry() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -34,7 +41,8 @@ export default function WordEntry() {
           const db = await openLearner();
           const states = (await getStates(db)).get(id) ?? {};
           const hearHelped = (await lastAttempt(db, id, 'hear'))?.helped === true;
-          if (live) setRecord({ kind: 'ready', states, hearHelped });
+          const sayHelped = (await lastAttempt(db, id, 'say'))?.helped === true;
+          if (live) setRecord({ kind: 'ready', states, hearHelped, sayHelped });
         } catch (e) {
           if (live) setRecord({ kind: 'error', message: `${e instanceof Error ? e.message : String(e)}. ${DB_HELP}` });
         }
@@ -74,6 +82,7 @@ export default function WordEntry() {
                 <Dots level={state?.level ?? 0} />
                 {note !== null && <Text style={styles.note}>{note}</Text>}
                 {skill === 'hear' && record.hearHelped && <Text style={styles.note}>Last time: needed to see it written</Text>}
+                {skill === 'say' && record.sayHelped && <Text style={styles.note}>Last time: needed the prompt</Text>}
               </View>
             </View>
           );
