@@ -352,8 +352,9 @@ function noteText(note: keyof typeof NOTE_TEXT, prompted: boolean): string {
  *   (Ruling 44: leaving can't erase it). The learner may still speak: a correct take updates that
  *   row to helped ("Right, with the prompt"; gradeHelped from the state before the card), a
  *   mistake to wrong with the variant heard ("Not quite — listen and try again"), and they can
- *   keep trying; the row always holds the last of these. Unclear, something else and too short
- *   change nothing. Next only moves on.
+ *   keep trying until right; the row holds the last of these. "Right, with the prompt" finishes the
+ *   card (Ruling 53b): Hold to speak goes, leaving ▶︎ and Next. Unclear, something else and too
+ *   short change nothing. Next only moves on.
  * - Leaving or the app going to the background mid-take abandons it (stopped, deleted, ungraded).
  * One attempt row per card. Rounds, resume and the end are as in Vocab and Listen (useRound).
  */
@@ -368,7 +369,7 @@ function SpeakRound() {
     deal,
     // The hold button stays through notes; the outcome swaps it for Next; I don't know adds the
     // Portuguese above it and Next below.
-    guardOf: (f) => (f.result !== null ? 'result' : f.prompted !== null ? 'prompted' : 'hold'),
+    guardOf: (f) => (f.result !== null ? 'result' : f.prompted !== null ? `prompted:${f.prompted.outcome}` : 'hold'),
   });
 
   const [phase, setPhaseState] = useState<Phase>('idle');
@@ -536,7 +537,7 @@ function SpeakRound() {
 
   const onPressIn = () => {
     const s = tappedCard();
-    if (s === null || s.face.result !== null || phaseRef.current !== 'idle' || speakingRef.current) return;
+    if (s === null || s.face.result !== null || s.face.prompted?.outcome === 'helped' || phaseRef.current !== 'idle' || speakingRef.current) return;
     const item = ITEM_BY_ID.get(s.remaining[0]);
     if (item === undefined) return;
     const cardId = s.remaining[0];
@@ -669,17 +670,19 @@ function SpeakRound() {
             )}
             <Problem text={takeProblem} />
             <Problem text={problem} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={HOLD_LABEL}
-              accessibilityState={{ disabled: holdOff, busy: phase !== 'idle' }}
-              disabled={holdOff}
-              onPressIn={onPressIn}
-              onPressOut={onPressOut}
-              style={[own.hold, phase === 'recording' && own.holdOn, holdOff && styles.disabled]}
-            >
-              <Text style={own.holdText}>{holdText}</Text>
-            </Pressable>
+            {prompted?.outcome !== 'helped' && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={HOLD_LABEL}
+                accessibilityState={{ disabled: holdOff, busy: phase !== 'idle' }}
+                disabled={holdOff}
+                onPressIn={onPressIn}
+                onPressOut={onPressOut}
+                style={[own.hold, phase === 'recording' && own.holdOn, holdOff && styles.disabled]}
+              >
+                <Text style={own.holdText}>{holdText}</Text>
+              </Pressable>
+            )}
             {prompted === null ? (
               <Pressable
                 accessibilityRole="button"

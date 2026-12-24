@@ -724,18 +724,25 @@ describe("I don't know (Ruling 53)", () => {
     expect(await screen.findByText('Done: 0 of 1 said right · 1 with the prompt')).toBeTruthy();
   });
 
-  it('after helped, a mistake makes it wrong again (the last outcome counts)', async () => {
+  it('"Right, with the prompt" finishes the card (Ruling 53b): Hold to speak goes, ▶︎ and Next stay, and it stays helped', async () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('At the restaurant · card 1 of 1');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await take(RIGHT);
     await card().findByText('Right, with the prompt');
-    await take(WRONG, 1.2, 'O conta.');
-    await card().findByText('Not quite — listen and try again');
-    await waitFor(() => expect(rows()[0]).toMatchObject({ correct: 0, helped: 0, heard: 'o conta' }));
-    expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 0, due: expect.any(Number), lastWrong: 'o conta' });
-    expect(attemptCount()).toBe(1);
+    await waitFor(() => expect(rows()[0]).toMatchObject({ correct: 0, helped: 1, heard: 'a conta' }));
+    expect(screen.queryByLabelText(HOLD)).toBeNull();
+    expect(card().getByText('▶︎ Hear it')).toBeTruthy();
+    expect(card().getByText('Next')).toBeTruthy();
+    await tap('▶︎ Hear it');
+    await waitFor(() => spoke('a conta'));
+    expect(screen.queryByLabelText(HOLD)).toBeNull();
+    expect(mockStream.start).toHaveBeenCalledTimes(1);
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatchObject({ correct: 0, helped: 1 });
+    await tap('Next');
+    expect(await screen.findByText('Done: 0 of 1 said right · 1 with the prompt')).toBeTruthy();
   });
 
   it('unsure, something else or too short after the reveal: the usual message, nothing changes, the file is deleted', async () => {
