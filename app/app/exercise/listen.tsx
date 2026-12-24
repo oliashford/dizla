@@ -8,7 +8,7 @@ import { ROUND_SIZE } from '../../src/config';
 import { ITEMS } from '../../src/content/packs';
 import { getMine } from '../../src/db/learner';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
-import { matchesMeaning } from '../../src/learn/listen';
+import { meaningMatch } from '../../src/learn/listen';
 import { pickRound } from '../../src/learn/round';
 import { grade, gradeHelped } from '../../src/learn/schedule';
 import type { ItemStates, SkillState } from '../../src/learn/types';
@@ -37,15 +37,16 @@ const INPUT_LABEL = 'What it means, in English';
 /**
  * The card on screen: what has been typed; whether its audio has played to the end at least once
  * (Ruling 41: until then it can't be answered); whether the word was shown (Ruling 43); and once
- * answered, either Check's auto-mark (matchesMeaning) and the verdict to save, which "I was
- * right" / "I was wrong" can flip, or I don't know (Ruling 42).
+ * answered, either Check's auto-mark (meaningMatch) and the verdict to save, which "I was
+ * right" / "I was wrong" can flip, or I don't know (Ruling 42). `spelt`: the sense a misspelt
+ * answer matched (Ruling 52), shown while the verdict is right; null when it matched as typed.
  */
 type Face = {
   typed: string;
   played: boolean;
   shown: boolean;
   /** `saved`: the answer is in the database (saved when revealed); a flip then updates that row. */
-  checked: null | { kind: 'typed'; auto: boolean; verdict: boolean; saved: boolean } | { kind: 'idk'; saved: boolean };
+  checked: null | { kind: 'typed'; auto: boolean; spelt: string | null; verdict: boolean; saved: boolean } | { kind: 'idk'; saved: boolean };
 };
 
 const BLANK: Face = { typed: '', played: false, shown: false, checked: null };
@@ -76,9 +77,13 @@ function savedFace(face: Face): Face {
   return { ...face, checked: { ...face.checked, saved: true } };
 }
 
-/** The verdict line after Check: a right answer with the word shown is "helped" (Ruling 43). */
-function verdictText(verdict: boolean, auto: boolean, shown: boolean): string {
+/**
+ * The verdict line after Check: a right answer with the word shown is "helped" (Ruling 43); one
+ * right only by a misspelling shows the spelling, "Right — spelt: the waiter" (Ruling 52).
+ */
+function verdictText(verdict: boolean, auto: boolean, shown: boolean, spelt: string | null): string {
   const said = verdict ? (shown ? 'Right, with the word shown' : 'Right') : 'Not quite';
+  if (verdict && auto && spelt !== null) return `${said} — spelt: ${spelt}`;
   return `${said}${verdict !== auto ? ' (your call)' : ''}`;
 }
 
@@ -116,7 +121,8 @@ async function deal(db: SQLiteDatabase, p: Params, key: string, states: Map<stri
  * Listen (plan, "Exercise design"): each card plays the Portuguese on arrival (▶︎ replays), with
  * the text hidden. Nothing can be answered until the card has played to the end once (Ruling 41:
  * "Play it first"; a lost voice or a speech failure is shown by HearIt and leaves it so).
- * The learner types the English and taps Check; matchesMeaning marks it, and the Portuguese and
+ * The learner types the English and taps Check; meaningMatch marks it (a misspelling is right,
+ * with the spelling shown: Ruling 52), and the Portuguese and
  * English are shown with the verdict, which "I was right" / "I was wrong" can flip. Or they tap
  * I don't know (Ruling 42): the Portuguese and English are shown, the audio plays once more, and
  * there is nothing to flip. Show the word (Ruling 43) shows the Portuguese above the input; a
@@ -179,8 +185,8 @@ export default function Listen() {
     const item = ITEM_BY_ID.get(s.remaining[0]);
     const typed = s.face.typed.trim();
     if (item === undefined || typed === '') return;
-    const auto = matchesMeaning(typed, item);
-    reveal(s, { ...s.face, typed, checked: { kind: 'typed', auto, verdict: auto, saved: false } });
+    const { ok: auto, spelt } = meaningMatch(typed, item);
+    reveal(s, { ...s.face, typed, checked: { kind: 'typed', auto, spelt, verdict: auto, saved: false } });
   };
 
   /** Shows the answered face and saves it at once (a failure is shown; Next retries it). */
@@ -320,7 +326,7 @@ export default function Listen() {
               <Text style={own.en}>{displayEn(item)}</Text>
               <Text style={styles.hint}>{`You typed "${typed}"`}</Text>
               <Text style={[own.verdict, checked.verdict ? own.right : own.wrong]} accessibilityLiveRegion="polite">
-                {verdictText(checked.verdict, checked.auto, shown)}
+                {verdictText(checked.verdict, checked.auto, shown, checked.spelt)}
               </Text>
               <Problem text={problem} />
               <View style={styles.row}>
