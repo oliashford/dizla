@@ -501,7 +501,6 @@ function SpeakRound() {
     [cardNow, save, savePrompted],
   );
 
-
   const finish = useCallback(
     async (t: number, item: Item, cardId: string, startedAt: number) => {
       setPhase('scoring');
@@ -591,7 +590,7 @@ function SpeakRound() {
 
   /**
    * Moves on: a result already saved is not saved again (one attempt row per card). One whose
-   * save failed is saved now; a prompted outcome then moves on.
+   * save or update failed is saved now and, once saved, moved on from in the same tap.
    */
   const next = async () => {
     const s = tappedCard();
@@ -605,7 +604,12 @@ function SpeakRound() {
     if (prompted === null) return;
     if (prompted.saved) await advance(s);
     else if (!prompted.row) await save(s, promptedGradeOf(prompted));
-    else await savePrompted(s);
+    else {
+      // The update failed earlier: retry it, and move on in the same tap once it is saved.
+      await savePrompted(s);
+      const after = cardNow();
+      if (after !== null && after.remaining[0] === s.remaining[0] && after.face.prompted?.saved === true) await advance(after);
+    }
   };
 
   if (session.kind === 'loading') return <View style={styles.screen} />;
@@ -654,7 +658,7 @@ function SpeakRound() {
                 {voice === 'no' ? (
                   <NoVoice detail="Install the Portuguese (Portugal) voice to hear the answers. You can keep practising meanwhile." />
                 ) : (
-                  <HearIt key={`${cardKey}:prompt`} text={spokenPt(item)} onSpeakingChange={setSpeaking} />
+                  <HearIt key={`${cardKey}:prompt`} text={spokenPt(item)} onSpeakingChange={setSpeaking} disabled={phase !== 'idle'} />
                 )}
                 {typeof voice === 'object' && <Text style={styles.error}>{voice.error}</Text>}
                 <Text style={styles.hint}>Try saying it, or tap ▶︎ to hear it</Text>

@@ -657,6 +657,39 @@ describe("I don't know (Ruling 53)", () => {
     expect(await card().findByText('Right, with the prompt')).toBeTruthy();
   });
 
+  it('▶︎ Hear it is off while a take runs, so a second finger cannot play the answer into the mic', async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap("I don't know");
+    await card().findByText(displayPt(CONTA));
+    await tick();
+    await pressIn();
+    expect(mockStream.isStreaming).toBe(true);
+    expect(screen.getByLabelText('Hear it').props.accessibilityState).toMatchObject({ disabled: true });
+    await tap('▶︎ Hear it');
+    expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
+    mockHearing.next = RIGHT;
+    await pressOut();
+    await card().findByText('Right, with the prompt');
+    expect(screen.getByLabelText('Hear it').props.accessibilityState).toMatchObject({ disabled: false });
+  });
+
+  it('a failed update after the reveal is shown; one tap of Next saves it and moves on', async () => {
+    await resumeWith([CONTA.id]);
+    await screen.findByText('At the restaurant · card 1 of 1');
+    await tap("I don't know");
+    await card().findByText(displayPt(CONTA));
+    await waitFor(() => expect(attemptCount()).toBe(1));
+    (openLearner as jest.Mock).mockRejectedValueOnce(new Error('disk full'));
+    await take(RIGHT);
+    expect(await card().findByText(/^Couldn't change your answer: .*disk full/)).toBeTruthy();
+    expect(rows()[0]).toMatchObject({ helped: 0 });
+    await tap('Next');
+    expect(await screen.findByText('Done: 0 of 1 said right · 1 with the prompt')).toBeTruthy();
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]).toMatchObject({ correct: 0, helped: 1, heard: 'a conta' });
+  });
+
   it('then a correct take updates that same row to helped, with the state gradeHelped from before the card', async () => {
     const pre = { level: 2 as const, due: 5000 };
     await saveGrade(db, CONTA.id, 'say', pre, { at: 1, correct: true });

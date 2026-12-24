@@ -74,4 +74,12 @@ describe('HearIt', () => {
     expect(screen.queryByText(/Couldn't play it/)).toBeNull();
     expect(screen.getByLabelText('Hear it').props.accessibilityState).toMatchObject({ disabled: false, busy: false });
   });
+
+  it('disabled: ▶︎ is off and plays nothing', async () => {
+    await renderRouter({ index: () => <HearIt text="a conta" disabled /> });
+    expect(screen.getByLabelText('Hear it').props.accessibilityState).toMatchObject({ disabled: true });
+    await act(async () => fireEvent.press(screen.getByText('▶︎ Hear it')));
+    await flush();
+    expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
+  });
 });
