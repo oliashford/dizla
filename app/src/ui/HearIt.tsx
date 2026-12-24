@@ -21,17 +21,20 @@ function message(e: unknown): string {
  * so a screen can tell the learner has heard it (Listen, Ruling 41). It runs after the speech has
  * settled: an error it throws is the screen's, logged with console.error, not shown as "Couldn't play it".
  * `onSpeakingChange`: true when speech starts, false when it ends however it ends.
+ * `disabled`: ▶︎ is off and plays nothing (Speak, while the mic is on: it would hear the phone).
  */
 export function HearIt({
   text,
   autoPlay = false,
   onPlayed,
   onSpeakingChange,
+  disabled = false,
 }: {
   text: string;
   autoPlay?: boolean;
   onPlayed?: () => void;
   onSpeakingChange?: (speaking: boolean) => void;
+  disabled?: boolean;
 }) {
   const [state, setState] = useState<State>({ kind: 'idle' });
   // Guards a double tap before the disabled state renders.
@@ -52,8 +55,11 @@ export function HearIt({
     ),
   );
 
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
+
   const play = async () => {
-    if (busy.current) return;
+    if (busy.current || disabledRef.current) return;
     busy.current = true;
     setState({ kind: 'speaking' });
     onSpeakingRef.current?.(true);
@@ -94,11 +100,11 @@ export function HearIt({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Hear it"
-        accessibilityState={{ disabled: state.kind === 'speaking', busy: state.kind === 'speaking' }}
-        disabled={state.kind === 'speaking'}
+        accessibilityState={{ disabled: disabled || state.kind === 'speaking', busy: state.kind === 'speaking' }}
+        disabled={disabled || state.kind === 'speaking'}
         // play() handles every outcome itself; the press doesn't wait for the speech to end.
         onPress={() => void play()}
-        style={({ pressed }) => [styles.act, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.act, disabled && styles.off, pressed && styles.pressed]}
       >
         <Text style={styles.actText}>▶︎ Hear it</Text>
       </Pressable>
@@ -111,6 +117,7 @@ export function HearIt({
 const styles = StyleSheet.create({
   act: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, padding: 12, marginTop: 14 },
   pressed: { backgroundColor: '#f3faf6' },
+  off: { opacity: 0.4 },
   actText: { fontSize: 16 },
   error: { marginTop: 8, color: '#b00020', fontSize: 14 },
 });

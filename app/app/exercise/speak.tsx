@@ -18,7 +18,7 @@ import { callTake, type Call } from '../../src/learn/judge';
 import { heardNothing, withTranscript } from '../../src/learn/open';
 import { pickRound } from '../../src/learn/round';
 import { VOCAB_SAY_CAP } from '../../src/learn/vocab';
-import { grade } from '../../src/learn/schedule';
+import { grade, gradeHelped } from '../../src/learn/schedule';
 import type { Item, ItemStates, SkillState } from '../../src/learn/types';
 import type { Round } from '../../src/state/round';
 import {
@@ -182,18 +182,31 @@ export default function Speak() {
  * The card on screen. `misses`: clear mistakes so far (the second shows the answer). `note`: what
  * the last take came to when it didn't end the card. `result`: the card's outcome, shown with
  * Next (which retries the save if it failed when shown; otherwise only moves on).
+ * `prompted`: I don't know was tapped (Ruling 53), so the Portuguese is shown and the learner may
+ * still speak; see Prompted.
  */
 type Face = {
   misses: number;
-  note: null | 'mistake' | 'unsure' | 'other' | 'short' | { error: string };
+  note: null | 'mistake' | 'unsure' | 'other' | 'short' | 'helped' | { error: string };
   /**
-   * `heard`: what was heard; null for I don't know (Ruling 42). `saved`: the attempt is in the
-   * database already (a shown answer is saved at once, Ruling 44), so Next only moves on.
+   * `heard`: what was heard. `saved`: the attempt is in the database already (a shown answer is
+   * saved at once, Ruling 44), so Next only moves on.
    */
   result: null | { correct: boolean; heard: string | null; saved: boolean };
+  prompted: Prompted | null;
 };
 
-const BLANK: Face = { misses: 0, note: null, result: null };
+/**
+ * After I don't know (Ruling 53): the card's outcome so far, from the last meaningful take since
+ * the reveal. 'wrong': nothing said yet (heard null) or a mistake (heard = the variant, also the
+ * last mistake); 'helped': said right with the prompt (gradeHelped). Each outcome replaces the one
+ * before it in the card's single attempt row, always graded from the state before the card.
+ * `row`: the attempt row exists (the reveal's save went through), so a new outcome updates it.
+ * `saved`: this outcome is in the database.
+ */
+type Prompted = { outcome: 'wrong' | 'helped'; heard: string | null; row: boolean; saved: boolean };
+
+const BLANK: Face = { misses: 0, note: null, result: null, prompted: null };
 
 /**
  * Ruling 50: say levels Vocab's self-grade can reach. Speak may advance them before due, and a
@@ -266,14 +279,23 @@ async function judge(item: Item, uri: string): Promise<Call> {
   }
 }
 
-/** What a scored take does to the card: a second clear mistake ends it with the answer. */
+/**
+ * What a scored take does to the card: a second clear mistake ends it with the answer. After I
+ * don't know (Ruling 53) nothing ends the card: a correct take makes it helped, a mistake wrong
+ * with what was heard, each to be saved over the card's row.
+ */
 function outcomeOf(v: Call): (f: Face) => Face {
   if (v.kind === 'unsure') return (f) => ({ ...f, note: 'unsure' });
   if (v.kind === 'other') return (f) => ({ ...f, note: 'other' });
   const heard = v.heard as string;
-  if (v.kind === 'correct') return (f) => ({ ...f, note: null, result: { correct: true, heard, saved: false } });
-  return (f) =>
-    f.misses >= 1 ? { ...f, note: null, result: { correct: false, heard, saved: false } } : { ...f, misses: f.misses + 1, note: 'mistake' };
+  const correct = v.kind === 'correct';
+  return (f) => {
+    if (f.prompted !== null) {
+      return { ...f, note: correct ? 'helped' : 'mistake', prompted: { ...f.prompted, outcome: correct ? 'helped' : 'wrong', heard, saved: false } };
+    }
+    if (correct) return { ...f, note: null, result: { correct: true, heard, saved: false } };
+    return f.misses >= 1 ? { ...f, note: null, result: { correct: false, heard, saved: false } } : { ...f, misses: f.misses + 1, note: 'mistake' };
+  };
 }
 
 /** What saving a result writes: say graded, the attempt with what was heard, a heard variant as the last mistake. */
@@ -285,14 +307,32 @@ function gradeOf(r: { correct: boolean; heard: string | null }): (now: number, p
   };
 }
 
+/**
+ * What saving a prompted outcome writes (Ruling 53), from the state before the card: helped ->
+ * gradeHelped (level kept, due tomorrow), the attempt helped with the variant heard; wrong -> as
+ * gradeOf, with no last mistake when nothing was said.
+ */
+function promptedGradeOf(p: Prompted): (now: number, previous: SkillState | undefined) => Answer {
+  if (p.outcome === 'helped') {
+    return (now, previous) => ({ state: gradeHelped(previous, now), attempt: { correct: false, heard: p.heard, helped: true } });
+  }
+  return gradeOf({ correct: false, heard: p.heard });
+}
+
 type Phase = 'idle' | 'starting' | 'recording' | 'scoring';
 
 const NOTE_TEXT = {
   mistake: 'Not quite, try again',
+  helped: 'Right, with the prompt',
   unsure: "Didn't catch that clearly, try again",
   other: "That didn't sound like it, try again",
   short: TOO_SHORT,
 } as const;
+
+/** A note's words: a mistake after I don't know points to ▶︎ (Ruling 53). */
+function noteText(note: keyof typeof NOTE_TEXT, prompted: boolean): string {
+  return note === 'mistake' && prompted ? 'Not quite — listen and try again' : NOTE_TEXT[note];
+}
 
 /**
  * One take per hold: recording starts on press and stops on release, or on leaving the screen
@@ -306,22 +346,30 @@ const NOTE_TEXT = {
  *   'you said "…"'); Next only moves on.
  * - Unclear (nothing transcribed, or no clear winner), something else (Ruling 46), too short, or
  *   any failure: says so; nothing saved, and it isn't a miss.
- * - I don't know (Ruling 42; not while a take runs): the answer is shown and spoken, and say is
- *   saved wrong at once with nothing heard and no last mistake.
+ * - I don't know (Ruling 53; not while a take runs): the Portuguese is shown under the English,
+ *   not spoken (▶︎ Hear it plays it on request; Hold to speak is off while it plays, so the mic
+ *   can't hear the phone), and say is saved wrong at once with nothing heard and no last mistake
+ *   (Ruling 44: leaving can't erase it). The learner may still speak: a correct take updates that
+ *   row to helped ("Right, with the prompt"; gradeHelped from the state before the card), a
+ *   mistake to wrong with the variant heard ("Not quite — listen and try again"), and they can
+ *   keep trying until right; the row holds the last of these. "Right, with the prompt" finishes the
+ *   card (Ruling 53b): Hold to speak goes, leaving ▶︎ and Next. Unclear, something else and too
+ *   short change nothing. Next only moves on.
  * - Leaving or the app going to the background mid-take abandons it (stopped, deleted, ungraded).
  * One attempt row per card. Rounds, resume and the end are as in Vocab and Listen (useRound).
  */
 function SpeakRound() {
   const params = useLocalSearchParams<Params>();
   const { stream } = useAudioStream({ sampleRate: 16000, channels: 1, encoding: 'int16' });
-  const { session, tappedCard, cardNow, setFace, save, advance } = useRound<Face>({
+  const { session, tappedCard, cardNow, setFace, save, resave, advance } = useRound<Face>({
     activity: 'speak',
     name: 'Speak',
     params,
     blankFace: BLANK,
     deal,
-    // The hold button stays through notes; the outcome swaps it for Next.
-    guardOf: (f) => (f.result === null ? 'hold' : 'result'),
+    // The hold button stays through notes; the outcome swaps it for Next; I don't know adds the
+    // Portuguese above it and Next below.
+    guardOf: (f) => (f.result !== null ? 'result' : f.prompted !== null ? `prompted:${f.prompted.outcome}` : 'hold'),
   });
 
   const [phase, setPhaseState] = useState<Phase>('idle');
@@ -339,6 +387,13 @@ function SpeakRound() {
   });
 
   const [voice, setVoice] = useState<'yes' | 'no' | { error: string }>('yes');
+  /** The prompt's ▶︎ Hear it is speaking: no take starts meanwhile (the mic would hear the phone). */
+  const speakingRef = useRef(false);
+  const [speaking, setSpeakingState] = useState(false);
+  const setSpeaking = useCallback((on: boolean) => {
+    speakingRef.current = on;
+    setSpeakingState(on);
+  }, []);
   /** A recording that couldn't be stopped or deleted: shown until the next take. */
   const [takeProblem, setTakeProblem] = useState<string | null>(null);
 
@@ -411,6 +466,22 @@ function SpeakRound() {
   }, [abandon]);
 
   /**
+   * Saves the prompted outcome on screen (Ruling 53), if not saved yet: over the card's row when
+   * it exists (resave: graded from the state before the card), else as its row. A failure leaves
+   * it unsaved with the problem shown; the next outcome or Next tries again.
+   */
+  const savePrompted = useCallback(
+    async (s: NonNullable<ReturnType<typeof cardNow>>) => {
+      const p = s.face.prompted;
+      if (p === null || p.saved) return;
+      const stay: Face = { ...s.face, prompted: { ...p, row: true, saved: true } };
+      if (p.row) await resave(s, promptedGradeOf(p), { stay });
+      else await save(s, promptedGradeOf(p), { stay });
+    },
+    [save, resave],
+  );
+
+  /**
    * A result is saved the moment it is shown: a shown answer (second miss, I don't know; Ruling
    * 44), so leaving can't erase a miss the learner has seen the answer for, and "Right" (final
    * review M2), so a kill can't lose it. The card stays, with Next to move on. A failed save
@@ -421,10 +492,13 @@ function SpeakRound() {
       const s = cardNow();
       if (s === null || s.remaining[0] !== cardId || s.round.startedAt !== startedAt) return;
       const r = s.face.result;
-      if (r === null || r.saved) return;
-      await save(s, gradeOf(r), { stay: { ...s.face, result: { ...r, saved: true } } });
+      if (r !== null) {
+        if (!r.saved) await save(s, gradeOf(r), { stay: { ...s.face, result: { ...r, saved: true } } });
+        return;
+      }
+      await savePrompted(s);
     },
-    [cardNow, save],
+    [cardNow, save, savePrompted],
   );
 
   const finish = useCallback(
@@ -462,7 +536,7 @@ function SpeakRound() {
 
   const onPressIn = () => {
     const s = tappedCard();
-    if (s === null || s.face.result !== null || phaseRef.current !== 'idle') return;
+    if (s === null || s.face.result !== null || s.face.prompted?.outcome === 'helped' || phaseRef.current !== 'idle' || speakingRef.current) return;
     const item = ITEM_BY_ID.get(s.remaining[0]);
     if (item === undefined) return;
     const cardId = s.remaining[0];
@@ -498,10 +572,11 @@ function SpeakRound() {
     })();
   };
 
+  /** Shows the Portuguese, not spoken, and saves the card wrong at once (Ruling 53). */
   const dontKnow = () => {
     const s = tappedCard();
-    if (s === null || s.face.result !== null || phaseRef.current !== 'idle') return;
-    setFace(s, { ...s.face, note: null, result: { correct: false, heard: null, saved: false } });
+    if (s === null || s.face.result !== null || s.face.prompted !== null || phaseRef.current !== 'idle') return;
+    setFace(s, { ...s.face, note: null, prompted: { outcome: 'wrong', heard: null, row: false, saved: false } });
     void saveShown(s.remaining[0], s.round.startedAt);
   };
 
@@ -513,27 +588,55 @@ function SpeakRound() {
     else if (phaseRef.current === 'recording') void finish(takeNo.current, item, s.remaining[0], s.round.startedAt);
   };
 
-  /** Moves on: a result already saved is not saved again (one attempt row per card). */
+  /**
+   * Moves on: a result already saved is not saved again (one attempt row per card). One whose
+   * save or update failed is saved now and, once saved, moved on from in the same tap.
+   */
   const next = async () => {
     const s = tappedCard();
-    if (s === null || s.face.result === null) return;
-    if (s.face.result.saved) await advance(s);
-    else await save(s, gradeOf(s.face.result));
+    if (s === null || phaseRef.current !== 'idle') return;
+    const { result, prompted } = s.face;
+    if (result !== null) {
+      if (result.saved) await advance(s);
+      else await save(s, gradeOf(result));
+      return;
+    }
+    if (prompted === null) return;
+    if (prompted.saved) await advance(s);
+    else if (!prompted.row) await save(s, promptedGradeOf(prompted));
+    else {
+      // The update failed earlier: retry it, and move on in the same tap once it is saved.
+      await savePrompted(s);
+      const after = cardNow();
+      if (after !== null && after.remaining[0] === s.remaining[0] && after.face.prompted?.saved === true) await advance(after);
+    }
   };
 
   if (session.kind === 'loading') return <View style={styles.screen} />;
   if (session.kind === 'message') return <MessageScreen message={session} />;
   if (session.kind === 'done') {
-    const { round, known, answered } = session;
-    return <DoneScreen round={round} known={known} answered={answered} verb="said right" first={params.item !== undefined ? toWord : undefined} />;
+    const { round, known, answered, helped } = session;
+    return (
+      <DoneScreen
+        round={round}
+        known={known}
+        answered={answered}
+        verb="said right"
+        extra={helped > 0 ? `${helped} with the prompt` : undefined}
+        first={params.item !== undefined ? toWord : undefined}
+      />
+    );
   }
 
   const { round, remaining, face, note, problem } = session;
   const id = remaining[0];
   const item = ITEM_BY_ID.get(id);
   if (item === undefined) return <UnknownCard id={id} />;
-  const { result } = face;
+  const { result, prompted } = face;
+  const cardKey = `${round.startedAt}:${id}`;
 
+  // Off while a take is scored, and while the prompt is spoken (the mic would hear the phone).
+  const holdOff = phase === 'scoring' || (phase === 'idle' && speaking);
   const holdText =
     phase === 'recording' ? '● Listening… release when done' : phase === 'starting' ? 'Wait…' : phase === 'scoring' ? 'Checking…' : 'Hold to speak';
 
@@ -547,33 +650,64 @@ function SpeakRound() {
 
         {result === null ? (
           <>
+            {prompted !== null && (
+              <>
+                <Text style={styles.answer} accessibilityLanguage="pt-PT">
+                  {displayPt(item)}
+                </Text>
+                {voice === 'no' ? (
+                  <NoVoice detail="Install the Portuguese (Portugal) voice to hear the answers. You can keep practising meanwhile." />
+                ) : (
+                  <HearIt key={`${cardKey}:prompt`} text={spokenPt(item)} onSpeakingChange={setSpeaking} disabled={phase !== 'idle'} />
+                )}
+                {typeof voice === 'object' && <Text style={styles.error}>{voice.error}</Text>}
+                <Text style={styles.hint}>Try saying it, or tap ▶︎ to hear it</Text>
+              </>
+            )}
             {face.note !== null && (
-              <Text style={typeof face.note === 'string' ? own.note : styles.error} accessibilityLiveRegion="polite">
-                {typeof face.note === 'string' ? NOTE_TEXT[face.note] : face.note.error}
+              <Text
+                style={face.note === 'helped' ? [own.verdict, own.right] : typeof face.note === 'string' ? own.note : styles.error}
+                accessibilityLiveRegion="polite"
+              >
+                {typeof face.note === 'string' ? noteText(face.note, prompted !== null) : face.note.error}
               </Text>
             )}
             <Problem text={takeProblem} />
             <Problem text={problem} />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={HOLD_LABEL}
-              accessibilityState={{ disabled: phase === 'scoring', busy: phase !== 'idle' }}
-              disabled={phase === 'scoring'}
-              onPressIn={onPressIn}
-              onPressOut={onPressOut}
-              style={[own.hold, phase === 'recording' && own.holdOn, phase === 'scoring' && styles.disabled]}
-            >
-              <Text style={own.holdText}>{holdText}</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: phase !== 'idle' }}
-              disabled={phase !== 'idle'}
-              onPress={dontKnow}
-              style={({ pressed }) => [styles.act, phase !== 'idle' && styles.disabled, pressed && styles.pressed]}
-            >
-              <Text style={styles.actText}>I don&apos;t know</Text>
-            </Pressable>
+            {prompted?.outcome !== 'helped' && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={HOLD_LABEL}
+                accessibilityState={{ disabled: holdOff, busy: phase !== 'idle' }}
+                disabled={holdOff}
+                onPressIn={onPressIn}
+                onPressOut={onPressOut}
+                style={[own.hold, phase === 'recording' && own.holdOn, holdOff && styles.disabled]}
+              >
+                <Text style={own.holdText}>{holdText}</Text>
+              </Pressable>
+            )}
+            {prompted === null ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: phase !== 'idle' }}
+                disabled={phase !== 'idle'}
+                onPress={dontKnow}
+                style={({ pressed }) => [styles.act, phase !== 'idle' && styles.disabled, pressed && styles.pressed]}
+              >
+                <Text style={styles.actText}>I don&apos;t know</Text>
+              </Pressable>
+            ) : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: phase !== 'idle' }}
+                disabled={phase !== 'idle'}
+                onPress={() => void next()}
+                style={({ pressed }) => [styles.act, phase !== 'idle' && styles.disabled, pressed && styles.pressed]}
+              >
+                <Text style={styles.actText}>Next</Text>
+              </Pressable>
+            )}
           </>
         ) : (
           <>
@@ -590,7 +724,7 @@ function SpeakRound() {
             {!result.correct && voice === 'no' && (
               <NoVoice detail="Install the Portuguese (Portugal) voice to hear the answers. You can keep practising meanwhile." />
             )}
-            {!result.correct && voice !== 'no' && <HearIt key={`${round.startedAt}:${id}`} text={spokenPt(item)} autoPlay />}
+            {!result.correct && voice !== 'no' && <HearIt key={cardKey} text={spokenPt(item)} autoPlay />}
             {!result.correct && typeof voice === 'object' && <Text style={styles.error}>{voice.error}</Text>}
             <Problem text={takeProblem} />
             <Problem text={problem} />
