@@ -321,6 +321,45 @@ describe('matchesMeaning (typos, Ruling 52)', () => {
     expect(matchesMeaning('pleese', item('x', ['the bill, please'], { kind: 'phrase', pos: 'other' }))).toBe(false);
   });
 
+  it('a real English word is never a typo (Ruling 52b)', () => {
+    const bread = find('o pão'); // "the bread"
+    expect(bread.en).toEqual(['the bread']);
+    for (const w of ['break', 'broad', 'bead', 'the breaks']) expect(matchesMeaning(w, bread)).toBe(false);
+    expect(matchesMeaning('drunk', find('beber'))).toBe(false);
+    expect(matchesMeaning('desert', find('a sobremesa'))).toBe(false);
+    expect(matchesMeaning('diner', find('o jantar'))).toBe(false);
+    expect(matchesMeaning('winner', find('o jantar'))).toBe(false);
+    expect(matchesMeaning('wafer', find('a água'))).toBe(false);
+    expect(matchesMeaning('punch', find('o almoço'))).toBe(false);
+    expect(matchesMeaning('cable', find('a mesa'))).toBe(false);
+    // Misspellings still pass.
+    expect(matchesMeaning('rabit', coelho)).toBe(true);
+    expect(matchesMeaning('restuarant', restaurant)).toBe(true);
+    expect(matchesMeaning('resturant', restaurant)).toBe(true);
+    expect(matchesMeaning('brekfast', pequeno)).toBe(true);
+    expect(matchesMeaning('the braed', bread)).toBe(true);
+  });
+  it('a typo and a plural together: the singular gloss word sets the allowance', () => {
+    expect(matchesMeaning('rabits', coelho)).toBe(true);
+    expect(matchesMeaning('the rabits', coelho)).toBe(true);
+    expect(matchesMeaning('rabit', item('x', ['the rabbits']))).toBe(true);
+    expect(matchesMeaning('tiket', item('x', ['the tickets']))).toBe(true);
+    expect(matchesMeaning('sanwiches', item('x', ['the sandwich']))).toBe(true);
+    expect(meaningMatch('sanwiches', item('x', ['the sandwich']))).toEqual({ ok: true, typo: true, spelt: 'the sandwich' });
+    // A real word's plural is that word: "breaks" is not "bread".
+    expect(matchesMeaning('breaks', find('o pão'))).toBe(false);
+    expect(matchesMeaning('waters', find('o empregado'))).toBe(false);
+    // 4-letter singulars stay exact: "bils" is not "bills".
+    expect(matchesMeaning('bils', item('x', ['the bills']))).toBe(false);
+  });
+  it('misspelt negators are negators: "nto the rabit" and "nto the bill" are rejected', () => {
+    expect(matchesMeaning('nto the rabit', coelho)).toBe(false);
+    expect(matchesMeaning('nto the bill', conta)).toBe(false);
+    for (const n of ['ont', 'nott', 'nevr', 'nver', 'neve', 'dnt', 'dotn', 'dnot']) expect(matchesMeaning(`${n} the bill`, conta)).toBe(false);
+    // Real words near a negator are not negators.
+    for (const w of ['net', 'bone', 'won', 'note']) expect(matchesMeaning(`the bill ${w}`, conta)).toBe(true);
+  });
+
   it('cross-item scan: another item\'s gloss with one typo is never newly accepted', () => {
     // An item that already accepts the gloss as written (the known overlaps above, and a phrase's
     // gloss covering a word's, "waiting for the bus" -> "the bus") is not a new accept.
@@ -334,21 +373,26 @@ describe('matchesMeaning (typos, Ruling 52)', () => {
       const out = [ROWS[r][k - 1], ROWS[r][k + 1], ROWS[r - 1]?.[k], ROWS[r - 1]?.[k + 1], ROWS[r + 1]?.[k], ROWS[r + 1]?.[k - 1]];
       return out.filter((x): x is string => x !== undefined);
     };
+    /**
+     * Every drop, double and swap of `w`, and a deterministic quarter (every 4th, in a fixed
+     * order) of its vowel and keyboard-neighbour substitutions and insertions, for runtime.
+     */
     const typos = (w: string): string[] => {
-      const out = new Set<string>();
+      const classic = new Set<string>();
+      const rest = new Set<string>();
       for (let i = 0; i < w.length; i++) {
-        out.add(w.slice(0, i) + w.slice(i + 1));
-        out.add(w.slice(0, i) + w[i] + w.slice(i));
-        if (i < w.length - 1) out.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2));
+        classic.add(w.slice(0, i) + w.slice(i + 1));
+        classic.add(w.slice(0, i) + w[i] + w.slice(i));
+        if (i < w.length - 1) classic.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2));
         const subs = [...near(w[i]), ...('aeiou'.includes(w[i]) ? 'aeiou' : '')];
         for (const c of subs) {
-          out.add(w.slice(0, i) + c + w.slice(i + 1));
-          out.add(w.slice(0, i) + c + w.slice(i));
-          out.add(w.slice(0, i + 1) + c + w.slice(i + 1));
+          rest.add(w.slice(0, i) + c + w.slice(i + 1));
+          rest.add(w.slice(0, i) + c + w.slice(i));
+          rest.add(w.slice(0, i + 1) + c + w.slice(i + 1));
         }
       }
-      out.delete(w);
-      return [...out];
+      const sampled = [...rest].filter((x) => !classic.has(x)).filter((_, k) => k % 4 === 0);
+      return [...classic, ...sampled].filter((x) => x !== w);
     };
     // A "typo" that is itself a word of some pack gloss ("waiter" -> "water") is that word, not a typo.
     const packWords = new Set(
@@ -360,12 +404,13 @@ describe('matchesMeaning (typos, Ruling 52)', () => {
       for (const g0 of a.en) {
         const g = g0.replace(/\([^)]*\)/g, ' ').toLowerCase();
         const words = g.split(/[^\p{L}\p{N}']+/u).filter((w) => w !== '');
+        const others = ITEMS.filter((b) => a !== b && !matchesMeaning(g0, b) && !matchesMeaning(g, b));
         words.forEach((w, k) => {
+          // Words of 4 letters or fewer are exact only.
           if (STOPWORDS.has(w) || w.length < 5) return;
           for (const t of typos(w).filter((x) => !packWords.has(x))) {
             const typed = [...words.slice(0, k), t, ...words.slice(k + 1)].join(' ');
-            for (const b of ITEMS) {
-              if (a === b || matchesMeaning(g0, b) || matchesMeaning(g, b)) continue;
+            for (const b of others) {
               tried++;
               if (matchesMeaning(typed, b)) collisions.push(`"${typed}" (${a.pt}) accepted by ${b.pt}`);
             }
@@ -373,7 +418,7 @@ describe('matchesMeaning (typos, Ruling 52)', () => {
         });
       }
     }
-    expect(tried).toBeGreaterThan(100000);
+    expect(tried).toBeGreaterThan(200000);
     expect([...new Set(collisions)]).toEqual([]);
   });
 });

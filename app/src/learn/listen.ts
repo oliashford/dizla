@@ -1,4 +1,5 @@
 import { ITEMS } from '../content/packs';
+import { ENGLISH_WORDS } from './englishWords';
 import { fold } from './search';
 import type { Item } from './types';
 
@@ -35,6 +36,8 @@ function contentWords(normalised: string): string[] {
 const NEGATORS = new Set([
   'not', 'no', 'never', 'cannot', 'nothing', 'none', 'neither', 'nor', 'isnt', 'arent', 'wasnt', 'werent', 'dont', 'doesnt', 'didnt', 'cant',
   'couldnt', 'wont', 'wouldnt', 'shouldnt', 'havent', 'hasnt', 'hadnt', 'mustnt', 'neednt', 'aint',
+  // Misspelt negators (Ruling 52): listed, not matched by distance, which would catch net/bone/won.
+  'nto', 'ont', 'nott', 'nevr', 'nver', 'neve', 'dnt', 'dotn', 'dnot',
 ]);
 // n't contractions are listed rather than matched as "ends in nt", which would catch want/point/front.
 
@@ -95,35 +98,53 @@ function typoAllowance(h: string): number {
 }
 
 /**
- * Every word of every pack gloss (parenthesised ones included), normalised as typed text is.
- * A typed word that is one of these is that word, never a typo of another ("water" is not "waiter").
+ * Every word of every pack gloss (parenthesised ones included), normalised as typed text is: real
+ * words (isRealWord; "waiter" is not in the dictionary's glosses), and the words a typo must be
+ * strictly nearest to (typoOf).
  */
 const PACK_WORDS: ReadonlySet<string> = new Set(
   ITEMS.flatMap((i) => i.en.flatMap((g) => normalise(g).split(' '))).filter((w) => w !== ''),
 );
 
-/** A pack word as typed, or with a trailing s/es (as sameWord tolerates): "waters" is "water". */
-function isPackWord(w: string): boolean {
-  if (PACK_WORDS.has(w)) return true;
+/** `w` and, when it ends in s/es, its stems of 4+ letters: "rabits" -> rabits, rabit. */
+function forms(w: string): string[] {
   const stems = [w.endsWith('s') ? w.slice(0, -1) : '', w.endsWith('es') ? w.slice(0, -2) : ''];
-  return stems.some((stem) => stem.length >= 4 && PACK_WORDS.has(stem));
+  return [w, ...stems.filter((stem) => stem.length >= 4)];
 }
 
 /**
- * Typed word `w` is a misspelling of gloss word `h` (Ruling 52): within h's allowance (typoAllowance),
- * `w` is not itself a pack word, neither is a negator or "from" (those must be exact), and `w` is
- * strictly nearer `h` than any other pack word: "witer" is as near "water" as "waiter", so it is
- * neither, while "waitre" is "waiter".
+ * A real word (Ruling 52b): in the dictionary's English glosses (ENGLISH_WORDS) or a pack gloss,
+ * as typed or as its s/es stem ("breaks" is "break"). A real word is never read as a typo of another.
+ */
+function isRealWord(w: string): boolean {
+  return forms(w).some((f) => ENGLISH_WORDS.has(f) || PACK_WORDS.has(f));
+}
+
+/** Gloss word `h` without its plural s/es when what is left is a real word: tickets -> ticket, bills -> bill; glass stays. */
+function singular(h: string): string {
+  return forms(h).slice(1).find((f) => ENGLISH_WORDS.has(f) || PACK_WORDS.has(f)) ?? h;
+}
+
+/**
+ * Typed word `w` is a misspelling of gloss word `h` (Ruling 52). The allowance (typoAllowance) is
+ * the singular gloss word's: "bills" is "bill", exact only. `w` or its s/es stem must be within it
+ * of `h` or its singular, so a typo may come with a plural ("rabits" for "the rabbit", "sanwiches"
+ * for "the sandwich"). Never when `w` is a real word (isRealWord), when either is a negator or
+ * "from" (those must be exact), or when `w` is as near another pack word: "witer" is as near
+ * "water" as "waiter", so it is neither, while "waitre" is "waiter".
  */
 function typoOf(w: string, h: string): boolean {
-  const allowance = typoAllowance(h);
-  if (allowance === 0 || Math.abs(w.length - h.length) > allowance) return false;
-  if (NEGATORS.has(w) || NEGATORS.has(h) || w === 'from' || h === 'from' || isPackWord(w)) return false;
-  const distance = editDistance(w, h);
+  const one = singular(h);
+  const allowance = typoAllowance(one);
+  if (allowance === 0 || Math.abs(w.length - h.length) > allowance + 2) return false;
+  if (NEGATORS.has(w) || NEGATORS.has(h) || w === 'from' || h === 'from' || isRealWord(w)) return false;
+  const typed = forms(w);
+  const glossForms = one === h ? [h] : [h, one];
+  const distance = Math.min(...typed.flatMap((f) => glossForms.map((g) => editDistance(f, g))));
   if (distance > allowance) return false;
   for (const v of PACK_WORDS) {
-    if (v === h || sameWord(v, h) || Math.abs(v.length - w.length) > distance) continue;
-    if (editDistance(w, v) <= distance) return false;
+    if (v === h || sameWord(v, h) || sameWord(v, one)) continue;
+    if (typed.some((f) => Math.abs(v.length - f.length) <= distance && editDistance(f, v) <= distance)) return false;
   }
   return true;
 }
@@ -158,7 +179,8 @@ export function matchesMeaning(typed: string, item: Item): boolean {
  *
  * Typos (Ruling 52): only when no sense matches as above, coverage is tried again letting a typed
  * word stand for a gloss word it misspells (typoOf: Damerau–Levenshtein ≤ 1 for gloss words of 5+
- * letters, ≤ 2 for 9+, exact at 4 or fewer; never a pack word, a negator or "from"). The guards
+ * letters, ≤ 2 for 9+, exact at 4 or fewer, plurals tolerated; never a real English or pack word,
+ * a negator or "from"). The guards
  * still apply. Such a match is `typo`, and `spelt` is the sense it matched, as written.
  */
 export function meaningMatch(typed: string, item: Item): MeaningMatch {

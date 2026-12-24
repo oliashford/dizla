@@ -2,12 +2,14 @@
 // `npm run dict`: validate the topic packs against the built dictionary, then install it for
 // bundling: assets/dictionary.db plus the generated src/db/dictionaryVersion.ts naming the
 // device copy after its sha256 (both gitignored). Both are written atomically (temp + rename).
+// Then regenerates src/learn/englishWords.ts from its English glosses (committed; Ruling 52b).
 // Build the dictionary first with tools/dictionary/build.py (see tools/dictionary/README.md).
 const { spawnSync } = require('child_process');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
+const { writeEnglishWords } = require('./build-english-words');
 const { versionModuleSource } = require('./dictVersion');
 
 const app = path.resolve(__dirname, '..');
@@ -57,3 +59,11 @@ installAtomically(versionDest, (tmp) => fs.writeFileSync(tmp, versionModuleSourc
 
 console.log(`Installed ${path.relative(repo, db)} -> ${path.relative(repo, assetDest)} (${bytes.length} bytes)`);
 console.log(`sha256 ${sha256}; device copy ${require('./dictVersion').dictFileName(sha256)}`);
+
+let englishBytes;
+try {
+  englishBytes = writeEnglishWords(db);
+} catch (e) {
+  fail(`could not write src/learn/englishWords.ts: ${e.message}`);
+}
+console.log(`Wrote app/src/learn/englishWords.ts (${englishBytes} bytes); commit it if it changed.`);
