@@ -5,7 +5,7 @@ Usage: python validate_packs.py <dictionary.db> <pack.json>...
 Any mix of core and scenario files; each pack is validated with the others as
 its context. Prints each error as "<file>: <error>" and each warning as
 "<file>: warning: <warning>", then "<n> errors"; exits 1 if any error.
-Warnings (see WARN) never fail the run. Every error starts with its gate
+Warnings (see warnings()) never fail the run. Every error starts with its gate
 (see GATES), e.g. "dictionary: 'o trem': 'trem' is not in the dictionary".
 
 Pack format (v2; see docs/superpowers/plans/2026-12-25-content-model-pilot.md):
@@ -35,16 +35,29 @@ Gates checked here:
   it (m or mf for o; f or mf for a). Other parts of speech take no article.
   Verbs: the lemma must be a verb, and each form a form row of that lemma.
   Chunks, frames (ignoring ___), sentences and dialogue lines: every token
-  that isn't on FUNCTION_WORDS must be a lemma or a form. A hyphenated token
-  that isn't itself a word is checked part by part (enclisis: chamo-me).
+  that isn't on GRAMMAR_WORDS or a numeral (2, 15) must be a lemma or a form.
+  A hyphenated token that isn't itself a word is checked part by part
+  (enclisis: chamo-me).
 - brazilian (pt-PT, which the dictionary can't check): BRAZILIAN (shared with
   build.py) and SENTENCE_BRAZILIAN (validator only) map Brazilian choices
   that are also real pt-PT words (or pt-PT-looking phrases) to the pt-PT word
   to use, matched on whole tokens; estar/andar/ficar + gerund (estou comendo;
-  gerunds are found by the db's "gerund" form tag) and text starting with an
-  unstressed object pronoun (me chamo) are reported. WARN words (você) are
-  warnings only.
-The band, known, teaches and frame gates are not checked yet.
+  gerunds are found by the db's "gerund" form tag) and any sentence in the
+  text (split on . ! ?) starting with an unstressed object pronoun (me chamo)
+  are reported. WARN words (você) are warnings only.
+- band: a sentence has 3-6 word tokens (short) or 7-15 (long). Dialogue
+  lines are exempt (short replies like "Sim, obrigado." are natural).
+- known (known-plus-one): a sentence or dialogue line has at most one
+  distinct token the learner hasn't met (see known_lexicon): the items of
+  this pack and of core packs it comes after (a scenario comes after every
+  core pack), every form of those verbs and words, and GRAMMAR_WORDS.
+  Numerals are known.
+- teaches: each pt a sentence teaches is, exactly as written, an item of
+  this pack or of a core pack it comes after.
+- frame: a taught frame matches the sentence; its ___ stands for one or more
+  words, ignoring case, accents and punctuation.
+Warnings (never errors): WARN words, and an item taught by fewer than
+MIN_SENTENCES sentences (this pack's, or a later pack's in the run).
 """
 import json
 import re
@@ -55,6 +68,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also under python -I
 from brazilian import BRAZILIAN  # noqa: E402  (shared with build.py)
+from build import fold  # noqa: E402  ('Pão' -> 'pao', as the db's search_pt)
 
 ARTICLE_GENDER = {"o": "m", "os": "m", "um": "m", "a": "f", "as": "f", "uma": "f"}
 GATES = ("shape", "dictionary", "brazilian", "band", "known", "teaches", "frame")
@@ -70,12 +84,24 @@ DIALOGUE_KEYS = {"id", "title", "level", "nativeChecked", "lines"}
 LINE_KEYS = {"who", "pt", "en"}
 WHO = ("A", "B")
 MIN_LINES, MAX_LINES = 2, 10
+SHORT = (3, 6)  # sentence length bands in word tokens; 1-2 is a chunk
+LONG = (7, 15)  # Ruling P4: 7 is long, so every length 3-15 has a band
+MAX_NEW = 1  # known-plus-one
+MIN_SENTENCES = 3  # fewer is a warning
 
 # Articles, prepositions, contractions and clitics a chunk or sentence may use without a lookup.
 FUNCTION_WORDS = {
     "a", "o", "as", "os", "um", "uma", "de", "do", "da", "em", "no", "na",
     "por", "para", "com", "e", "se", "me", "te",
 }
+# Words every learner knows from the start (known-plus-one) and that need no
+# dictionary lookup: FUNCTION_WORDS plus contractions, pronouns, não, sim, que.
+GRAMMAR_WORDS = FUNCTION_WORDS | {
+    "ao", "à", "aos", "às", "dos", "das", "nos", "nas", "num", "numa",
+    "pelo", "pela", "pelos", "pelas", "eu", "tu", "ele", "ela", "nós", "vós",
+    "eles", "elas", "lhe", "lhes", "vos", "te", "me", "se", "não", "sim", "que",
+}
+NUMERAL = re.compile(r"[0-9]+")  # Ruling P5b: "Custa 2 euros." needs no lookup
 
 # Brazilian choices checked in pack text only. Kept out of brazilian.py on
 # purpose: its BRAZILIAN map also feeds build.py's BRAZILIAN_LEMMAS, which
@@ -112,6 +138,7 @@ CLITIC_START = {"me", "te", "lhe", "lhes", "vos"}
 # A word token: letters or digits, hyphen-joined parts kept whole (chamo-me,
 # guarda-redes). Underscores are not word characters, so a frame's ___ drops out.
 TOKEN = re.compile(r"[^\W_]+(?:-[^\W_]+)*")
+SENTENCE_END = re.compile(r"[.!?]+")
 
 
 def tokens(pt: str) -> list[str]:
@@ -133,10 +160,10 @@ def _resolves(db: sqlite3.Connection, token: str) -> bool:
 
 
 def _token_ok(db: sqlite3.Connection, token: str) -> bool:
-    if token in FUNCTION_WORDS or _resolves(db, token):
+    if token in GRAMMAR_WORDS or NUMERAL.fullmatch(token) or _resolves(db, token):
         return True
     if "-" in token:
-        return all(p in FUNCTION_WORDS or _resolves(db, p) for p in token.split("-"))
+        return all(p in GRAMMAR_WORDS or NUMERAL.fullmatch(p) or _resolves(db, p) for p in token.split("-"))
     return False
 
 
@@ -199,21 +226,143 @@ def _language(pt: str, db: sqlite3.Connection) -> list[tuple[str, str]]:
     for prev, tok in zip(toks, toks[1:]):
         if prev in AUXILIARIES and _is_gerund(db, tok):
             found.append(("brazilian", f"'{pt}': '{prev} {tok}' is the Brazilian gerund; use '{prev} a' + infinitive"))
+    # Ruling P5a: every sentence in the text ("Desculpe. Me chamo Ana.").
     # A frame that opens with its blank has no first word of its own.
-    if toks and toks[0] in CLITIC_START and not pt.lstrip().startswith(BLANK):
-        found.append(("brazilian", f"'{pt}': starts with the clitic '{toks[0]}'; pt-PT puts it after the verb (chamo-me)"))
+    for part in SENTENCE_END.split(pt):
+        first = tokens(part)[:1]
+        if first and first[0] in CLITIC_START and not part.lstrip().startswith(BLANK):
+            found.append(("brazilian", f"'{pt}': a sentence starts with the clitic '{first[0]}'; pt-PT puts it after the verb (chamo-me)"))
     found += [("brazilian", m) for m in _brazilian(pt)]
     return found
 
 
-def check_sentence(pt: str, pack: dict, db: sqlite3.Connection, context: list[dict]) -> list[tuple[str, str]]:
+def _comes_after(pack: dict, other: object) -> bool:
+    """Whether pack may use other's items: other is a core pack before it (every core pack, for a scenario)."""
+    if not isinstance(other, dict) or other is pack or other.get("group") != "core":
+        return False
+    order = other.get("order")
+    if type(order) is not int:
+        return False
+    if pack.get("group") == "scenario":
+        return True
+    own = pack.get("order")
+    return pack.get("group") == "core" and type(own) is int and order < own
+
+
+def _items(pack: object) -> list[dict]:
+    """A pack's items that have a pt and a kind, skipping bad shapes."""
+    items = pack.get("items") if isinstance(pack, dict) else None
+    if not isinstance(items, list):
+        return []
+    return [i for i in items if isinstance(i, dict) and isinstance(i.get("pt"), str) and i.get("kind") in KINDS]
+
+
+def _usable(pack: dict, context: Sequence[dict]) -> list[dict]:
+    """This pack, then the context packs whose items it may use."""
+    return [pack, *(p for p in context if _comes_after(pack, p))]
+
+
+def _lemma_forms(db: sqlite3.Connection, lemma: str, pos: str) -> set[str]:
+    rows = db.execute(
+        "SELECT form.form FROM form JOIN lemma ON lemma.id = form.lemma_id"
+        " WHERE lemma.word = ? AND lemma.pos = ?",
+        (lemma, pos),
+    ).fetchall()
+    return {f.lower() for (f,) in rows}
+
+
+def known_lexicon(pack: dict, db: sqlite3.Connection, context: Sequence[dict]) -> set[str]:
+    """Lowercased lemmas and word forms the learner has met by this pack.
+
+    GRAMMAR_WORDS; every token of a chunk or frame; each verb or word lemma
+    (a noun without its article) and every form the db lists for it (with the
+    item's pos); a verb's own forms. From this pack and the core packs it
+    comes after (context is the other packs in the run). Numerals are known
+    too, but are checked in _known, not listed here.
+    """
+    known = set(GRAMMAR_WORDS)
+    for p in _usable(pack, context):
+        for item in _items(p):
+            pt, kind = item["pt"], item["kind"]
+            if kind in ("chunk", "frame"):
+                known.update(tokens(pt))
+                continue
+            first, _, rest = pt.partition(" ")
+            lemma = rest if kind == "word" and rest and first.lower() in ARTICLE_GENDER else pt
+            known.update(tokens(lemma))
+            pos = "verb" if kind == "verb" else item.get("pos")
+            if isinstance(pos, str):
+                known |= _lemma_forms(db, lemma, pos)
+            forms = item.get("forms")
+            if kind == "verb" and isinstance(forms, list):
+                for form in forms:
+                    if isinstance(form, dict) and isinstance(form.get("pt"), str):
+                        known.update(tokens(form["pt"]))
+    return known
+
+
+def _known(token: str, lexicon: set[str]) -> bool:
+    def one(t: str) -> bool:
+        return t in lexicon or NUMERAL.fullmatch(t) is not None
+    return one(token) or ("-" in token and all(one(part) for part in token.split("-")))
+
+
+def _folded(text: str) -> str:
+    """Folded word tokens joined by single spaces: 'Queria um Café!' -> 'queria um cafe'."""
+    return " ".join(tokens(fold(text)))
+
+
+def frame_matches(frame: str, pt: str) -> bool:
+    """Whether pt contains frame, its ___ standing for one or more words (case, accents, punctuation ignored)."""
+    before, _, after = frame.partition(BLANK)
+    body = " ".join(x for x in (re.escape(_folded(before)), ".+", re.escape(_folded(after))) if x)
+    return re.search(rf"(?:^| ){body}(?: |$)", _folded(pt)) is not None
+
+
+def _teaches(teaches: Sequence[object], pt: str, pack: dict, context: Sequence[dict]) -> list[tuple[str, str]]:
+    usable: dict[str, dict] = {}
+    for p in reversed(_usable(pack, context)):  # this pack's own item wins
+        usable.update({i["pt"]: i for i in _items(p)})
+    found = []
+    for taught in teaches:
+        if not isinstance(taught, str):
+            continue  # a shape error
+        item = usable.get(taught)
+        if item is None:
+            elsewhere = [p.get("id") for p in context
+                         if p is not pack and any(i["pt"] == taught for i in _items(p))]
+            why = f" (it is in {', '.join(map(repr, elsewhere))}, which this pack doesn't come after)" if elsewhere else ""
+            found.append(("teaches", f"'{pt}': teaches '{taught}', which is not an item of this pack"
+                                     f" or of a core pack before it{why}"))
+        elif item["kind"] == "frame" and not frame_matches(taught, pt):
+            found.append(("frame", f"'{pt}': doesn't match the frame '{taught}' it teaches"))
+    return found
+
+
+def check_sentence(pt: str, pack: dict, db: sqlite3.Connection, context: Sequence[dict], *,
+                   teaches: Sequence[object] | None = None, band: bool = True,
+                   lexicon: set[str] | None = None) -> list[tuple[str, str]]:
     """(gate, message) pairs for one sentence or dialogue line.
 
-    Checks the dictionary and brazilian gates. pack and context (the other
-    packs in the run) are for the band, known, teaches and frame gates,
-    which are not checked yet.
+    Checks the dictionary, brazilian, band (unless band=False: dialogue lines),
+    and known gates, and with teaches (a sentence's teaches list) the teaches
+    and frame gates. context is the other packs in the run. lexicon is
+    known_lexicon(pack, db, context), passed in to save rebuilding it per sentence.
     """
-    return _language(pt, db)
+    found = _language(pt, db)
+    toks = tokens(pt)
+    if band and not SHORT[0] <= len(toks) <= LONG[1]:
+        found.append(("band", f"'{pt}': {len(toks)} words; a sentence is short ({SHORT[0]}-{SHORT[1]})"
+                              f" or long ({LONG[0]}-{LONG[1]})"))
+    if lexicon is None:
+        lexicon = known_lexicon(pack, db, context)
+    new = list(dict.fromkeys(t for t in toks if not _known(t, lexicon)))
+    if len(new) > MAX_NEW:
+        found.append(("known", f"'{pt}': {len(new)} words the learner hasn't met"
+                               f" ({', '.join(new)}); at most {MAX_NEW}"))
+    if teaches is not None:
+        found += _teaches(teaches, pt, pack, context)
+    return found
 
 
 def _texts(pack: dict) -> list[str]:
@@ -232,14 +381,32 @@ def _texts(pack: dict) -> list[str]:
     return found
 
 
+def _sentence_count(pack: dict, context: Sequence[dict]) -> dict[str, int]:
+    """Per item pt of pack, how many sentences teach it: this pack's and those of run packs that come after it."""
+    counts = {i["pt"]: 0 for i in _items(pack)}
+    for p in [pack, *(q for q in context if _comes_after(q, pack))]:
+        # A later pack's own item with the same pt is the one its sentences teach.
+        mine = set(counts) if p is pack else set(counts) - {i["pt"] for i in _items(p)}
+        sentences = p.get("sentences")
+        for s in sentences if isinstance(sentences, list) else []:
+            teaches = s.get("teaches") if isinstance(s, dict) else None
+            if isinstance(teaches, list):
+                for pt in {t for t in teaches if isinstance(t, str)} & mine:
+                    counts[pt] += 1
+    return counts
+
+
 def warnings(pack: dict, context: Sequence[dict] = ()) -> list[str]:
-    """Non-fatal notes on a pack's pt text (see WARN). context is unused for now."""
+    """Non-fatal notes on a pack: WARN words in its pt text, and items taught by
+    fewer than MIN_SENTENCES sentences. context is the other packs in the run."""
     if not isinstance(pack, dict):
         return []
     found = []
     for pt in _texts(pack):
         text = _padded(pt)
         found += [f"'{pt}': {why}" for w, why in WARN.items() if f" {w} " in text]
+    found += [f"'{pt}': item has fewer than {MIN_SENTENCES} sentences (has {n})"
+              for pt, n in _sentence_count(pack, context).items() if n < MIN_SENTENCES]
     return found
 
 
@@ -360,7 +527,8 @@ def _check_items(items: list, db: sqlite3.Connection) -> list[str]:
 
 
 def _check_line(entry: object, where: str, keys: set, pack: dict, db: sqlite3.Connection,
-                context: Sequence[dict]) -> list[str]:
+                context: Sequence[dict], lexicon: set[str], teaches: list | None = None,
+                band: bool = True) -> list[str]:
     """Shape of a sentence or dialogue line (pt, en and its own keys), then check_sentence."""
     if not isinstance(entry, dict):
         return [f"shape: {where}: not an object"]
@@ -373,36 +541,46 @@ def _check_line(entry: object, where: str, keys: set, pack: dict, db: sqlite3.Co
     extra = set(entry) - keys
     if extra:
         errors.append(f"shape: {where}: unknown keys {sorted(extra)}")
-    return errors + [f"{gate}: {where}: {m}" for gate, m in check_sentence(pt, pack, db, list(context))]
+    found = check_sentence(pt, pack, db, context, teaches=teaches, band=band, lexicon=lexicon)
+    return errors + [f"{gate}: {where}: {m}" for gate, m in found]
 
 
-def _check_sentences(pack: dict, db: sqlite3.Connection, context: Sequence[dict]) -> list[str]:
+# Errors in a pack's sentences or dialogues, each with the index of the
+# sentence or dialogue it belongs to (None: the list as a whole). validate()
+# reports them all; prune() drops the entries they name.
+Located = list[tuple[int | None, str]]
+
+
+def _sentence_errors(pack: dict, db: sqlite3.Connection, context: Sequence[dict], lexicon: set[str]) -> Located:
     sentences = pack["sentences"]
     if not isinstance(sentences, list):
-        return ["shape: 'sentences' must be a list"]
-    errors = []
+        return [(None, "shape: 'sentences' must be a list")]
+    errors: Located = []
     for n, s in enumerate(sentences):
         where = f"sentence {n}"
+        teaches = None
         if isinstance(s, dict):
             teaches = s.get("teaches")
             if not isinstance(teaches, list) or not teaches or not all(_text(t) for t in teaches):
-                errors.append(f"shape: {where}: 'teaches' must be a non-empty list of item pts")
-        errors += _check_line(s, where, SENTENCE_KEYS, pack, db, context)
+                errors.append((n, f"shape: {where}: 'teaches' must be a non-empty list of item pts"))
+                teaches = None
+        errors += [(n, e) for e in _check_line(s, where, SENTENCE_KEYS, pack, db, context, lexicon, teaches)]
     return errors
 
 
-def _check_dialogues(pack: dict, db: sqlite3.Connection, context: Sequence[dict]) -> list[str]:
+def _dialogue_errors(pack: dict, db: sqlite3.Connection, context: Sequence[dict], lexicon: set[str]) -> Located:
     if pack.get("group") != "scenario":
-        return ["shape: dialogues are allowed only in scenario packs"]
+        return [(None, "shape: dialogues are allowed only in scenario packs")]
     dialogues = pack["dialogues"]
     if not isinstance(dialogues, list):
-        return ["shape: 'dialogues' must be a list"]
-    errors = []
+        return [(None, "shape: 'dialogues' must be a list")]
+    located: Located = []
     seen = set()
     for n, d in enumerate(dialogues):
+        errors = []
         where = f"dialogue {n}"
         if not isinstance(d, dict):
-            errors.append(f"shape: {where}: not an object")
+            located.append((n, f"shape: {where}: not an object"))
             continue
         did = d.get("id")
         if not _text(did):
@@ -425,14 +603,14 @@ def _check_dialogues(pack: dict, db: sqlite3.Connection, context: Sequence[dict]
         if not isinstance(lines, list) or not MIN_LINES <= len(lines) <= MAX_LINES:
             count = len(lines) if isinstance(lines, list) else "no list of"
             errors.append(f"shape: {where}: needs {MIN_LINES}-{MAX_LINES} lines (has {count})")
-            if not isinstance(lines, list):
-                continue
-        for k, line in enumerate(lines):
+        for k, line in enumerate(lines if isinstance(lines, list) else []):
             lwhere = f"{where} line {k}"
             if isinstance(line, dict) and line.get("who") not in WHO:
                 errors.append(f"shape: {lwhere}: who {line.get('who')!r} is not A|B")
-            errors += _check_line(line, lwhere, LINE_KEYS, pack, db, context)
-    return errors
+            # Dialogue lines skip the band gate: "Sim, obrigado." is a natural reply.
+            errors += _check_line(line, lwhere, LINE_KEYS, pack, db, context, lexicon, band=False)
+        located += [(n, e) for e in errors]
+    return located
 
 
 def validate(pack: dict, db: sqlite3.Connection, context: Sequence[dict] = ()) -> list[str]:
@@ -445,10 +623,11 @@ def validate(pack: dict, db: sqlite3.Connection, context: Sequence[dict] = ()) -
         errors.append("shape: pack needs a non-empty 'items' list")
     else:
         errors += _check_items(items, db)
+    lexicon = known_lexicon(pack, db, context)
     if "sentences" in pack:
-        errors += _check_sentences(pack, db, context)
+        errors += [e for _, e in _sentence_errors(pack, db, context, lexicon)]
     if "dialogues" in pack:
-        errors += _check_dialogues(pack, db, context)
+        errors += [e for _, e in _dialogue_errors(pack, db, context, lexicon)]
     return errors
 
 

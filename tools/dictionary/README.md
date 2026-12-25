@@ -198,6 +198,16 @@ the db's `gerund` form tag: estou comendo, estou pondo) and a sentence-initial
 clitic (me chamo) are also reported. `WARN` words (você) are printed as
 warnings and don't fail the run. If a word fails, fix the pack, not the validator.
 
+v2 packs also pass the band (3–6 or 7–15 word tokens; dialogue lines exempt),
+known-plus-one (at most one word the learner hasn't met), teaches and frame
+gates; see `validate_packs.py`'s docstring. To filter candidate sentences
+written for a pack, drop the failing ones and count rejections per gate:
+
+```bash
+.venv/bin/python prune_pack.py data/dictionary.db candidates.json out.json [earlier-unit.json...]
+# prints "kept K of N", one "<gate>: <count>" line per gate, then warnings
+```
+
 **Ruling 11 — the written article is a pack noun's gender.** `o`/`os`/`um` → m,
 `a`/`as`/`uma` → f. The app shows a pack item's `pt` exactly as written and never
 takes a pack item's article from the db (whose gender for the lemma may be `mf`
@@ -208,6 +218,7 @@ mf for `a`).
 
 `test_validate_packs.py` builds its db from `fixtures/sample.jsonl` plus
 `fixtures/packs_extra.jsonl` (real kaikki lines: ementa, baliza ×2, dia, lindo,
-estar, pôr, comer, mesa, você; kept separate so
+estar, pôr, comer, mesa, você, ter, querer, café, custar, euro, favor, fazer,
+mal, obrigado; kept separate so
 `test_build.py`'s counts don't change). `test_real_packs_validate` runs the CLI
 on the real packs and is skipped when `data/dictionary.db` isn't built.

@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 
 from build import build
-from validate_packs import GATES, check_sentence, tokens, validate, warnings
+from validate_packs import (FUNCTION_WORDS, GATES, GRAMMAR_WORDS, check_sentence, known_lexicon,
+                            tokens, validate, warnings)
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
@@ -19,7 +20,8 @@ CONTENT = HERE.parent.parent / "app-content"
 def db(tmp_path_factory):
     # sample.jsonl (shared with test_build, whose counts depend on it) plus
     # packs_extra.jsonl (real kaikki lines only these tests need: ementa, baliza,
-    # dia, lindo, estar, pôr, comer, mesa, você, ter, querer).
+    # dia, lindo, estar, pôr, comer, mesa, você, ter, querer, café, custar, euro,
+    # favor, fazer, mal, obrigado).
     tmp = tmp_path_factory.mktemp("packs")
     jsonl = tmp / "fixture.jsonl"
     jsonl.write_text(
@@ -192,7 +194,7 @@ def test_voce_is_a_warning_not_an_error(db):
     p = pack(chunk("você come o pão"))
     assert not any("você" in e for e in validate(p, db))
     assert any("você" in w for w in warnings(p))
-    assert warnings(pack(chunk("o pão"))) == []
+    assert not any("você" in w for w in warnings(pack(chunk("o pão"))))
 
 
 def test_untrimmed_en_reported(db):
@@ -375,7 +377,7 @@ def test_new_brazilian_rules(db):
 
 
 def test_check_sentence_returns_gate_pairs(db):
-    p = core(items=[word("o pão")])
+    p = core(items=[word("o pão"), verb("querer")])  # queria known: trem is the one new word
     assert check_sentence("Queria o pão.", p, db, []) == []
     found = check_sentence("Queria um trem.", p, db, [])
     assert {g for g, _ in found} == {"dictionary", "brazilian"}, found
@@ -383,7 +385,8 @@ def test_check_sentence_returns_gate_pairs(db):
 
 
 def test_voce_warning_not_error(db):
-    p = core(items=[word("o pão")], sentences=[sentence("Você come pão.")])
+    # comer is taught, so você is the one new word (known-plus-one) and only a warning.
+    p = core(items=[word("o pão"), verb("comer")], sentences=[sentence("Você come pão.")])
     assert not any("você" in e for e in validate(p, db))
     assert any("você" in w for w in warnings(p))
     assert any("você" in w for w in warnings(p, []))
@@ -416,6 +419,181 @@ def test_cli_file_name_must_match_id(db, tmp_path):
     result = subprocess.run([sys.executable, str(HERE / "validate_packs.py"), dbfile, str(a)],
                             capture_output=True, text=True)
     assert result.returncode == 1 and "wrong.json: shape:" in result.stdout, result.stdout
+
+
+# --- band, known-plus-one, teaches, frame ------------------------------------
+
+# Unit 1 and unit 2 of a core path; mesa and euro are real words no unit teaches.
+U1 = core(id="u1", order=1, items=[chunk("não faz mal"), word("o café"), verb("querer", ["queria"])])
+
+
+def u2(*sentences, items=(), **extra):
+    return core(id="u2", order=2, items=[verb("ter", ["tenho"]), word("o pão"), *items],
+                sentences=sentences, **extra)
+
+
+def gates(found):
+    return {g for g, _ in found}
+
+
+def test_band_short_and_long(db):
+    p = core(items=[word("o pão")])
+    for n in (3, 6, 7, 15):
+        pt = " ".join(["pão"] * n) + "."
+        assert not has(validate({**p, "sentences": [sentence(pt)]}, db), "band", ""), n
+    for n in (1, 2, 16):
+        pt = " ".join(["pão"] * n) + "."
+        errors = validate({**p, "sentences": [sentence(pt)]}, db)
+        assert has(errors, "band", f"{n} words"), (n, errors)
+
+
+def test_dialogue_lines_exempt_from_band(db):
+    d = dialogue()
+    d["lines"][0]["pt"] = "Sim, obrigado."  # 2 tokens: a natural reply, obrigado the one new word
+    assert validate(scenario(items=[word("o pão")], dialogues=[d]), db) == []
+    # Dialogue lines still get the known gate.
+    d["lines"][1]["pt"] = "Sim, obrigado, um euro."
+    errors = validate(scenario(items=[word("o pão")], dialogues=[d]), db)
+    assert has(errors, "known", "euro"), errors
+
+
+def test_known_plus_one_allows_one_new(db):
+    # Unit-1 chunk (não faz mal), unit-2 verb form (tenho), one new noun (euro).
+    ok = u2(sentence("Não faz mal, tenho um euro.", teaches=["ter"]))
+    assert validate(ok, db, [U1]) == []
+    bad = u2(sentence("Não faz mal, tenho um euro e uma mesa.", teaches=["ter"]))
+    errors = validate(bad, db, [U1])
+    assert has(errors, "known", "euro") and has(errors, "known", "mesa"), errors
+    assert len(errors) == 1, errors
+
+
+def test_known_counts_a_repeated_new_word_once(db):
+    p = u2(sentence("Tenho um euro e um euro.", teaches=["ter"]))
+    assert validate(p, db, [U1]) == []
+
+
+def test_known_uses_lower_order_only(db):
+    mesa = core(id="m", order=3, items=[word("a mesa")])
+    p = u2(sentence("Tenho uma mesa e um euro.", teaches=["ter"]))
+    assert has(validate(p, db, [mesa]), "known", "mesa")
+    assert "mesa" not in known_lexicon(p, db, [mesa])
+    mesa = core(id="m", order=1, items=[word("a mesa")])
+    assert validate(p, db, [mesa]) == []
+    assert "mesa" in known_lexicon(p, db, [mesa])
+
+
+def test_known_scenario_sees_all_core(db):
+    mesa = core(id="m", order=3, items=[word("a mesa")])
+    s = scenario(items=[word("o euro")], sentences=[sentence("Tenho uma mesa e um euro.", teaches=["o euro"])])
+    assert validate(s, db, [u2(), mesa, U1]) == []
+    # Another scenario's items are not known.
+    other = scenario(id="other", items=[word("a mesa")])
+    assert has(validate(s, db, [other]), "known", "mesa")
+
+
+def test_verb_lemma_makes_all_its_forms_known(db):
+    p = core(items=[verb("ter"), word("o pão")], sentences=[sentence("Tínhamos o pão.", teaches=["ter"])])
+    assert "tínhamos" in known_lexicon(p, db, [])
+    assert validate(p, db) == []
+    # Word lemmas bring their forms too (plural euros).
+    assert "euros" in known_lexicon(core(items=[word("o euro")]), db, [])
+
+
+def test_chunk_tokens_known(db):
+    lexicon = known_lexicon(core(items=[chunk("não faz mal")]), db, [])
+    assert {"não", "faz", "mal"} <= lexicon
+    # A frame's words are known; its blank is not a word.
+    lexicon = known_lexicon(core(items=[frame("Queria ___, se faz favor.")]), db, [])
+    assert {"queria", "faz", "favor"} <= lexicon and "___" not in lexicon
+
+
+def test_grammar_words_always_known(db):
+    assert FUNCTION_WORDS <= GRAMMAR_WORDS
+    lexicon = known_lexicon(core(items=[word("o pão")]), db, [])
+    for w in ("o", "as", "ao", "à", "pelas", "num", "eu", "nós", "eles", "lhe", "vos", "não", "sim", "que"):
+        assert w in lexicon, w
+    # So a sentence of grammar words and one taught word passes.
+    p = core(items=[word("o pão")], sentences=[sentence("Eu não, que o pão é para eles.")])
+    assert not has(validate(p, db), "known", ""), validate(p, db)
+
+
+def test_hyphenated_token_known_by_parts(db):
+    p = core(items=[verb("ter"), word("o pão")], sentences=[sentence("Tem-me o pão.", teaches=["ter"])])
+    assert validate(p, db) == []
+
+
+def test_numerals_are_known_and_in_the_dictionary(db):
+    # Ruling P5b: custa is the one new word; 2 is a numeral.
+    p = core(items=[word("o euro")], sentences=[sentence("Custa 2 euros.", teaches=["o euro"])])
+    assert validate(p, db) == []
+    assert check_sentence("Custa 15 euros.", p, db, []) == []
+
+
+def test_clitic_first_checked_per_sentence(db):
+    # Ruling P5a: each sentence in a pt string gets the clitic-first check.
+    p = core(items=[word("o pão")])
+    for pt in ("Desculpe. Me chamo Ana.", "O pão? Te dou o pão!"):
+        assert "brazilian" in gates(check_sentence(pt, p, db, [])), pt
+    assert "brazilian" not in gates(check_sentence("Chamo-me Ana. Tem o pão.", p, db, []))
+
+
+def test_teaches_must_exist(db):
+    p = u2(sentence("Tenho o pão.", teaches=["o pão", "o paõ"]))
+    errors = validate(p, db, [U1])
+    assert has(errors, "teaches", "'o paõ'"), errors
+    assert not has(errors, "teaches", "'o pão'"), errors
+    # Matched exactly as written: case matters.
+    errors = validate(u2(sentence("Tenho o pão.", teaches=["O pão"])), db, [U1])
+    assert has(errors, "teaches", "'O pão'"), errors
+
+
+def test_teaches_higher_order_rejected(db):
+    mesa = core(id="m", order=3, items=[word("a mesa")])
+    errors = validate(u2(sentence("Tenho uma mesa.", teaches=["a mesa"])), db, [U1, mesa])
+    assert has(errors, "teaches", "'a mesa'"), errors
+    # Lower order is fine: o café comes from unit 1.
+    assert validate(u2(sentence("Tenho o café.", teaches=["o café"])), db, [U1, mesa]) == []
+    # A scenario can't teach another scenario's item.
+    other = scenario(id="other", items=[word("a mesa")])
+    s = scenario(items=[word("o euro")], sentences=[sentence("Tenho uma mesa.", teaches=["a mesa"])])
+    assert has(validate(s, db, [other, u2()]), "teaches", "'a mesa'")
+
+
+FRAME = "Queria ___, se faz favor."
+
+
+def test_frame_must_match(db):
+    p = core(items=[frame(FRAME), word("o café")],
+             sentences=[sentence("Queria um café, se faz favor.", teaches=[FRAME, "o café"])])
+    assert validate(p, db) == []
+    errors = validate({**p, "sentences": [sentence("Quero um café.", teaches=[FRAME])]}, db)
+    assert has(errors, "frame", FRAME), errors
+    # Case, accents and punctuation are ignored; the blank needs at least one word.
+    for pt, ok in (("QUERIA um cafe se faz FAVOR!", True), ("Bom dia. Queria o café, se faz favor.", True),
+                   ("Queria, se faz favor.", False), ("Queria um café, se faz favores.", False)):
+        found = check_sentence(pt, p, db, [], teaches=[FRAME])
+        assert ("frame" not in gates(found)) == ok, (pt, found)
+
+
+def test_frame_blank_at_the_start(db):
+    f = "___, se faz favor."
+    p = core(items=[frame(f), word("o café")])
+    assert "frame" not in gates(check_sentence("Um café, se faz favor.", p, db, [], teaches=[f]))
+    assert "frame" in gates(check_sentence("Se faz favor.", p, db, [], teaches=[f]))
+
+
+def test_item_with_fewer_than_3_sentences_warns(db):
+    two = [sentence("Tenho o pão.", teaches=["o pão"]), sentence("Tenho o pão e o pão.", teaches=["o pão"])]
+    p = core(items=[word("o pão"), verb("ter")], sentences=two)
+    assert validate(p, db) == []
+    found = warnings(p)
+    assert any("'o pão'" in w and "fewer than 3 sentences" in w for w in found), found
+    assert any("'ter'" in w and "fewer than 3 sentences" in w for w in found), found
+    three = [*two, sentence("O pão, tenho o pão.", teaches=["o pão"])]
+    assert not any("'o pão'" in w for w in warnings({**p, "sentences": three}))
+    # Sentences in a later pack that may use the item count too.
+    later = core(id="later", order=2, items=[word("o café")], sentences=[sentence("Tenho o pão.", teaches=["o pão"])])
+    assert not any("'o pão'" in w for w in warnings(p, [later]))
 
 
 SHIPPED = sorted([*CONTENT.glob("core/*.json"), *CONTENT.glob("scenarios/*.json")])
