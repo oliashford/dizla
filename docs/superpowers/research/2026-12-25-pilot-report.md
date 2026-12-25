@@ -21,13 +21,46 @@ chose the final set by hand.
 fails; no sentence here failed more than one. "Dropped" means it passed the gates but Claude left
 it out: a near-duplicate, unnatural, or a clash with another pack (see below).
 
-| Pack | Candidates (long) | Passed gates | Rejected | shape | dictionary | brazilian | band | known | teaches | frame | Dropped | Final (short / long) |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| coping | 62 (18) | 54 | 8 | 0 | 0 | 1 | 1 | 6 | 0 | 0 | 10 | 44 (31 / 13) |
-| core-verbs | 128 (40) | 122 | 6 | 0 | 0 | 0 | 0 | 6 | 0 | 0 | 10 | 112 (81 / 31) |
-| connectors | 118 (33) | 117 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 8 | 109 (78 / 31) |
-| shops-services | 304 (97) | 303 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 9 | 294 (198 / 96) |
-| **Total** | **612 (188)** | **596** | **16** | 0 | 0 | 1 | 1 | **14** | 0 | 0 | **37** | **559 (388 / 171)** |
+| Pack | Candidates (long) | Passed gates | Rejected | shape | dictionary | brazilian | band | known | teaches | frame | Dropped | Fix round 1 (dropped / rewritten) | Final (short / long) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| coping | 62 (18) | 54 | 8 | 0 | 0 | 1 | 1 | 6 | 0 | 0 | 10 | 0 / 0 | 44 (31 / 13) |
+| core-verbs | 128 (40) | 122 | 6 | 0 | 0 | 0 | 0 | 6 | 0 | 0 | 10 | 3 / 0 | 109 (79 / 30) |
+| connectors | 118 (33) | 117 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 8 | 2 / 3 | 107 (77 / 30) |
+| shops-services | 304 (97) | 303 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 9 | 4 / 6 | 290 (194 / 96) |
+| **Total** | **612 (188)** | **596** | **16** | 0 | 0 | 1 | 1 | **14** | 0 | 0 | **37** | **9 / 9** | **550 (381 / 169)** |
+
+**Fix round 1 (ruling P13: units 2–3 teach the present only).** A pass over every token, looked up
+in `dictionary.db`, found the sentences whose verb forms were neither present indicative, nor
+infinitive, nor a taught chunk (*percebi, desculpe, queria, era*). In the core units every one was
+dropped or rewritten in the present:
+- **Dropped, core-verbs:** *O que é que ela disse?*, *Fique com o troco, obrigado.* and *Se puder,
+  venha mais tarde, se faz favor.*
+- **Dropped, connectors:** *Quando puder, venha cá, se faz favor.* and *Desculpe, não percebi o que
+  disse, pode repetir?*
+- **Rewritten, connectors:**
+  - *Vim porque…* became *Venho porque preciso de ajuda.*
+  - *Quando ele vier, vou com ele.* became *Quando ele vem, eu vou com ele.*
+  - *O que é que disse?* became *O que é que diz?*
+
+In Shops and services, the past forms were treated the same way:
+- **Dropped:** *Já tomaste o pequeno-almoço?*, *O comboio já partiu?*, *A minha mala não chegou.*
+  and *O horário mudou.*
+- **Rewritten in the present:**
+  - *O táxi já está à porta.*
+  - *Já estamos em Lisboa?*
+  - *O avião chega às 10 e o comboio chega às 11.*
+  - *Desculpe, ainda estamos à espera da sopa.*
+  - *Já pedimos, mas ainda estamos à espera.*
+  - *O avião chega atrasado, mas a viagem é curta.*
+- **Kept, as set phrases:**
+  - *Como foi a viagem?* (one non-present form).
+  - The shop offers *Quer que corte?*, *Quer que pique a carne?* and *Quer que corte a carne às
+    fatias ou em bifes?* (subjunctive after *quer que*).
+  - The dialogue formula *A senhora diga.* / *O senhor diga.*
+
+  Participles used as adjectives (*incluído, atrasado, cortado, picada*) are words, not tenses. The
+  rewritten sentences passed every gate (the validator run below). Every item still has at least
+  3 sentences.
 
 **Dialogues.** Shops and services has 3 A1 dialogues, all with `nativeChecked: false`. Each has 8
 lines, 24 lines in all. All 3 passed the gates on the first try (dictionary, Brazilian and
@@ -45,7 +78,7 @@ The shop worker says *o senhor* or *a senhora* in each one ("O senhor quer mais 
 |---|---|---|---|
 | coping | 14 | 4 | 37 |
 | core-verbs | 16 | 6 | 37 |
-| connectors | 19 | 5 | 16 |
+| connectors | 19 | 5 | 17 |
 | shops-services | 79 | 3 | 25 |
 
 `validate_packs.py` on all five packs: **0 errors**. No warnings for the four pilot packs: no
@@ -62,7 +95,7 @@ pack:
 | shops-services | 32% |
 
 In units 1–2, a long sentence with at most one unmet word is hard to write. Unit 1 knows about 20
-words, and unit 2 adds only verb forms. In the final packs, 31% are long (171 of 559).
+words, and unit 2 adds only verb forms. In the final packs, 31% are long (169 of 550).
 
 ## Which gate rejected the most
 
@@ -118,8 +151,9 @@ filter.
    For an A1 learner, *puder*, *vier* and *venha* are new words. The design says "verb: lemma plus
    the forms taught so far". The gate should count only a verb's listed `forms` (plus the
    infinitive) as known, or treat other tenses as the one allowed new word. I kept a few of these
-   because each is a common fixed chunk (*se puder*, *fique com o troco*). The reviewer should
-   decide.
+   at first because each is a common fixed chunk (*se puder*, *fique com o troco*). Fix round 1
+   (ruling P13) removed them all from the core units. The gate itself is unchanged, so the next
+   unit can make the same slip.
 2. **In a scenario, known-plus-one barely filters (1 of 304 rejected).** A scenario counts every
    core item and all 79 of its own items as known. So any mix of restaurant, butcher and travel
    words passes, even in a sentence that throws five topic nouns at the learner. The gate checks
@@ -157,7 +191,8 @@ The pilot exposed four places where the app's practice logic had never met these
   - Items whose whole meaning is a stopword (*e* "and", *ou* "or", *se faz favor* "please") could
     never be answered correctly.
   - *como* ("how") accepts "how much" and "how many". This comes from the matcher's coverage rule,
-    which allows extra typed words.
+    which allows extra typed words. It is a known false positive, tracked in beads issue
+    dizla-19w, and the test allow-list says so.
 - **Speak** (candidates):
   - For *ter* and *vir*, the verb variant list lost a slot: *têm* and *vem* fold to the same text
     as *tem* and *vêm*.

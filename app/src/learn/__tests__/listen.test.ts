@@ -230,7 +230,9 @@ describe('matchesMeaning against real pack data', () => {
   it('no item\'s own gloss is accepted by another word item (known pairs aside)', () => {
     // Known, accepted overlaps: both are "goal"; "butcher's shop" covers "butcher"; "smoked sausage" covers "sausage".
     // ser and estar are both "to be" (the parenthetical tells them apart, and qualifiers are excluded here).
-    // "how much" / "how many" contain como's "how": coverage allows extra typed words.
+    // quanto|como and quantos|como: known false positive, tracked in dizla-19w. Typing "how much" or
+    // "how many" for como is accepted because coverage allows extra typed words; this is NOT correct
+    // behaviour, only listed so the suite stays green until the matcher is fixed.
     const allowed = new Set([
       'o golo|a baliza', 'a baliza|o golo', 'o talho|o talhante', 'o chouriço|a salsicha',
       'ser|estar', 'estar|ser', 'quanto|como', 'quantos|como',
