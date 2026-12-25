@@ -154,6 +154,9 @@ NON_INFLECTION_TAGS = {
     "hypercorrect", "proscribed", "demonym", "standard", "Internet", "Brazil",
     "Caipira", "pre-AO90", "error-unknown-tag",
 }
+# An excluded form with one of these tags may head a colloquial conjugation
+# kaikki files under the lemma with ordinary tags (estar -> tar); see _lemma_forms.
+COLLOQUIAL_TABLE_TAGS = {"colloquial", "clipping"}
 
 
 def tokens(pt: str) -> list[str]:
@@ -283,18 +286,23 @@ def _lemma_forms(db: sqlite3.Connection, lemma: str, pos: str) -> set[str]:
     A form row counts only if none of its tags is in NON_INFLECTION_TAGS.
     kaikki also files a whole colloquial conjugation under some verbs with
     ordinary tags (estar: tar, tá, teja, the table of its clipping "tar"), so
-    the forms of any lemma that is itself an excluded form of this one (tar)
-    are dropped too.
+    when a form row is tagged colloquial or clipping (tar: alternative,
+    colloquial) and that form is itself a lemma, its forms are dropped too.
+    Only then: old spellings (ôlho, prêto, sahir: just alternative or
+    obsolete) are lemmas too, but share the modern word's inflections.
     """
     rows = db.execute(
         "SELECT form.form, form.tags FROM form JOIN lemma ON lemma.id = form.lemma_id"
         " WHERE lemma.word = ? AND lemma.pos = ?",
         (lemma, pos),
     ).fetchall()
-    inflections, others = set(), set()
+    inflections, others, tables = set(), set(), set()
     for form, tags in rows:
-        (others if NON_INFLECTION_TAGS.intersection(json.loads(tags)) else inflections).add(form)
-    for other in others - {lemma}:
+        tagset = set(json.loads(tags))
+        (others if NON_INFLECTION_TAGS & tagset else inflections).add(form)
+        if COLLOQUIAL_TABLE_TAGS & tagset:
+            tables.add(form)
+    for other in tables - {lemma}:
         inflections -= {f for (f,) in db.execute(
             "SELECT form.form FROM form JOIN lemma ON lemma.id = form.lemma_id"
             " WHERE lemma.word = ? AND lemma.pos = ?", (other, pos))}
@@ -351,10 +359,11 @@ def frame_matches(frame: str, pt: str) -> bool:
     before, _, after = frame.partition(BLANK)
     # Mark the blank with a word, so splitting the frame keeps it in place.
     marked = _sentences(f"{before} zzblankzz {after}")
-    pattern = re.compile(" ".join(re.escape(s) for s in marked).replace("zzblankzz", ".+"))
+    patterns = [re.compile(re.escape(m).replace("zzblankzz", ".+")) for m in marked]
     found = _sentences(pt)
-    return any(pattern.fullmatch(" ".join(found[i:i + len(marked)]))
-               for i in range(len(found) - len(marked) + 1))
+    # Frame sentence i must be pt sentence j + i, matched one by one.
+    return any(all(p.fullmatch(found[j + i]) for i, p in enumerate(patterns))
+               for j in range(len(found) - len(patterns) + 1))
 
 
 def _teaches(teaches: Sequence[object], pt: str, pack: dict, context: Sequence[dict]) -> list[tuple[str, str]]:

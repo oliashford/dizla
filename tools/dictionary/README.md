@@ -219,6 +219,6 @@ mf for `a`).
 `test_validate_packs.py` builds its db from `fixtures/sample.jsonl` plus
 `fixtures/packs_extra.jsonl` (real kaikki lines: ementa, baliza ×2, dia, lindo,
 estar, pôr, comer, mesa, você, ter, querer, café, custar, euro, favor, fazer,
-mal, obrigado, bom, tar; kept separate so
+mal, obrigado, bom, tar, olho, ôlho, preto, prêto, sair, sahir; kept separate so
 `test_build.py`'s counts don't change). `test_real_packs_validate` runs the CLI
 on the real packs and is skipped when `data/dictionary.db` isn't built.

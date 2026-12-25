@@ -21,7 +21,7 @@ def db(tmp_path_factory):
     # sample.jsonl (shared with test_build, whose counts depend on it) plus
     # packs_extra.jsonl (real kaikki lines only these tests need: ementa, baliza,
     # dia, lindo, estar, pôr, comer, mesa, você, ter, querer, café, custar, euro,
-    # favor, fazer, mal, obrigado, bom, tar).
+    # favor, fazer, mal, obrigado, bom, tar, olho, ôlho, preto, prêto, sair, sahir).
     tmp = tmp_path_factory.mktemp("packs")
     jsonl = tmp / "fixture.jsonl"
     jsonl.write_text(
@@ -573,6 +573,8 @@ def test_frame_needs_a_whole_sentence(db):
     # A frame of two sentences matches two consecutive sentences.
     assert frame_matches("Desculpe. Queria ___.", "Bom dia. Desculpe. Queria o pão.")
     assert not frame_matches("Desculpe. Queria ___.", "Desculpe, queria o pão.")
+    # Sentence by sentence: frame sentence i must be pt sentence j+i, not a shifted join.
+    assert not frame_matches("Desculpe. Queria ___.", "Desculpe queria. O pão.")
 
 
 def test_ellipsis_ends_a_sentence(db):
@@ -597,6 +599,16 @@ def test_only_inflections_are_known(db):
     p = core(items=[word("mal", pos="other"), word("o pão")],
              sentences=[sentence("Mal, mar e um euro.", teaches=["mal"])])
     assert has(validate(p, db), "known", "mar")
+
+
+def test_old_spellings_do_not_remove_inflections(db):
+    # Fix round 2: ôlho, prêto, sahir are alternative (old) spellings that are
+    # also db lemmas sharing the modern word's inflections; those stay known.
+    assert {"olhos"} <= known_lexicon(core(items=[word("o olho")]), db, [])
+    assert {"preta", "pretas", "pretos"} <= known_lexicon(core(items=[word("preto", pos="adj")]), db, [])
+    sair = known_lexicon(core(items=[verb("sair")]), db, [])
+    assert {"saio", "saímos"} <= sair
+    assert not {"ôlho", "sahir"} & (sair | known_lexicon(core(items=[word("o olho")]), db, []))
 
 
 def test_ordinary_inflections_still_known(db):
