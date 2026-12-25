@@ -1,0 +1,781 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>dizla · real Portuguese mockup (25 Dec 2026)</title>
+<style>
+  body{font-family:-apple-system,system-ui,sans-serif;max-width:1040px;margin:24px auto;padding:0 20px;color:#111}
+  .subtitle{color:#666;margin-top:-6px}
+  .wrap{display:flex;gap:32px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+  .phone{width:340px;height:680px;border:2px solid #444;border-radius:32px;padding:16px 14px 10px;display:flex;flex-direction:column;background:#fff;color:#111;font-size:14px;box-sizing:border-box;flex:none}
+  .scr{flex:1;overflow-y:auto;overflow-x:hidden;padding-right:2px}
+  .title{font-weight:700;font-size:22px;margin:4px 2px 12px;display:flex;align-items:center;gap:8px}
+  .back{font-size:14px;color:#0a5;cursor:pointer;font-weight:500}
+  .muted{color:#777;font-size:12px}
+  .act{border:1px solid #ddd;border-radius:12px;padding:12px;margin:8px 0;cursor:pointer}
+  .act b{font-size:16px}
+  .act:hover,.row:hover,.opt:hover,.tile:hover{background:#f3faf6}
+  .chip{display:inline-block;border:1px solid #ccc;border-radius:14px;padding:4px 10px;margin:3px 2px;font-size:12px;cursor:pointer;white-space:nowrap}
+  .chip.on{background:#0a5;color:#fff;border-color:#0a5}
+  .chips{overflow-x:auto;white-space:nowrap;padding-bottom:4px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid #eee;cursor:pointer}
+  .row>span:first-child{font-weight:600}
+  .tabbar{display:flex;border-top:1px solid #ddd;padding-top:8px}
+  .tabbar div{flex:1;text-align:center;font-size:12px;color:#888;cursor:pointer;padding:4px 0}
+  .tabbar div.on{color:#0a5;font-weight:700}
+  .big{font-size:22px;font-weight:700;margin:10px 0 4px;line-height:1.3}
+  .en{font-size:15px;color:#333;margin:4px 0}
+  .tag{font-size:11px;color:#0a5;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+  .sec{font-size:12px;color:#777;margin:16px 2px 2px;text-transform:uppercase;letter-spacing:.04em}
+  button{font:inherit}
+  .btn{display:block;width:100%;border:none;border-radius:12px;background:#0a5;color:#fff;font-weight:600;padding:12px;margin:10px 0 4px;cursor:pointer;font-size:15px}
+  .btn.ghost{background:#fff;color:#0a5;border:1px solid #0a5}
+  .btn:disabled{background:#bbb;cursor:default}
+  .play{border:1px solid #0a5;background:#fff;color:#0a5;border-radius:18px;padding:6px 12px;margin:4px 4px 4px 0;cursor:pointer;font-size:13px}
+  .play.lg{font-size:18px;padding:14px 22px;border-radius:30px;display:block;margin:16px auto 8px}
+  .opt{border:1px solid #ddd;border-radius:12px;padding:11px 12px;margin:7px 0;cursor:pointer}
+  .opt.right{border-color:#0a5;background:#eaf7f0}
+  .opt.wrong{border-color:#c44;background:#fdeeee}
+  .opt.dim{opacity:.5;cursor:default}
+  .sim{border:1px dashed #aaa;border-radius:12px;padding:8px 10px;margin:10px 0}
+  .sim .muted{margin-bottom:4px}
+  .sim button{display:block;width:100%;text-align:left;border:1px solid #ddd;background:#fafafa;border-radius:8px;padding:7px 9px;margin:4px 0;cursor:pointer;font-size:13px}
+  .sim button:hover{background:#f0f0f0}
+  .fb{border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px;line-height:1.45}
+  .fb.ok{background:#eaf7f0}
+  .fb.no{background:#fdf3e6}
+  .fb.neutral{background:#f2f2f2}
+  .w-ok{color:#086}
+  .w-typo{color:#a60;text-decoration:underline dotted}
+  .w-bad{background:#f8d4d4;color:#900;border-radius:4px;padding:0 3px}
+  .w-miss{color:#999;text-decoration:line-through}
+  .w-dim{color:#aaa}
+  .w-slot{background:#e8f0ff;border-radius:4px;padding:0 3px}
+  input[type=text]{width:100%;box-sizing:border-box;border:1px solid #ccc;border-radius:10px;padding:9px 10px;font-size:15px;margin:6px 0}
+  .parts{display:flex;gap:3px;margin:2px 0 4px}
+  .parts div{height:4px;border-radius:2px;background:#e3e3e3}
+  .parts div.done{background:#9bd8b8}
+  .parts div.cur{background:#0a5}
+  .sesstop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .dots{display:inline-flex;gap:3px;vertical-align:middle}
+  .dots i{width:7px;height:7px;border-radius:50%;background:#ddd;display:inline-block}
+  .dots i.f{background:#0a5}
+  .dotset{font-size:11px;color:#777;white-space:nowrap}
+  .dotset span{margin-left:6px}
+  .flag{display:inline-block;font-size:11px;border-radius:8px;padding:1px 7px;background:#f3f3f3;color:#666;margin-left:4px}
+  .flag.wait{background:#fff4dd;color:#8a5a00}
+  .flag.cur{background:#0a5;color:#fff}
+  .line{padding:7px 9px;border-radius:10px;margin:5px 0;max-width:85%}
+  .line.a{background:#f2f2f2}
+  .line.b{background:#eaf7f0;margin-left:auto}
+  .line small{display:block;color:#888;font-size:11px}
+  .seg{display:flex;border:1px solid #0a5;border-radius:10px;overflow:hidden;margin:6px 0}
+  .seg div{flex:1;text-align:center;font-size:12px;padding:6px 2px;cursor:pointer;color:#0a5}
+  .seg div.on{background:#0a5;color:#fff}
+  .today{border:1px solid #0a5;border-radius:16px;padding:16px;margin:10px 0}
+  .today .prow{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #eee;font-size:14px}
+  .today .prow:last-of-type{border-bottom:none}
+  .link{color:#0a5;cursor:pointer;font-size:14px}
+  .center{text-align:center}
+  .notes{width:440px;font-size:14px;line-height:1.5}
+  .notes h3{margin:4px 0 6px}
+  .notes li{margin-bottom:6px}
+  .notes .rule{border-left:3px solid #0a5;padding:2px 10px;margin:8px 0;background:#f7fbf9}
+  .notes .src{color:#777;font-size:12px}
+  .notes .open{border-left:3px solid #d9a400;padding:2px 10px;margin:8px 0;background:#fffaf0}
+  .voice{font-size:12px;color:#777;border-top:1px solid #eee;margin-top:14px;padding-top:8px}
+  .chart text{font-size:9px;fill:#777}
+  .lvl{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #eee}
+  .lvl b{font-size:18px}
+</style></head><body>
+
+<h2>dizla · Real Portuguese mockup</h2>
+<p class="subtitle">Clickable mockup of the 25 Dec design. Anything with a border can be tapped. ▶︎ uses this browser's pt-PT voice if it has one. Dashed boxes stand in for the microphone. The notes on the right follow the screen you're on.</p>
+
+<div class="wrap">
+  <div class="phone"><div class="scr" id="scr"></div><div class="tabbar" id="tabs"></div></div>
+  <div class="notes"><div id="notes"></div><div class="voice" id="voice"></div></div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- speech ---------- */
+let VOICES = [];
+function loadVoices(){
+  if(!('speechSynthesis' in window)) { VOICES=[]; voiceNote(); return; }
+  VOICES = speechSynthesis.getVoices().filter(v => /^pt[-_]PT$/i.test(v.lang));
+  voiceNote();
+}
+function voiceNote(){
+  const el = document.getElementById('voice');
+  if(!el) return;
+  el.textContent = VOICES.length
+    ? 'Voice: ' + VOICES.map(v=>v.name).join(', ') + ' (pt-PT), from this browser.'
+    : 'No pt-PT voice found in this browser, so ▶︎ is silent. (A Brazilian voice is never used as a stand-in.)';
+}
+if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function speak(lines, rate){
+  if(!VOICES.length) return;
+  speechSynthesis.cancel();
+  lines.forEach(([text, who]) => {
+    const u = new SpeechSynthesisUtterance(text);
+    u.voice = VOICES[(who||0) % VOICES.length];
+    u.lang = 'pt-PT';
+    u.rate = rate || 1;
+    if(VOICES.length < 2 && who === 1) u.pitch = 0.75; // second speaker, one voice available
+    speechSynthesis.speak(u);
+  });
+}
+
+/* ---------- handler registry (re-built on every render) ---------- */
+let FN = [];
+const A = fn => `P.run(${FN.push(fn)-1})`;
+const play = (text, label, rate, cls) => `<button class="play ${cls||''}" onclick="${A(()=>speak([[text,0]], rate))}">${label||'▶︎'}</button>`;
+const playPair = text => play(text,'▶︎ Normal',1) + play(text,'▶︎ Slow',0.6);
+
+/* ---------- content ---------- */
+const DICT1 = {pt:'Já não tenho tempo, mas amanhã posso.', en:"I don't have time any more, but tomorrow I can.", typo:'Já não tenho tempo, mas amanhã poso.', wrong:'Já não tenho tempo, mas amanhã vou.'};
+const DICT_TEST = {pt:'O autocarro para Braga sai daqui a dez minutos.', en:'The bus to Braga leaves in ten minutes.', typo:'O autocarro para Braga sai daqui a des minutos.', wrong:'O autocarro para Braga sai aqui dez minutos.'};
+const SAY1 = {en:'The bill, please.', pt:'A conta, se faz favor.', wrongSaid:['O','conta,','se','faz','favor.'], badIdx:0, hint:'It starts with <b>A…</b> — <i>conta</i> is feminine.', wrongLabel:'Simulate: said “O conta, se faz favor”'};
+const SAY_RECAP = {en:'I have to go to the bank tomorrow.', pt:'Tenho de ir ao banco amanhã.', wrongSaid:['Tenho','de','ir','no','banco','amanhã.'], badIdx:3, hint:'Going <i>to</i> a place: <b>a + o = ao</b>.', wrongLabel:'Simulate: said “Tenho de ir no banco amanhã”'};
+const MEET1 = {pt:'Queria um café, se faz favor.', en:"I'd like a coffee, please.", frame:'Queria ___, se faz favor.'};
+const HEARPICK = {pt:'Tenho de ir ao banco amanhã.', opts:['I have to go to the bank tomorrow.','I went to the bank yesterday.','I want to go to the bank today.','Can I go to the bank tomorrow?'], right:0};
+const ENPICK = {en:'I have to go.', opts:['Quero ir.','Tenho de ir.','Posso ir.','Tenho de ver.'], right:1};
+const CHANGE1 = {from:'Eu tenho de ir.', fromEn:'I have to go.', cue:'nós', pt:'Nós temos de ir.', wrongSaid:['Nós','tenho','de','ir.'], badIdx:1, hint:'With <i>nós</i> the verb ends in <b>-mos</b>: tem…'};
+const READ1 = {pt:'O canalizador só pode vir amanhã de manhã.', opts:['The plumber can only come tomorrow morning.','The plumber came this morning.','The plumber can come today, but not tomorrow.','The builder only works in the mornings.'], right:0};
+const READ_TEST = {pt:'Moramos ao lado da farmácia, mas ainda não conhecemos os vizinhos.', opts:["We live next to the pharmacy, but we don't know the neighbours yet.","We live far from the pharmacy and we know the neighbours.","The neighbours live next to the pharmacy.","We are moving next to the pharmacy soon."], right:0};
+const LVL_SPEAK = {pt:'A farmácia ao lado do correio fecha às sete.', en:'The pharmacy next to the post office closes at seven.'};
+const CAFE = [
+  {who:0, name:'Empregado', pt:'Bom dia! O que vai ser?', en:'Good morning! What will it be?'},
+  {who:1, name:'You', pt:'Queria uma bica e um pastel de nata, se faz favor.', en:"I'd like an espresso and a custard tart, please.", first:'Queria uma bica…', wrongSaid:['Queria','um','bica','e','um','pastel','de','nata,','se','faz','favor.'], badIdx:1},
+  {who:0, name:'Empregado', pt:'Mais alguma coisa?', en:'Anything else?'},
+  {who:1, name:'You', pt:'Não, é só isso. Quanto é?', en:"No, that's all. How much is it?", first:'Não, é só…', wrongSaid:['Não,','é','só','isso.','Quanto','custo?'], badIdx:5},
+  {who:0, name:'Empregado', pt:'São dois euros e vinte.', en:"That's two euros twenty."},
+  {who:1, name:'You', pt:'Posso pagar com cartão?', en:'Can I pay by card?', first:'Posso pagar…', wrongSaid:['Posso','pagar','de','cartão?'], badIdx:2},
+];
+const CAFE_Q = [
+  {q:'What did the customer order?', opts:['A coffee and a custard tart','Two coffees','A tea and a toastie','A coffee and a glass of water'], right:0},
+  {q:'How much was it?', opts:['€1.20','€2.20','€2.10','€12'], right:1},
+];
+
+const UNITS = [
+  {n:1, t:'Coping phrases', d:'olá, se faz favor, pode repetir?, não percebi, mais devagar', st:'done'},
+  {n:2, t:'Core verbs', d:'ser, estar, ter, ir, fazer, poder, querer, haver…', st:'cur', met:5, of:12},
+  {n:3, t:'Connectors & questions', d:'mas, também, porque, então, ainda, já, onde, quanto'},
+  {n:4, t:'Vou / estou a / queria', d:'vou + verb, estou a + verb, queria / podia'},
+  {n:5, t:'Comparing & placing', d:'maior do que, mais… do que, em cima de, ao lado de'},
+  {n:6, t:'Past as chunks', d:'fui, tive, estive, fiz — then the pattern'},
+];
+const UNIT2 = [
+  ['ser','é, sou, somos','Sou inglês, mas moro cá.',3,2,3],
+  ['estar','estou, está, estamos','Estou cansado hoje.',3,2,2],
+  ['ter','tenho, tem, temos · tenho de','Tenho de ir.',3,2,3],
+  ['ir','vou, vai, vamos','Vamos ao mercado amanhã.',2,1,2],
+  ['poder','posso, pode, podemos','Pode repetir, se faz favor?',2,1,2],
+  ['fazer','faço, faz, fazemos','',0,0,0],
+  ['querer','quero, quer · queria','',0,0,0],
+  ['haver','há','',0,0,0],
+];
+const SCEN = [
+  {t:'Shops & services', n:6, d:'café · butcher · market · pharmacy · post office · bank', reg:'polite 3rd person'},
+  {t:'Neighbours & social', n:4, d:'meeting the neighbours · small talk · invitations', reg:'tu with friends, o senhor / a senhora with older neighbours'},
+  {t:'Trades & property', n:4, d:'plumber · builders · builders’ merchant · phone calls', reg:'polite 3rd person'},
+  {t:'Admin & officials', n:5, d:'Câmara · Finanças · doctor · school', reg:'formal'},
+];
+const SHOPS_D = [['At the café','A1',true],['At the butcher','A1',false],['At the market','A1',false],['At the pharmacy','A2',false],['At the post office','A2',false],['At the bank','A2',false]];
+
+/* dictionary: pt, en, kind, met, [hear,say,read] steps 0–3, sentences */
+const DICT = [
+  {pt:'ter', en:'to have', k:'Verb', met:true, s:[2,1,2]},
+  {pt:'mas', en:'but', k:'Connector', met:true, s:[3,2,3], ex:[['É bom, mas é caro.',"It's good, but it's expensive."]]},
+  {pt:'também', en:'also, too', k:'Connector', met:true, s:[2,1,2], ex:[['Também quero um café.','I want a coffee too.']]},
+  {pt:'além disso', en:'on top of that, besides', k:'Connector', met:true, s:[1,0,1], ex:[['Além disso, a casa é grande.','On top of that, the house is big.']]},
+  {pt:'maior do que', en:'bigger than', k:'Phrase', met:true, s:[1,0,1], ex:[['A cozinha é maior do que a sala.','The kitchen is bigger than the living room.']]},
+  {pt:'em cima de', en:'on top of', k:'Phrase', met:true, s:[1,1,1], ex:[['As chaves estão em cima da mesa.','The keys are on the table.']]},
+  {pt:'pode repetir?', en:'could you repeat?', k:'Phrase', met:true, s:[3,3,3], ex:[['Desculpe, pode repetir, se faz favor?','Sorry, could you repeat, please?']]},
+  {pt:'estar', en:'to be (state, place)', k:'Verb', met:true, s:[3,2,2], ex:[['Estou a trabalhar agora.',"I'm working now."]]},
+  {pt:'a conta', en:'the bill', k:'Noun', met:true, s:[3,2,3], ex:[['A conta, se faz favor.','The bill, please.']]},
+  {pt:'o autocarro', en:'the bus', k:'Noun', met:true, s:[2,1,2], ex:[['O autocarro está atrasado.','The bus is late.']]},
+  {pt:'a torneira', en:'the tap', k:'Noun', met:false},
+  {pt:'a fuga de água', en:'water leak', k:'Noun', met:false},
+  {pt:'o orçamento', en:'the quote, estimate', k:'Noun', met:false},
+  {pt:'o canalizador', en:'the plumber', k:'Noun', met:false},
+  {pt:'avariado', en:'broken (machine)', k:'Adjective', met:false},
+  {pt:'a mangueira', en:'the hose', k:'Noun', met:false},
+  {pt:'regar', en:'to water (plants)', k:'Verb', met:false},
+  {pt:'a relva', en:'the grass, lawn', k:'Noun', met:false},
+  {pt:'o jardim', en:'the garden', k:'Noun', met:false},
+  {pt:'a árvore', en:'the tree', k:'Noun', met:false},
+];
+const TER = {ex:[['Tenho de ir.','I have to go.'],['Tem troco, se faz favor?','Do you have change, please?'],['Temos uma fuga de água na cozinha.','We have a water leak in the kitchen.'],['Não tenho tempo hoje, mas amanhã posso.',"I don't have time today, but tomorrow I can."]], forms:[['tenho','I have',true],['tem','you (polite) / he / she has',true],['temos','we have',true],['tens','you (tu) have',false],['tive','I had',false]]};
+
+/* ---------- state ---------- */
+const S = { tab:'home', stack:[], sess:0, lvl:0, filter:'Core path', libq:'', libf:'All', added:{}, topics:[], sessStarted:false };
+let L = {};       // per-screen local state, cleared on navigation
+const reset = () => { L = {}; if('speechSynthesis' in window) speechSynthesis.cancel(); };
+
+/* ---------- session and level-check sequences ---------- */
+const PARTS = [['Review',8],['Core',8],['Scenario',8],['Recap',2]];
+const SESSION = [
+  {part:0, ex:'dict', item:DICT1, label:'Review · Recall · Hear'},
+  {part:0, ex:'sayEn', item:SAY1, label:'Review · Recall · Say'},
+  {part:1, ex:'meet', item:MEET1, label:'Unit 2 · New · Meet'},
+  {part:1, ex:'hearPick', item:HEARPICK, label:'Unit 2 · Options · Hear'},
+  {part:1, ex:'enPick', item:ENPICK, label:'Unit 2 · Options · Say'},
+  {part:1, ex:'change', item:CHANGE1, label:'Unit 2 · Use · Say'},
+  {part:2, ex:'dialogue', label:'At the café · Listen'},
+  {part:2, ex:'role', label:'At the café · Take a role'},
+  {part:3, ex:'sayEn', item:SAY_RECAP, label:'Recap · missed today', recap:true},
+  {part:4, ex:'end'},
+];
+const LEVEL = [
+  {ex:'lvlIntro'},
+  {ex:'lvlSpeak', label:'Speaking · 1 of 20'},
+  {ex:'dict', item:DICT_TEST, label:'Listening · 1 of 10', test:true},
+  {ex:'readPick', item:READ_TEST, label:'Reading · 1 of 10', test:true},
+  {ex:'lvlResult'},
+];
+
+/* ---------- navigation ---------- */
+window.P = {
+  run(i){ FN[i](); },
+  tab(t){ S.tab=t; S.stack=[]; reset(); draw(); },
+  go(v){ S.stack.push(v); reset(); draw(); },
+  back(){ S.stack.pop(); reset(); draw(); },
+};
+const go = v => P.go(v);
+function next(mode){
+  if(mode==='sess'){ S.sess++; reset(); draw(); }
+  else if(mode==='lvl'){ S.lvl++; reset(); draw(); }
+  else P.back();
+}
+function startSession(){ if(S.sess>=SESSION.length-1) S.sess=0; S.sessStarted=true; S.tab='home'; S.stack=[{v:'sess'}]; reset(); draw(); }
+function stopSession(){ S.stack=[]; S.tab='home'; reset(); draw(); }
+function startLevel(){ S.lvl=0; S.stack=[{v:'lvl'}]; reset(); draw(); }
+
+/* ---------- small renderers ---------- */
+function title(t){
+  const left = S.stack.length ? `<span class="back" onclick="P.back()">‹ Back</span>` : (S.tab!=='home' ? `<span class="back" onclick="P.tab('home')">⌂</span>` : '');
+  return `<div class="title">${left}${t}</div>`;
+}
+const dots = n => `<span class="dots">${[0,1,2,3].map(i=>`<i class="${i<n?'f':''}"></i>`).join('')}</span>`;
+const dotset = s => `<span class="dotset"><span>H ${dots(s[0])}</span><span>S ${dots(s[1])}</span><span>R ${dots(s[2])}</span></span>`;
+const wordsHL = (ws, bad, cls) => ws.map((w,i)=> i===bad ? `<span class="${cls||'w-bad'}">${w}</span>` : w).join(' ');
+function sim(buttons){ // buttons: [[label, fn]]
+  return `<div class="sim"><div class="muted">Microphone stand-in</div>${buttons.map(([l,f])=>`<button onclick="${A(f)}">${l}</button>`).join('')}</div>`;
+}
+function options(item, labelKey, onRight){
+  const picked = L.picked;
+  return item.opts.map((o,i)=>{
+    let c='';
+    if(picked!=null){ if(i===item.right) c='right'; else if(i===picked) c='wrong'; else c='dim'; }
+    const click = picked==null ? `onclick="${A(()=>{ L.picked=i; if(i===item.right && onRight) onRight(); draw(); })}"` : '';
+    return `<div class="opt ${c}" ${click}>${o}</div>`;
+  }).join('');
+}
+const nextBtn = (mode, label) => `<button class="btn" onclick="${A(()=>next(mode))}">${label || (mode==='free' ? 'Done' : 'Next ›')}</button>`;
+
+/* ---------- dictation checking: word alignment with typo allowance ---------- */
+const norm = w => w.toLowerCase().replace(/[.,!?;:¿¡"“”]/g,'');
+const base = w => norm(w).normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function lev(a,b){ const d=[...Array(a.length+1)].map((_,i)=>[i,...Array(b.length).fill(0)]); for(let j=1;j<=b.length;j++) d[0][j]=j;
+  for(let i=1;i<=a.length;i++) for(let j=1;j<=b.length;j++) d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return d[a.length][b.length]; }
+function cmpWord(t,u){
+  if(norm(t)===norm(u)) return ['ok',0];
+  if(base(t)===base(u)) return ['accent',0.2];
+  if(base(t).length>=4 && lev(base(t),base(u))<=1) return ['typo',0.4];
+  return ['bad',1];
+}
+function align(target, typed){
+  const T = target.split(/\s+/).filter(Boolean), U = typed.split(/\s+/).filter(Boolean);
+  const n=T.length, m=U.length, D=[...Array(n+1)].map(()=>Array(m+1).fill(0));
+  for(let i=0;i<=n;i++) D[i][0]=i; for(let j=0;j<=m;j++) D[0][j]=j;
+  for(let i=1;i<=n;i++) for(let j=1;j<=m;j++) D[i][j]=Math.min(D[i-1][j]+1, D[i][j-1]+1, D[i-1][j-1]+cmpWord(T[i-1],U[j-1])[1]);
+  const out=[]; let i=n, j=m, extra=[];
+  while(i>0||j>0){
+    if(i>0&&j>0 && D[i][j]===D[i-1][j-1]+cmpWord(T[i-1],U[j-1])[1]){ out.unshift({t:T[i-1],u:U[j-1],st:cmpWord(T[i-1],U[j-1])[0]}); i--; j--; }
+    else if(i>0 && D[i][j]===D[i-1][j]+1){ out.unshift({t:T[i-1],st:'miss'}); i--; }
+    else { extra.unshift(U[j-1]); j--; }
+  }
+  const pass = out.every(w=>w.st!=='bad'&&w.st!=='miss') && !extra.length;
+  return {out, extra, pass, okCount: out.filter(w=>w.st!=='bad'&&w.st!=='miss').length, n};
+}
+function alignHTML(r){
+  return r.out.map(w=>{
+    if(w.st==='ok') return `<span class="w-ok">${w.t}</span>`;
+    if(w.st==='accent'||w.st==='typo') return `<span class="w-typo" title="you typed ${w.u}">${w.t}</span>`;
+    if(w.st==='bad') return `<span class="w-bad" title="you typed ${w.u}">${w.t}</span>`;
+    return `<span class="w-miss">${w.t}</span>`;
+  }).join(' ') + (r.extra.length ? ` <span class="muted">(extra: ${r.extra.join(' ')})</span>` : '');
+}
+
+/* ---------- exercises: each returns screen HTML; mode = 'sess' | 'free' | 'lvl' ---------- */
+const EX = {};
+
+EX.meet = (st, mode) => {
+  const it = st.item;
+  let h = `<div class="tag">New</div><div class="big">${it.pt}</div>${playPair(it.pt)}<div class="en">${it.en}</div>
+    <div class="muted">Pattern: <span class="w-slot">${it.frame}</span></div>`;
+  if(!L.rep) h += `<button class="btn" onclick="${A(()=>{L.rep='ask';draw();})}">Repeat it</button>`;
+  else if(L.rep==='ask') h += `<div class="muted" style="margin-top:12px">Say it after the model.</div>` + sim([
+    ['Simulate: said it right', ()=>{L.rep='ok';draw();}],
+    ...(it.pt.includes('se faz favor') ? [['Simulate: dropped “se faz favor”', ()=>{L.rep='drop';draw();}]] : []),
+    ['Simulate: unclear / noisy', ()=>{L.rep='unclear';draw();}],
+  ]);
+  if(L.rep==='ok') h += `<div class="fb ok">✓ That came through clearly.</div>` + nextBtn(mode);
+  if(L.rep==='drop') h += `<div class="fb no">Queria um café, <span class="w-miss">se faz favor.</span><br><span class="muted">The end didn't come through. Try the whole sentence again.</span></div>` + `<button class="btn ghost" onclick="${A(()=>{L.rep='ask';draw();})}">Try again</button>`;
+  if(L.rep==='unclear') h += `<div class="fb neutral">These words didn't come through clearly. That's not a mistake — try again somewhere quieter.</div><button class="btn ghost" onclick="${A(()=>{L.rep='ask';draw();})}">Try again</button>`;
+  return h;
+};
+
+EX.hearPick = (st, mode) => {
+  const it = st.item;
+  let h = `<div class="tag">Listen · pick the meaning</div>${play(it.pt,'▶︎ Play',1,'lg')}<div class="center">${play(it.pt,'Slower',0.6)}</div>`;
+  if(L.picked!=null) h += `<div class="big" style="font-size:18px">${it.pt}</div>`;
+  h += options(it);
+  if(L.picked!=null) h += (L.picked===it.right ? `<div class="fb ok">✓ Right. 2 of 2 with options for this sentence — next time you type the meaning instead.</div>` : `<div class="fb no">Not that one. Listen again with the answer showing, then carry on.</div>`) + nextBtn(mode);
+  return h;
+};
+
+EX.enPick = (st, mode) => {
+  const it = st.item;
+  let h = `<div class="tag">Say it · pick, then say</div><div class="big">“${it.en}”</div><div class="muted">Pick the Portuguese</div>` + options(it);
+  if(L.picked!=null && L.picked!==it.right && !L.said) h += `<div class="fb no">That's <i>${it.opts[L.picked]}</i>. The answer is ${it.opts[it.right]} ${play(it.opts[it.right],'▶︎')}</div>`;
+  if(L.picked!=null){
+    if(!L.said) h += `<div class="muted" style="margin-top:10px"><b>Now say it</b> out loud.</div>` + sim([
+      ['Simulate: said it right', ()=>{L.said='ok';draw();}],
+      ['Simulate: said “Tenho ir”', ()=>{L.said='drop';draw();}],
+      ['Simulate: unclear / noisy', ()=>{L.said='unclear';draw();}],
+    ]);
+    if(L.said==='ok') h += `<div class="fb ok">✓ Tenho de ir — said clearly.</div>` + nextBtn(mode);
+    if(L.said==='drop') h += `<div class="fb no">Tenho <span class="w-bad">de</span> ir — <span class="muted">this word was missing.</span></div><button class="btn ghost" onclick="${A(()=>{L.said=null;draw();})}">Say it again</button>`;
+    if(L.said==='unclear') h += `<div class="fb neutral">Didn't come through clearly — not a mistake. Try again.</div><button class="btn ghost" onclick="${A(()=>{L.said=null;draw();})}">Say it again</button>`;
+  }
+  return h;
+};
+
+EX.dict = (st, mode) => {
+  const it = st.item, test = !!st.test;
+  const tries = L.tries||0;
+  let h = `<div class="tag">${test?'Dictation · unseen sentence':'Dictation · type what you hear'}</div>${play(it.pt,'▶︎ Play',1,'lg')}`;
+  if(!test || tries===0) h += `<div class="center">${play(it.pt,'Slower',0.6)}${L.res && !L.res.pass && tries===1 ? '<span class="muted"> ← hint: slowed replay</span>':''}</div>`;
+  if(!L.done){
+    h += `<input type="text" id="dictIn" placeholder="Type what you heard" value="${(L.typed||'').replace(/"/g,'&quot;')}" autocomplete="off">
+      <div class="muted">Fill in a sample:
+        <span class="link" style="font-size:12px" onclick="${A(()=>{L.typed=it.typo;draw();})}">with a typo</span> ·
+        <span class="link" style="font-size:12px" onclick="${A(()=>{L.typed=it.wrong;draw();})}">with a real mistake</span></div>
+      <button class="btn" id="dictCheck" onclick="${A(()=>{
+        const v=(document.getElementById('dictIn').value||'').trim(); if(!v) return;
+        L.typed=v; L.res=align(it.pt,v); L.tries=tries+1;
+        if(L.res.pass || test || L.tries>=2) L.done=true;
+        draw();
+      })}">Check</button>`;
+    if(L.res && !L.res.pass) h += `<div class="fb no">${alignHTML(L.res)}<br><span class="muted">Not quite — the red word is wrong. Listen again (slower) and fix it.</span></div>`;
+  } else {
+    const r = L.res;
+    if(test){
+      h += `<div class="fb neutral">${alignHTML(r)}<br><span class="muted">${r.okCount} of ${r.n} words. Tests don't show the answer twice or give hints.</span></div>`;
+    } else if(r.pass){
+      const typos = r.out.filter(w=>w.st==='typo'||w.st==='accent');
+      h += `<div class="fb ok">${alignHTML(r)}<br>✓ ${L.tries===1?'Right.':'Right with a hint.'}${typos.length?` <span class="muted">Spelling let through: ${typos.map(w=>`${norm(w.u)} → ${norm(w.t)}`).join(', ')}. Listening is what's being tested.</span>`:''}<div class="en" style="margin-top:4px">${it.en}</div></div>`;
+    } else {
+      h += `<div class="fb no">${alignHTML(r)}<br>The sentence was:<div class="big" style="font-size:17px">${it.pt}</div>${play(it.pt,'▶︎ Hear it')}<div class="en">${it.en}</div>
+        ${L.retyped ? '<span class="w-ok">✓ Typed correctly. Counted as <b>helped</b>.</span>' : `<span class="muted">Type it once correctly to finish.</span><input type="text" id="dictFix" placeholder="Type the sentence"><button class="btn ghost" onclick="${A(()=>{ const v=document.getElementById('dictFix').value||''; if(align(it.pt,v).pass){L.retyped=true;} draw(); })}">Check</button>`}</div>`;
+    }
+    if(test || r.pass || L.retyped) h += nextBtn(test ? 'lvl' : mode);
+  }
+  return h;
+};
+
+function sayFlow(it, mode, intro){
+  // phases: ask -> (ok) | (wrong -> hint -> ok/wrong2 -> reveal -> helped)
+  const ph = L.ph || 'ask';
+  let h = intro;
+  if(ph==='ask') h += sim([
+    ['Simulate: said it right', ()=>{L.ph='ok';draw();}],
+    [it.wrongLabel, ()=>{L.ph='hint';draw();}],
+    ['Simulate: unclear / noisy', ()=>{L.ph='unclear';draw();}],
+  ]);
+  if(ph==='unclear') h += `<div class="fb neutral">These words didn't come through clearly. That isn't counted as wrong. Try again.</div><button class="btn ghost" onclick="${A(()=>{L.ph='ask';draw();})}">Say it again</button>`;
+  if(ph==='ok') h += `<div class="fb ok">✓ ${it.pt} ${play(it.pt,'▶︎')}<br><span class="muted">Said unaided.</span></div>` + nextBtn(mode);
+  if(ph==='hint') h += `<div class="fb no">You said: ${wordsHL(it.wrongSaid, it.badIdx)}<br><span class="muted">That word wasn't right.</span><br>Hint: ${it.hint}</div>` + (ph==='hint' ? sim([
+    ['Simulate: now said it right', ()=>{L.ph='okhint';draw();}],
+    ['Simulate: same mistake again', ()=>{L.ph='reveal';draw();}],
+  ]) : '');
+  if(ph==='okhint') h += `<div class="fb ok">✓ ${it.pt} ${play(it.pt,'▶︎')}<br><span class="muted">Right on the second try, with a hint.</span></div>` + nextBtn(mode);
+  if(ph==='reveal') h += `<div class="fb no">The answer:<div class="big" style="font-size:18px">${it.pt}</div>${playPair(it.pt)}<br><span class="muted">Say it after the model.</span></div>` + sim([['Simulate: said it after the model', ()=>{L.ph='helped';draw();}]]);
+  if(ph==='helped') h += `<div class="fb ok">✓ ${it.pt}<br><span class="muted">Counted as <b>helped</b>. It comes back sooner.</span></div>` + nextBtn(mode);
+  return h;
+}
+
+EX.sayEn = (st, mode) => sayFlow(st.item, mode,
+  `<div class="tag">${st.recap ? 'Recap · say it once more' : 'Say it in Portuguese'}</div><div class="big">“${st.item.en}”</div><div class="muted">Say it out loud. No options.</div>`);
+
+EX.change = (st, mode) => sayFlow(Object.assign({wrongLabel:'Simulate: said “Nós tenho de ir”'}, st.item), mode,
+  `<div class="tag">Change it</div><div class="big">${st.item.from}</div>${play(st.item.from)}<div class="en">${st.item.fromEn}</div>
+   <div class="fb neutral" style="margin-top:12px">Say it for <b>${st.item.cue}</b> (we).</div>`);
+
+EX.dialogue = (st, mode) => {
+  const q = L.q||0, showText = !!L.text;
+  let h = `<div class="tag">Dialogue · At the café · A1</div>
+    <div>${`<button class="play" onclick="${A(()=>speak(CAFE.map(l=>[l.pt,l.who]),1))}">▶︎ Natural speed</button>`}${`<button class="play" onclick="${A(()=>speak(CAFE.map(l=>[l.pt,l.who]),0.65))}">▶︎ Slow</button>`}</div>
+    <div class="muted" style="margin:4px 0">Listen first. <span class="link" style="font-size:12px" onclick="${A(()=>{L.text=!L.text;draw();})}">${showText?'Hide':'Show'} the text</span></div>`;
+  if(showText) h += CAFE.map(l=>`<div class="line ${l.who?'b':'a'}" onclick="${A(()=>speak([[l.pt,l.who]],1))}" style="cursor:pointer"><small>${l.who?'Cliente':l.name}</small>${l.pt}<small>${l.en}</small></div>`).join('');
+  else h += `<div class="act" style="cursor:default;text-align:center;color:#999">6 lines · 2 voices · text hidden</div>`;
+  if(q < CAFE_Q.length){
+    const it = CAFE_Q[q];
+    h += `<div class="sec">Question ${q+1} of 2</div><div style="font-weight:600;margin:4px 0">${it.q}</div>` + options(it);
+    if(L.picked!=null) h += `<button class="btn ghost" onclick="${A(()=>{L.q=q+1;L.picked=null;draw();})}">${q+1<CAFE_Q.length?'Next question':'Done'}</button>`;
+  } else {
+    h += `<div class="fb ok">Now be the customer. You'll say your lines; the waiter's are played.</div>` +
+      (mode==='free' ? `<button class="btn" onclick="${A(()=>go({v:'ex',ex:'role',mode:'free',label:'At the café · Take a role'}))}">Take a role ›</button>` : nextBtn(mode, 'Take a role ›'));
+  }
+  h += `<div class="muted" style="margin-top:10px">ⓘ Written by Claude, passed the pt-PT checks · not yet checked by a native speaker</div>`;
+  return h;
+};
+
+EX.role = (st, mode) => {
+  const fade = L.fade==null ? 0 : L.fade, at = L.at||1; // at = index of the learner line being prompted
+  let h = `<div class="tag">Take a role · you're the customer</div>
+    <div class="seg">${['Full text','First words','English only'].map((l,i)=>`<div class="${fade===i?'on':''}" onclick="${A(()=>{L.fade=i;draw();})}">${l}</div>`).join('')}</div>`;
+  for(let i=0;i<CAFE.length && i<=at;i++){
+    const l = CAFE[i];
+    if(!l.who) h += `<div class="line a" onclick="${A(()=>speak([[l.pt,0]],1))}" style="cursor:pointer"><small>Empregado ▶︎</small>${l.pt}</div>`;
+    else if(i<at || L.finished) h += `<div class="line b"><small>You</small>${l.pt}</div>`;
+    else {
+      const cue = fade===0 ? l.pt : fade===1 ? `${l.first} <span class="muted">(${l.en})</span>` : `“${l.en}”`;
+      h += `<div class="line b" style="border:1px solid #0a5"><small>Your line</small>${cue}</div>`;
+      if(L.res==='bad') h += `<div class="fb no">You said: ${wordsHL(l.wrongSaid,l.badIdx)}<br><span class="muted">That word wasn't right. Try the line again.</span></div>`;
+      if(L.res==='unclear') h += `<div class="fb neutral">Didn't come through clearly — not counted as wrong.</div>`;
+      h += sim([
+        ['Simulate: said my line right', ()=>{ L.res=null; const nx=at+2; if(nx<CAFE.length){ L.at=nx; speak([[CAFE[at+1].pt,0]],1); } else L.finished=true; draw(); }],
+        [`Simulate: said “${l.wrongSaid.join(' ')}”`, ()=>{L.res='bad';draw();}],
+        ['Simulate: unclear / noisy', ()=>{L.res='unclear';draw();}],
+      ]);
+    }
+  }
+  if(L.finished) h += `<div class="fb ok">✓ Dialogue done. Next time the script fades one step: <b>${['first words','English only','English only'][fade]}</b>.</div>` + nextBtn(mode);
+  return h;
+};
+
+EX.end = () => `<div class="title">Done for today</div>
+  <div class="act" style="cursor:default"><div class="lvl"><span>Said unaided</span><b>14</b></div><div class="lvl"><span>Needed help</span><b>3</b></div><div class="lvl" style="border:none"><span>Back tomorrow</span><b>9</b></div></div>
+  <div class="muted">Unit 2: 5 of 12 met. Tomorrow: more of Unit 2, and “At the café” with first words only.</div>
+  <button class="btn" onclick="${A(()=>{S.sess=0;stopSession();})}">Back to Home</button>`;
+
+EX.readPick = (st, mode) => {
+  const it = st.item, test=!!st.test;
+  let h = `<div class="tag">${test?'Reading · unseen sentence':'Read and understand'}</div><div class="big" style="font-size:19px">${it.pt}</div><div class="muted">What does it mean?</div>` + options(it);
+  if(L.picked!=null) h += (test ? `<div class="fb neutral">Recorded. Tests carry on without showing more.</div>` : (L.picked===it.right?`<div class="fb ok">✓ Right.</div>`:`<div class="fb no">The right meaning is shown in green.</div>`)) + nextBtn(test?'lvl':mode);
+  return h;
+};
+
+EX.readAloud = (st, mode) => {
+  const t = 'Há uma fuga de água na casa de banho. Quando pode vir?';
+  let h = `<div class="tag">Read aloud</div><div class="big" style="font-size:19px">${t}</div><div class="muted">Read it out loud, then hear the model.</div>`;
+  if(!L.r) h += sim([['Simulate: read it right', ()=>{L.r='ok';draw();}],['Simulate: said “Há uma fuga de água na casa de banho. Quando posso vir?”', ()=>{L.r='bad';draw();}]]);
+  if(L.r==='ok') h += `<div class="fb ok">✓ Came through clearly. ${play(t,'▶︎ Model')}</div>` + nextBtn(mode);
+  if(L.r==='bad') h += `<div class="fb no">Há uma fuga de água na casa de banho. Quando <span class="w-bad">pode</span> vir? ${play(t,'▶︎ Model')}<br><span class="muted">You said “posso” (I can). Read it again.</span></div><button class="btn ghost" onclick="${A(()=>{L.r=null;draw();})}">Again</button>`;
+  return h;
+};
+
+EX.pairs = (st, mode) => {
+  if(L.which==null) L.which = Math.random()<0.5 ? 0 : 1;
+  const P2 = [['caro','expensive'],['carro','car']];
+  const target = P2[L.which][0];
+  let h = `<div class="tag">Sound pairs · caro / carro</div>${play(target,'▶︎ Play',1,'lg')}<div class="center">${play(target,'Slower',0.6)}</div><div class="muted center">Which did you hear?</div>`;
+  h += P2.map(([w,e],i)=>{ let c=''; if(L.p!=null){ c = i===L.which?'right':(i===L.p?'wrong':'dim'); } return `<div class="opt ${c}" ${L.p==null?`onclick="${A(()=>{L.p=i;draw();})}"`:''}><b>${w}</b> <span class="muted">${e}</span></div>`; }).join('');
+  if(L.p!=null) h += `<div class="fb ${L.p===L.which?'ok':'no'}">${L.p===L.which?'✓ Right.':'It was <b>'+target+'</b>.'} Hear both: ${play('caro','caro',0.8)}${play('carro','carro',0.8)}</div><button class="btn ghost" onclick="${A(()=>{L={};draw();})}">Another</button>` + nextBtn(mode);
+  return h;
+};
+
+EX.vocab = (st, mode) => {
+  let h = `<div class="tag">Vocab · flip cards</div><div class="act center" style="padding:30px 10px" onclick="${A(()=>{L.f=!L.f;draw();})}">`;
+  h += L.f ? `<div class="big">mas</div>${play('É bom, mas é caro.','▶︎')}<div class="en">É bom, mas é caro.<br><span class="muted">It's good, but it's expensive.</span></div>` : `<div class="big">but</div><div class="muted">Say it, then tap to flip</div>`;
+  return h + `</div><div class="muted">Kept for quick review. It doesn't move an item up the ladder — only recall does.</div>` + nextBtn(mode);
+};
+
+EX.lvlIntro = () => `<div class="title"><span class="back" onclick="${A(stopLevel)}">‹ Back</span>Check my level</div>
+  <div class="act" style="cursor:default"><b>About 10 minutes</b><div class="muted" style="margin-top:4px">Three short parts, all with sentences you've never practised:</div>
+  <div style="margin-top:8px">1 · Speaking — repeat 20 sentences that get longer<br>2 · Listening — type 10 sentences at natural speed<br>3 · Reading — 10 sentences, pick the meaning</div></div>
+  <div class="fb neutral">This is a rough guide, not an exam. It gives a level per skill and shows how it moves over the months.</div>
+  <button class="btn" onclick="${A(()=>next('lvl'))}">Start</button>
+  <div class="muted center">This mockup shows one sample of each part.</div>`;
+
+EX.lvlSpeak = () => {
+  const it = LVL_SPEAK;
+  let h = `<div class="tag">Speaking · repeat what you hear</div>${play(it.pt,'▶︎ Play',1,'lg')}<div class="muted center">Played once. No text shown.</div>`;
+  if(!L.r) h += sim([['Simulate: repeated it all', ()=>{L.r='ok';draw();}],['Simulate: lost the end (“…fecha às…”)', ()=>{L.r='part';draw();}],['Simulate: unclear', ()=>{L.r='unclear';draw();}]]);
+  if(L.r==='ok') h += `<div class="fb neutral">Recorded: 8 of 8 words.</div>` + nextBtn('lvl');
+  if(L.r==='part') h += `<div class="fb neutral">Recorded: 6 of 8 words.</div>` + nextBtn('lvl');
+  if(L.r==='unclear') h += `<div class="fb neutral">Didn't come through. You get one more go at this sentence.</div><button class="btn ghost" onclick="${A(()=>{L.r=null;draw();})}">Again</button>`;
+  return h;
+};
+
+function trendChart(){
+  // levels: 0 A1 low, 1 A1, 2 A1 high, 3 A2 low, 4 A2
+  const months = ['Oct','Nov','Dec'];
+  const series = [['Hear',[0,1,2],'#0a5'],['Say',[0,0,1],'#333'],['Read',[1,2,3],'#999']];
+  const W=290, H=120, x0=46, x1=250, y = l => 100 - l*20, x = i => x0 + i*(x1-x0)/2;
+  let s = `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  ['A1 low','A1','A1 high','A2 low','A2'].forEach((l,i)=>{ s+=`<line x1="${x0}" x2="${x1}" y1="${y(i)}" y2="${y(i)}" stroke="#eee"/><text x="0" y="${y(i)+3}">${l}</text>`; });
+  months.forEach((m,i)=>{ s+=`<text x="${x(i)-8}" y="116">${m}</text>`; });
+  series.forEach(([n,v,c],k)=>{ s+=`<polyline fill="none" stroke="${c}" stroke-width="2" points="${v.map((l,i)=>`${x(i)},${y(l)+(k-1)*2}`).join(' ')}"/>`; v.forEach((l,i)=>{ s+=`<circle cx="${x(i)}" cy="${y(l)+(k-1)*2}" r="2.5" fill="${c}"/>`; }); s+=`<text x="${x1+6}" y="${y(v[2])+(k-1)*2+3}" style="fill:${c}">${n}</text>`; });
+  return s + `</svg>`;
+}
+EX.lvlResult = () => `<div class="title">Your rough level</div>
+  <div class="act" style="cursor:default">
+    <div class="lvl"><span>Hear</span><b>A1 high</b></div>
+    <div class="lvl"><span>Say</span><b>A1</b></div>
+    <div class="lvl" style="border:none"><span>Read</span><b>A2 low</b></div>
+  </div>
+  <div class="muted">Rough, not an exam. Goal: A2 in all three (the CIPLE level).</div>
+  <div class="sec">Past checks</div>${trendChart()}
+  <div class="muted">Next check suggested: late January.</div>
+  <button class="btn" onclick="${A(stopLevel)}">Back to Home</button>`;
+function stopLevel(){ S.stack=[]; S.tab='home'; reset(); draw(); }
+
+/* ---------- screens ---------- */
+function home(){
+  const resume = S.sessStarted && S.sess>0 && S.sess<SESSION.length-1;
+  return `<div class="title">Olá</div>
+    <div class="today"><div style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:20px">Today</b><span class="muted">about 25 min</span></div>
+      <div style="margin:10px 0 4px">
+        <div class="prow"><span>Review</span><span class="muted">8 due</span></div>
+        <div class="prow"><span>Core: Unit 2 Core verbs</span><span class="muted">8</span></div>
+        <div class="prow"><span>Scenario: At the café</span><span class="muted">8</span></div>
+        <div class="prow"><span>Recap</span><span class="muted">2</span></div>
+      </div>
+      <button class="btn" onclick="${A(startSession)}">${resume ? `Resume · ${PARTS[SESSION[S.sess].part][0]}` : 'Start'}</button>
+    </div>
+    <div class="center" style="margin-top:18px"><span class="link" onclick="${A(startLevel)}">Check my level</span><div class="muted">Last check 2 Dec</div></div>`;
+}
+
+function activities(){
+  const F = ['Core path','Shops & services','Neighbours','Trades & property','Admin'];
+  const card = (name, desc, ex, label) => `<div class="act" onclick="${A(()=>go({v:'ex',ex,mode:'free',label:label||name}))}"><b>${name}</b><div class="muted">${desc}</div></div>`;
+  return title('Activities') +
+    `<div class="chips">${F.map(f=>`<span class="chip ${S.filter===f?'on':''}" onclick="${A(()=>{S.filter=f;draw();})}">${f}</span>`).join('')}</div>` +
+    `<div class="sec">Listen</div>` + card('Dictation','Type what you hear · short, then long sentences','dict') + card('Dialogues','Natural speed, then questions','dialogue','At the café · Listen') + card('Sound pairs','caro / carro, avó / avô…','pairs') +
+    `<div class="sec">Speak</div>` + card('Repeat','Say it after the model','meet') + card('Say it from English','English → say the Portuguese, scored','sayEn') + card('Change it','Same sentence, new person or tense','change') + card('Dialogue lines','Take a role in a dialogue','role','At the café · Take a role') +
+    `<div class="sec">Read</div>` + card('Read and understand','Read a sentence, pick or type the meaning','readPick') + card('Read aloud','Read it out, scored','readAloud') +
+    `<div class="sec">Vocab</div>` + card('Flip cards','Quick review, both directions','vocab');
+}
+const EX_ITEMS = {dict:DICT1, sayEn:SAY1, meet:MEET1, change:CHANGE1, readPick:READ1};
+
+function topics(){
+  let h = title('Topics') + `<div class="sec">Core path · A1 → A2</div>`;
+  h += UNITS.map(u=>`<div class="row" onclick="${A(()=>go({v:'unit',u:u.n}))}"><span>${u.n} · ${u.t}${u.st==='done'?' <span class="w-ok">✓</span>':''}${u.st==='cur'?' <span class="flag cur">current</span>':''}</span><span class="muted">${u.st==='cur'?`${u.met} of ${u.of}`:''}›</span></div>`).join('');
+  h += `<div class="muted" style="padding:6px 4px">… about 24 more units to A2</div>`;
+  h += `<div class="sec">Scenarios</div>` + SCEN.map((s,i)=>`<div class="act" onclick="${A(()=>go({v:'scen',i}))}"><b>${s.t}</b><div class="muted">${s.n} dialogues · ${s.d}</div></div>`).join('');
+  if(S.topics.length) h += `<div class="sec">Your topics</div>` + S.topics.map((t,i)=>`<div class="act" onclick="${A(()=>go({v:'mytopic',i}))}"><b>${t.name}</b><div class="muted">${t.words.length} words <span class="flag wait">waiting for sentences</span></div></div>`).join('');
+  h += `<button class="btn ghost" onclick="${A(()=>go({v:'newtopic'}))}">+ New topic</button>`;
+  return h;
+}
+
+function library(){
+  const q = S.libq.trim().toLowerCase();
+  const F = ['All','Verbs','Connectors','Phrases','Nouns'];
+  const kindOk = w => S.libf==='All' || (S.libf==='Verbs'&&w.k==='Verb') || (S.libf==='Connectors'&&w.k==='Connector') || (S.libf==='Phrases'&&w.k==='Phrase') || (S.libf==='Nouns'&&w.k==='Noun');
+  const isMine = w => w.met || S.added[w.pt];
+  const match = w => !q || w.pt.toLowerCase().includes(q) || w.en.toLowerCase().includes(q);
+  const mine = DICT.filter(w=>isMine(w)&&kindOk(w)&&match(w));
+  const rest = q ? DICT.filter(w=>!isMine(w)&&kindOk(w)&&match(w)) : [];
+  const row = w => `<div class="row" onclick="${A(()=>go({v:'word',pt:w.pt}))}"><span>${w.pt}<div class="muted" style="font-weight:400">${w.en}</div></span>${w.met?dotset(w.s):'<span class="flag wait">waiting for sentences</span>'}</div>`;
+  let h = title('Library') + `<input type="text" id="libq" placeholder="Search the whole dictionary" value="${S.libq.replace(/"/g,'&quot;')}">`;
+  h += `<div class="chips">${F.map(f=>`<span class="chip ${S.libf===f?'on':''}" onclick="${A(()=>{S.libf=f;draw();})}">${f}</span>`).join('')}</div>`;
+  h += `<div class="sec">Mine${q?'':' · try searching “tap” or “torneira”'}</div>` + (mine.length?mine.map(row).join(''):'<div class="muted" style="padding:6px 4px">None of yours match.</div>');
+  if(q) h += `<div class="sec">In the dictionary, not met yet</div>` + (rest.length ? rest.map(w=>`<div class="row" style="cursor:default"><span>${w.pt}<div class="muted" style="font-weight:400">${w.en}</div></span><button class="play" onclick="${A(()=>{S.added[w.pt]=true;draw();})}">+ Add to learning</button></div>`).join('') : '<div class="muted" style="padding:6px 4px">No other matches.</div>');
+  return h;
+}
+
+function wordPage(pt){
+  const w = DICT.find(d=>d.pt===pt);
+  if(pt==='ter'){
+    return title('') + `<div class="big">ter ${play('ter','▶︎')}</div><div class="en">to have</div><div class="muted">Verb · Core path, Unit 2 · tenho de = I have to</div>
+      <div class="sec">Example sentences · tap to hear</div>` +
+      TER.ex.map(([p,e])=>`<div class="row" onclick="${A(()=>speak([[p,0]],1))}"><span style="font-weight:500">▶︎ ${p}<div class="muted">${e}</div></span></div>`).join('') +
+      `<div class="sec">Forms</div>` + TER.forms.map(([f,e,m])=>`<div class="row" style="cursor:default"><span class="${m?'':'w-dim'}">${f}</span><span class="muted">${e}${m?'':' · not met yet'}</span></div>`).join('') +
+      `<div class="sec">How well you know it</div>` + skillRows(w.s);
+  }
+  const waiting = !w.met;
+  return title('') + `<div class="big">${w.pt} ${play(w.pt,'▶︎')}</div><div class="en">${w.en}</div><div class="muted">${w.k}</div>` +
+    (waiting ? `<div class="fb no" style="margin-top:12px"><span class="flag wait">waiting for sentences</span><br>Added to your learning. You can practise it as a word now. Example sentences arrive with the next content build on the Mac (the request travels in the backup file).</div><button class="btn" onclick="${A(()=>go({v:'ex',ex:'meet',mode:'free',label:'Meet · '+w.pt,item:{pt:w.pt,en:w.en,frame:'(word only for now)'}}))}">Practise it now</button>`
+      : `<div class="sec">Example sentences · tap to hear</div>` + (w.ex||[]).map(([p,e])=>`<div class="row" onclick="${A(()=>speak([[p,0]],1))}"><span style="font-weight:500">▶︎ ${p}<div class="muted">${e}</div></span></div>`).join('') + `<div class="sec">How well you know it</div>` + skillRows(w.s));
+}
+function skillRows(s){
+  const lab = ['Meet','Options','Recall','Use'];
+  return [['Hear',s[0]],['Say',s[1]],['Read',s[2]]].map(([n,v])=>`<div class="row" style="cursor:default"><span>${n}</span><span class="muted">${dots(v)} ${v?lab[v-1]:'not started'}</span></div>`).join('');
+}
+
+function unitPage(n){
+  const u = UNITS.find(x=>x.n===n);
+  if(n!==2) return title(`Unit ${n}`) + `<div class="big" style="font-size:18px">${u.t}</div><div class="muted">${u.d}</div>` + (u.st==='done' ? `<div class="fb ok">✓ Finished. Its items keep coming back in Review.</div>` : `<div class="fb neutral">Not started. Today's session reaches it after Unit ${n-1}. You can still open it in Activities with the unit filter.</div>`);
+  return title('Unit 2') + `<div class="big" style="font-size:18px">Core verbs · present</div><div class="muted">Always met inside sentences with a slot. 5 of 12 met.</div>` +
+    UNIT2.map(([v,f,ex,h,s,r])=>`<div class="row" ${v==='ter'?`onclick="${A(()=>go({v:'word',pt:'ter'}))}"`:'style="cursor:default"'}><span>${v}<div class="muted" style="font-weight:400">${f}${ex?' · '+ex:''}</div></span>${h?dotset([h,s,r]):'<span class="muted">next</span>'}</div>`).join('') +
+    `<div class="muted" style="padding:6px 4px">+ dizer, saber, ver, dar…</div><button class="btn" onclick="${A(()=>go({v:'ex',ex:'meet',mode:'free',label:'Unit 2 · Meet',item:MEET1}))}">Practise this unit</button>`;
+}
+
+function scenPage(i){
+  const s = SCEN[i];
+  const list = i===0 ? SHOPS_D : Array.from({length:s.n},(_,k)=>[`Dialogue ${k+1}`, k<2?'A1':'A2', false]);
+  return title('') + `<div class="big">${s.t}</div><div class="muted">${s.d}<br>Register: ${s.reg}</div>
+    <div class="sec">Key frames</div><div style="padding:2px 4px">${i===3?'<span class="w-slot">Queria marcar ___.</span> · <span class="w-slot">Preciso de ___.</span>':i===2?'<span class="w-slot">Há ___ na cozinha.</span> · <span class="w-slot">Quando pode vir?</span>':i===1?'<span class="w-slot">Moramos ___.</span> · <span class="w-slot">Chamo-me ___.</span>':'<span class="w-slot">Queria ___, se faz favor.</span> · <span class="w-slot">Tem ___?</span> · <span class="w-slot">Quanto é?</span>'}</div>
+    <div class="sec">Dialogues</div>` +
+    list.map(([t,l,live])=>`<div class="row" ${live?`onclick="${A(()=>go({v:'ex',ex:'dialogue',mode:'free',label:'At the café · Listen'}))}"`:'style="cursor:default"'}><span>${t} <span class="flag">${l}</span></span><span class="muted">${live?'open ›':'(mockup: café only)'}</span></div>`).join('') +
+    `<div class="muted" style="margin-top:8px">ⓘ Dialogues are marked “not yet checked by a native speaker” in their details until someone reviews them.</div>`;
+}
+
+function newTopic(){
+  if(!L.picks) L.picks = {};
+  const q = (L.q||'').toLowerCase();
+  const res = DICT.filter(w=>!q || w.pt.includes(q) || w.en.includes(q)).slice(0,8);
+  let h = title('New topic') + `<div class="muted">Name</div><input type="text" id="tname" placeholder="e.g. The garden" value="${(L.name||'').replace(/"/g,'&quot;')}">
+    <div class="muted" style="margin-top:8px">Pick words · dictionary or your Library</div>
+    <input type="text" id="tq" placeholder="Search the whole dictionary" value="${(L.q||'').replace(/"/g,'&quot;')}">`;
+  const picked = Object.keys(L.picks);
+  if(picked.length) h += `<div>${picked.map(p=>`<span class="chip on" onclick="${A(()=>{delete L.picks[p];draw();})}">${p} ✕</span>`).join('')}</div>`;
+  h += res.map(w=>`<div class="row" onclick="${A(()=>{ keepTopicInputs(); if(L.picks[w.pt]) delete L.picks[w.pt]; else L.picks[w.pt]=true; draw(); })}"><span>${w.pt}<div class="muted" style="font-weight:400">${w.en}</div></span><span>${L.picks[w.pt]?'<span class="w-ok">✓</span>':'<span class="muted">+</span>'}</span></div>`).join('');
+  h += `<div class="fb neutral" style="font-size:13px">It works at once with the words alone. Sentences and a dialogue arrive with the next content build.</div>`;
+  h += `<button class="btn" ${picked.length?'':'disabled'} onclick="${A(()=>{ keepTopicInputs(); const name=(L.name||'').trim()||'My topic'; S.topics.push({name, words:Object.keys(L.picks)}); Object.keys(L.picks).forEach(p=>{ const d=DICT.find(x=>x.pt===p); if(d && !d.met) S.added[p]=true; }); S.stack=[{v:'mytopic',i:S.topics.length-1}]; reset(); draw(); })}">Create topic${picked.length?` · ${picked.length} words`:''}</button>`;
+  return h;
+}
+function keepTopicInputs(){ const n=document.getElementById('tname'), q=document.getElementById('tq'); if(n) L.name=n.value; if(q) L.q=q.value; }
+
+function myTopic(i){
+  const t = S.topics[i];
+  return title('') + `<div class="big">${t.name}</div><div class="muted">Your topic · ${t.words.length} words</div>
+    <div class="fb no" style="margin-top:10px"><span class="flag wait">waiting for sentences</span><br>Practise the words now. Sentences and a dialogue come with the next content build on the Mac.</div>` +
+    t.words.map(p=>{ const d=DICT.find(x=>x.pt===p); return `<div class="row" onclick="${A(()=>go({v:'word',pt:p}))}"><span>${p}<div class="muted" style="font-weight:400">${d?d.en:''}</div></span><span class="muted">›</span></div>`; }).join('') +
+    `<button class="btn" onclick="${A(()=>{ const p=t.words[0], d=DICT.find(x=>x.pt===p); go({v:'ex',ex:'meet',mode:'free',label:t.name+' · Meet',item:{pt:p,en:d?d.en:'',frame:'(word only for now)'}}); })}">Practise words</button>`;
+}
+
+/* ---------- notes per screen ---------- */
+const R = (t, src) => `<div class="rule">${t}${src?`<div class="src">${src}</div>`:''}</div>`;
+const O = t => `<div class="open"><b>Open question:</b> ${t}</div>`;
+const NOTES = {
+  home: () => `<h3>Home</h3><p>One card, one button. <b>Today</b> replaces Continue: a 20–30 min session in four parts, and the place is saved if you stop.</p>
+    ${R('No streaks, no points, no “words learned”. Those reward showing up, not being able to speak.','Design anti-goals; learning-science rule 10 (Bjork, Dunlosky &amp; Kornell 2013 on fluency illusions)')}
+    ${R('Check my level is a small link: it runs monthly or on demand, not daily.')}
+    <p class="muted">Try: Start → walk the whole session (10 screens). Or Check my level.</p>`,
+  activities: () => `<h3>Activities: free practice</h3><p>Same exercises as the session, chosen by hand. The chip row filters by core unit or scenario (filter is visual only in this mockup).</p>
+    ${R('Listen and Speak are separate because they are separate skills: hearing → understanding barely transfers to English → saying.','Webb 2005; Yanagisawa 2016 (transfer-appropriate learning)')}
+    ${R('Vocab flip cards stay for quick review, but they don\'t move items up the ladder.')}`,
+  topics: () => `<h3>Topics: core path + scenarios</h3><p>The <b>core path</b> is the backbone (about 30 units, A1 → A2). The four <b>scenarios</b> are the life situations you picked, and use the core in real exchanges.</p>
+    ${R('Core first because a few hundred verbs and connecting words carry most of every sentence; one animal name carries almost nothing.','what-to-teach.md §2–4')}
+    ${R('“New topic” is for you and Jo: name it, pick words, practise at once.')}`,
+  library: () => `<h3>Library: the whole dictionary</h3><p>Search covers every word, not just yours. Your words show three dot rows: <b>H</b>ear, <b>S</b>ay, <b>R</b>ead (4 dots = Meet, Options, Recall, Use).</p>
+    ${R('A word you add comes in at step 0 and is marked <b>waiting for sentences</b>: the phone can\'t write checked pt-PT sentences offline, so the next Mac build does.','Design §Library and Topics')}
+    <p class="muted">Try: type “tap” → + Add to learning. Or tap <b>ter</b>.</p>`,
+  word: v => v.pt==='ter' ? `<h3>Word page: a verb</h3><p>Example sentences (tap to hear), the forms you've met (greyed ones not yet), and where you are on each skill's ladder.</p>
+    ${R('Each item carries several sentences; a review picks a different one each time, so you learn <i>ter</i>, not one sentence by heart.','Design anti-goal: reciting the same sentence with the same cue')}
+    ${R('Teach the eu, tu and polite 3rd-person forms: in Portugal “você” as a direct address can sound blunt, so strangers get the verb with no pronoun.','what-to-teach.md §3')}`
+    : `<h3>Word page</h3><p>Sentences, forms and the three skill rows. A newly added word shows <b>waiting for sentences</b> until the next content build.</p>`,
+  unit: () => `<h3>A core unit</h3><p>8–12 new items: one grammar point taught as chunks, and its sentences. Verbs show the forms taught so far.</p>
+    ${R('Grammar arrives as chunks first (tenho de, queria, fui), rules later.','what-to-teach.md, rule 5')}`,
+  scen: () => `<h3>A scenario</h3><p>Key frames (sentences with a slot), 3–6 dialogues graded A1 → A2, and transfer variations of the same exchange.</p>
+    ${R('Topic nouns are practised through frames (<i>Queria ___, se faz favor</i>), never as lone cards.','what-to-teach.md, rule 2')}
+    ${R('Dialogues are written by Claude and pass the automatic pt-PT checks; they say “not yet checked by a native speaker” until someone does.','Decided with Oli, 25 Dec')}`,
+  newtopic: () => `<h3>Create a topic</h3><p>Name it, pick words from the dictionary or your Library. Pick a few and press Create.</p>
+    ${R('It works straight away with the words alone; sentences and a dialogue come with the next Mac build. The request travels in the backup file that already exists.','Design §Library and Topics')}`,
+  mytopic: () => `<h3>Your topic</h3><p>Usable now as words. Marked waiting until the Mac writes its sentences.</p>`,
+};
+const EXNOTES = {
+  dict: st => st.test ? `<h3>Check · Listening</h3><p>Dictation of an unseen sentence at natural speed, scored per word. No hint, no retry.</p>
+      ${R('Uses only sentences you\'ve never practised, and test sentences are never used as practice.','learning-science.md §measurement')}`
+    : `<h3>Recall · Hear: dictation</h3><p>Hear a sentence at natural speed, type it. Feedback is per word: green right, dotted amber = spelling let through, red = wrong, struck = missing.</p>
+      ${R('A typo or a missing accent is accepted: this checks listening, not spelling.','Ruling 52 (Listen accepts misspellings)')}
+      ${R('On a miss: one retry with a hint (slowed replay, wrong word shown), then the answer, which you type once. That counts as <b>helped</b>.','Lyster &amp; Saito 2010: prompts beat simply restating the answer')}
+      ${R('Dictation trains decoding connected speech — pt-PT swallows vowels and runs words together.','learning-science.md rule 8')}
+      <p class="muted">Try “with a typo”, then “with a real mistake”.</p>`,
+  sayEn: st => `<h3>${st.recap?'Recap':'Recall · Say'}: English → say it</h3><p>No options. You produce it, out loud.</p>
+      ${R('Speaking only improves from English → Portuguese retrieval, said aloud.','Webb 2005; Yanagisawa 2016')}
+      ${R('Feedback names <b>which word</b> was wrong (the scorer compares against versions with one word changed, e.g. o/a). Unclear audio is never called a mistake.','Design §Speech engine work')}
+      ${R('Miss → hint → try again → answer → say it after = <b>helped</b>.','Lyster &amp; Saito 2010; Li 2010')}
+      ${st.recap?R('Recap: everything missed today, said once more before you stop.'):''}
+      ${O('does a right answer after a hint count as unaided or helped? The design doesn\'t say; here it\'s shown as “with a hint”.')}`,
+  meet: () => `<h3>Step 0 · Meet</h3><p>A new item: hear it normal and slow, see it, see the English, and repeat it aloud. Scored against the known sentence.</p>
+      ${R('The unit is the sentence or phrase; the word <i>café</i> is met inside <i>Queria ___, se faz favor</i>.','learning-science.md rule 5; Boers et al. 2006')}
+      ${R('This is the only “study” screen. Everything after is a recall attempt.','Karpicke &amp; Roediger 2008')}`,
+  hearPick: () => `<h3>Step 1 · Recognise (Hear)</h3><p>Hear a sentence, pick its meaning from 4.</p>
+      ${R('Options go away after 2 correct answers in that skill — then you type or say it.','Oli\'s rule, supported by Nakata 2016: recall beats recognition for productive knowledge')}
+      ${R('Wrong options come from the same unit and are never synonyms.','Design §Skills and the practice ladder')}`,
+  enPick: () => `<h3>Step 1 · Recognise (Say)</h3><p>English → pick the Portuguese from 4, <b>then say it aloud</b>.</p>
+      ${R('Picking alone builds recognition, not speaking. Saying it straight after turns the pick into output.','Nakata 2016; Webb 2005')}`,
+  change: () => `<h3>Step 3 · Use: change it</h3><p>Take a sentence you know and change one thing: the person (here <i>nós</i>), or later the tense.</p>
+      ${R('Step 3 only unlocks once recall has been right on two separate days.','Design §Spacing')}
+      ${R('Change-it makes you build the form, not recite it — that\'s what lets you say new things.')}`,
+  dialogue: () => `<h3>Scenario · listen</h3><p>A 6-line café exchange in two voices. Natural speed first; slow and text are there if you need them. Then 2 questions.</p>
+      ${R('Dialogues use about 95% words you already know, so the new 5% can be worked out.','van Zeeland &amp; Schmitt 2013')}
+      ${R('“Not yet checked by a native speaker” until someone reviews it.','Decided with Oli, 25 Dec')}`,
+  role: () => `<h3>Scenario · take a role</h3><p>You're the customer. The waiter's lines play; you say yours, scored against the known line. Try the three fade levels.</p>
+      ${R('The script fades over repeats: full text → first words → English only. By the end you produce the line from meaning.','Design §The session')}
+      ${R('Graded only against known lines: the phone\'s recogniser can\'t grade free speech (21–36% of learner words wrong).','Design non-goals')}`,
+  end: () => `<h3>End of session</h3><p>What came through today. No score, no percentage.</p>
+      ${R('Same-session accuracy is short-term memory, not progress, so it isn\'t shown.','learning-science.md §measurement')}
+      ${R('Items keep coming back after the first success (1/3/7/30 days).','Karpicke &amp; Roediger 2008: dropping items after one recall is harmful')}`,
+  readPick: st => st.test ? `<h3>Check · Reading</h3><p>An unseen sentence, pick the meaning. No feedback beyond “recorded”.</p>`
+    : `<h3>Read and understand</h3><p>Read a sentence from the Trades scenario, pick the meaning (typing it replaces options after 2 correct).</p>`,
+  readAloud: () => `<h3>Read aloud</h3><p>Read it out, scored against the text, with the wrong word highlighted.</p>
+      ${R('Read-aloud gains shrink in spontaneous speech, so this is a side activity, not the main speaking practice.','Saito &amp; Plonsky 2019')}`,
+  pairs: () => `<h3>Sound pairs</h3><p>Hear one of a pair that differ by one sound, pick which.</p>
+      ${R('Many voices, identify the sound: perception training with good evidence.','Uchihara, Karas &amp; Thomson 2025 (HVPT meta-analysis)')}`,
+  vocab: () => `<h3>Vocab flip cards</h3><p>Today's cards, kept for a quick look. The connector shows inside a sentence, because <i>mas</i> alone means little.</p>`,
+  lvlIntro: () => `<h3>Check my level</h3><p>About 10 minutes, first as placement, then monthly or on demand.</p>
+      ${R('Real ability = unseen sentences. Repeating sentences that get longer (elicited imitation) tracks proficiency well.','Kostromitina &amp; Plonsky 2022 (r ≈ .66)')}
+      ${R('Honest about uncertainty: “rough, not an exam”.')}`,
+  lvlSpeak: () => `<h3>Check · Speaking</h3><p>Hear an unseen sentence once, repeat it. 20 of these, getting longer. Scored per sentence.</p>
+      ${R('You can only repeat a long sentence you actually processed — memory alone runs out after a few words.','Kostromitina &amp; Plonsky 2022')}`,
+  lvlResult: () => `<h3>Results</h3><p>A rough level per skill and the trend from past checks. This replaces any “words learned” number.</p>
+      ${R('Target: A2 in each skill — CIPLE, the level Portugal asks for residency.','what-to-teach.md §6')}
+      ${O('the chart\'s exact look follows the app\'s existing UI.')}`,
+};
+
+/* ---------- draw ---------- */
+const scr = document.getElementById('scr'), tabs = document.getElementById('tabs'), notes = document.getElementById('notes');
+function draw(){
+  // remember typed text in inputs across re-renders
+  const libIn = document.getElementById('libq');
+  FN = [];
+  const top = S.stack[S.stack.length-1];
+  let html, note;
+  if(!top){
+    html = {home, activities, topics, library}[S.tab]();
+    note = NOTES[S.tab]();
+  } else if(top.v==='sess'){
+    const st = SESSION[S.sess];
+    if(st.ex==='end'){ html = EX.end(); }
+    else {
+      html = `<div class="sesstop"><span class="back" onclick="${A(stopSession)}">✕ Stop</span><span class="muted">${st.label}</span></div>
+        <div class="parts">${PARTS.map(([n,w],i)=>`<div style="flex:${w}" class="${i<st.part?'done':i===st.part?'cur':''}"></div>`).join('')}</div>
+        <div class="muted" style="margin-bottom:6px">${PARTS[st.part][0]} · step ${S.sess+1} of ${SESSION.length-1}${S.sess>0?` · <span class="link" style="font-size:12px" onclick="${A(()=>{S.sess--;reset();draw();})}">‹ previous</span>`:''}</div>` + EX[st.ex](st,'sess');
+    }
+    note = EXNOTES[st.ex](st) + (st.ex!=='end' ? `<p class="muted">✕ Stop saves your place; Home then shows “Resume”.</p>` : '');
+  } else if(top.v==='lvl'){
+    const st = LEVEL[S.lvl];
+    const chrome = (st.ex==='lvlIntro'||st.ex==='lvlResult') ? '' : `<div class="sesstop"><span class="back" onclick="${A(stopLevel)}">✕ Stop</span><span class="muted">Check my level · ${st.label}</span></div><div class="parts">${[1,2,3].map(i=>`<div style="flex:1" class="${i<S.lvl?'done':i===S.lvl?'cur':''}"></div>`).join('')}</div>`;
+    html = chrome + EX[st.ex](st,'lvl');
+    note = EXNOTES[st.ex](st);
+  } else if(top.v==='ex'){
+    const st = Object.assign({item: EX_ITEMS[top.ex]}, top);
+    html = title(top.label ? `<span style="font-size:15px">${top.label}</span>` : '') + `<div class="tag" style="color:#777">${S.filter}</div>` + EX[top.ex](st,'free');
+    note = EXNOTES[top.ex](st) + `<p class="muted">Opened from ${S.tab==='activities'?'Activities':S.tab==='topics'?'Topics':S.tab==='library'?'Library':'Home'}. Same screen as inside Today.</p>`;
+  } else if(top.v==='word'){ html = wordPage(top.pt); note = NOTES.word(top); }
+  else if(top.v==='unit'){ html = unitPage(top.u); note = NOTES.unit(); }
+  else if(top.v==='scen'){ html = scenPage(top.i); note = NOTES.scen(); }
+  else if(top.v==='newtopic'){ html = newTopic(); note = NOTES.newtopic(); }
+  else if(top.v==='mytopic'){ html = myTopic(top.i); note = NOTES.mytopic(); }
+  scr.innerHTML = html;
+  notes.innerHTML = note;
+  tabs.innerHTML = [['activities','Activities'],['topics','Topics'],['library','Library']].map(([k,l])=>`<div class="${S.tab===k&&!(top&&(top.v==='sess'||top.v==='lvl'))?'on':''}" onclick="P.tab('${k}')">${l}</div>`).join('');
+  // live inputs
+  const lq = document.getElementById('libq');
+  if(lq){ lq.oninput = () => { S.libq = lq.value; const pos = lq.selectionStart; draw(); const n=document.getElementById('libq'); n.focus(); n.setSelectionRange(pos,pos); }; if(libIn && document.activeElement===libIn) lq.focus(); }
+  const tq = document.getElementById('tq');
+  if(tq){ tq.oninput = () => { keepTopicInputs(); const pos=tq.selectionStart; draw(); const n=document.getElementById('tq'); n.focus(); n.setSelectionRange(pos,pos); }; }
+  const di = document.getElementById('dictIn');
+  if(di){ di.oninput = () => { L.typed = di.value; }; di.onkeydown = e => { if(e.key==='Enter'){ const b=document.getElementById('dictCheck'); if(b) b.click(); } }; }
+}
+draw();
+})();
+</script>
+</body></html>
