@@ -38,10 +38,10 @@ I found nothing that would teach a learner wrong Portuguese.
 | Sentences reviewed | 550 |
 | Dialogue lines reviewed | 24 (3 dialogues) |
 | Item glosses reviewed | 128 |
-| Sentences changed (pt, en or teaches) | 17 |
+| Sentences changed (pt, en or teaches) | 16 |
 | Sentences dropped | 4 |
 | Sentences added | 1 (to keep *a conta, por favor* at 3 after a drop) |
-| Sentences kept as is | 529 |
+| Sentences kept as is | 530 |
 | Dialogue lines changed | 1 |
 | Items changed | 0 (no item `pt` was wrong) |
 
@@ -66,7 +66,6 @@ Final sentence counts: coping 42, core-verbs 109, connectors 106, shops-services
 | connectors | *Eu também quero ir, mas não posso hoje.* | Unnatural order, as above. | *…mas hoje não posso.* |
 | connectors | *Ela vem e eu fico, então está bem.* | Doesn't hang together. "so that's fine" doesn't follow. | *Então ela vem e eu fico, está bem?* / "So she comes and I stay, OK?" |
 | shops-services | *O empregado já vem.* = "The waiter's coming now." | Same *já vem* gloss problem. | en → "The waiter will be here in a moment." |
-| shops-services | *Faz favor! A conta, por favor.* | `teaches` listed *a conta* twice. | Duplicate removed. |
 | shops-services | *Já comemos, obrigado. A conta, por favor.* | Past *comemos* in an odd reply ("we've eaten, thanks"). | Dropped. Replaced by *Não queremos mais nada, obrigado. A conta, por favor.* / "We don't want anything else, thank you. The bill, please." |
 | shops-services | *Meio quilo chega.* teaches *chegar* | Here *chegar* means "to be enough". The item is "to arrive", so this would mis-teach the item. | Removed *chegar* from `teaches` (keeps *o quilo*). *chegar* still has 4 arrival sentences. |
 | shops-services | *De carne picada? Queria meio quilo, por favor.* | Reads as half of an exchange. *De carne picada?* on its own is unnatural from the customer. | *Da carne picada, queria meio quilo, por favor.* / "Of the mince, I'd like half a kilo, please." |
@@ -138,6 +137,9 @@ These were kept, but a native should confirm them:
   form.
 - **shops-services** *Mais alguma coisa? Não, obrigado.*: two speakers in one "sentence". It
   works as a mini-exchange, but TTS will read it in one voice.
+- **connectors** *Já percebi, obrigada.*: kept on purpose. *percebi* is one of the taught chunks
+  that ruling P13 allows in the core units (*não percebi* is a unit 1 item), and *já percebi* ("got
+  it") is the natural set reply. A present-tense rewrite (*já percebo*) would be less idiomatic.
 - **shops-services** *Da carne picada, queria meio quilo, por favor.* (the rewrite): natural
   when pointing at the counter, but check it.
 - **coping** *Bom dia, se faz favor.* = "Good morning, excuse me (please).": the
@@ -147,10 +149,7 @@ These were kept, but a native should confirm them:
 
 - Verb `forms` glosses still use "·" (*I go · I'm going*), though the pilot report says item glosses
   moved to ",". If Listen ever matches on form glosses, the same split problem applies.
-- The gates still don't catch three of the faults above:
+- The gates still don't catch two kinds of fault found above:
   - an item's sense in a sentence that isn't the sense it's taught for (*chegar* as "to be
     enough", temporal *há*);
-  - a duplicated `teaches` entry;
   - natural word order.
-
-  A duplicate-`teaches` check would be a cheap addition to `validate_packs.py`.
