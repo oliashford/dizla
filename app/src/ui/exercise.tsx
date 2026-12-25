@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { resolveTopicId, TOPICS } from '../content/packs';
 import { topicLabel } from '../learn/activities';
+import type { Item } from '../learn/types';
 import type { Round } from '../state/round';
 import { NoVoice } from './NoVoice';
 
@@ -56,6 +57,14 @@ export function nothingToPractise(key: string, topicId: string, metAny: boolean)
         hint: 'Start with a topic in Activities.',
         actions: [toActivities],
       };
+}
+
+/**
+ * A one-card round asked for an item that is never practised on its own: a frame (`practisable`),
+ * whose blank text-to-speech would read out.
+ */
+export function notPractisable(key: string, item: Item, actions: Action[]): Message {
+  return { kind: 'message', key, text: `"${item.pt}" is a frame to fill in: it is practised in sentences, not on its own.`, actions, error: true };
 }
 
 /** A topic round that isn't a known topic, an old topic id (resolveTopicId) or 'mixed' (null when it is fine). */

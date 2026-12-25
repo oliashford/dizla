@@ -4,7 +4,7 @@ import { useLayoutEffect } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 
 import { ROUND_SIZE } from '../../src/config';
-import { ITEMS } from '../../src/content/packs';
+import { ITEMS, practisable } from '../../src/content/packs';
 import { getMine } from '../../src/db/learner';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import type { ItemStates } from '../../src/learn/types';
@@ -17,6 +17,7 @@ import {
   exerciseStyles as styles,
   MessageScreen,
   nothingToPractise,
+  notPractisable,
   Problem,
   UnknownCard,
   type Action,
@@ -40,6 +41,7 @@ async function deal(db: SQLiteDatabase, p: Params, key: string, states: Map<stri
   if (p.item !== undefined) {
     const item = ITEM_BY_ID.get(p.item);
     if (item === undefined) return { kind: 'message', key, text: `No word with id "${p.item}" in this version of dizla.`, actions: [], error: true };
+    if (!practisable(item)) return notPractisable(key, item, [toWord]);
     topicId = item.topicIds[0];
     const [eligible] = pickVocabRound({ topicId: 'mixed', items: [item], states, mine: new Set([item.id]), now, size: 1 });
     cards = [{ item, skill: eligible?.skill ?? 'understand' }];

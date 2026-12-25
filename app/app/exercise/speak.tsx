@@ -6,7 +6,7 @@ import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from
 
 import { hearing } from '../../modules/voice-lab/src/HearingModule';
 import { ROUND_SIZE } from '../../src/config';
-import { ITEMS } from '../../src/content/packs';
+import { ITEMS, practisable } from '../../src/content/packs';
 import { formsOf, lookupLemma, openDictionary } from '../../src/db/dictionary';
 import { getMine } from '../../src/db/learner';
 import { ModelPanel } from '../../src/hearing/ModelPanel';
@@ -29,6 +29,7 @@ import {
   exerciseStyles as styles,
   MessageScreen,
   nothingToPractise,
+  notPractisable,
   Problem,
   UnknownCard,
   type Action,
@@ -222,6 +223,7 @@ async function deal(db: SQLiteDatabase, p: Params, key: string, states: Map<stri
   if (p.item !== undefined) {
     const item = ITEM_BY_ID.get(p.item);
     if (item === undefined) return { kind: 'message', key, text: `No word with id "${p.item}" in this version of dizla.`, actions: [], error: true };
+    if (!practisable(item)) return notPractisable(key, item, [toWord]);
     return { activity: 'speak', topicId: item.topicIds[0], itemIds: [item.id], startedAt: now };
   }
   const bad = badTopic(key, p.topic);

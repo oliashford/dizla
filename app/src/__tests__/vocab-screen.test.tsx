@@ -19,6 +19,19 @@ import VoiceLab from '../../modules/voice-lab/src/VoiceLabModule';
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), openLearner: jest.fn() }));
 jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
+/**
+ * Frames ship in Task 5: one is added to the shipped items here so the screens can be checked
+ * never to deal it (Review Focus 2). It is last in Shops and services, so topic rounds never reach it.
+ */
+jest.mock('../content/packs', () => {
+  const actual = jest.requireActual('../content/packs');
+  const [frame] = actual.itemsFromPacks([
+    { id: 'shops-services', name: 'x', group: 'scenario', level: 'A1', items: [{ pt: 'Queria ___, se faz favor.', en: "I'd like ___, please.", kind: 'frame' }] },
+  ]);
+  return { ...actual, ITEMS: [...actual.ITEMS, frame] };
+});
+const FRAME_ID = 'queria-se-faz-favor';
+const FRAME_TEXT = '"Queria ___, se faz favor." is a frame to fill in: it is practised in sentences, not on its own.';
 /** The engine as a fake: speech finishes as soon as it starts. No voice unless a test adds one. */
 const mockListeners: { event: string; fn: (e: object) => void }[] = [];
 jest.mock('../../modules/voice-lab/src/VoiceLabModule', () => ({
@@ -53,7 +66,7 @@ const routes = {
 /** The mocked module object the screen calls through, so jest.spyOn on it is seen by the screen. */
 const learner: typeof import('../db/learner') = jest.requireMock('../db/learner');
 
-const SHOPS = ITEMS.filter((i) => i.topicIds.includes('shops-services'));
+const SHOPS = ITEMS.filter((i) => i.topicIds.includes('shops-services') && i.type !== 'frame');
 const TEN = SHOPS.slice(0, 10);
 
 let db: ReturnType<typeof nodeDb>;
@@ -403,6 +416,22 @@ describe('Practise this word', () => {
   it('says so for an item this version does not have', async () => {
     await renderRouter(routes, { initialUrl: '/exercise/vocab?item=no-such-word' });
     expect(await screen.findByText('No word with id "no-such-word" in this version of dizla.')).toBeTruthy();
+  });
+
+  it('a frame deals no card: it says why, plays nothing and saves no round (Review Focus 2)', async () => {
+    expect(ITEMS.some((i) => i.id === FRAME_ID && i.type === 'frame')).toBe(true);
+    await renderRouter(routes, { initialUrl: `/exercise/vocab?item=${FRAME_ID}` });
+    expect(await screen.findByText(FRAME_TEXT)).toBeTruthy();
+    expect(screen.queryByTestId('vocab-card')).toBeNull();
+    expect(await savedRound()).toBeNull();
+    expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
+  });
+
+  it("a frame's word page has no Practise this word and no Hear it (Review Focus 2)", async () => {
+    await renderRouter(routes, { initialUrl: `/word/${FRAME_ID}` });
+    expect(await screen.findByText('How well you know it')).toBeTruthy();
+    expect(screen.queryByText('Practise this word')).toBeNull();
+    expect(screen.queryByText('▶︎ Hear it')).toBeNull();
   });
 });
 

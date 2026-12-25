@@ -89,6 +89,28 @@ describe('Ruling 48 guards', () => {
   });
 });
 
+describe('frames and function-word glosses (Review Focus 2, ruling P12)', () => {
+  const frame: Item = {
+    id: 'queria-se-faz-favor', pt: 'Queria ___, se faz favor.', en: ["I'd like ___, please."], type: 'frame', kind: 'phrase', pos: 'other', gender: null, topicIds: ['s'],
+  };
+  const queria = pack('queria um café');
+
+  it('a frame is never a wrong answer or a neighbour', () => {
+    const items = [...ITEMS, frame];
+    expect(wrongAnswers(queria, items)).not.toContain(frame.pt);
+    expect(neighbours(queria, items)).not.toContain(frame.pt);
+    expect(wrongAnswers(queria, items)).toEqual(wrongAnswers(queria, ITEMS));
+  });
+
+  it('two items glossed "and" share that sense (not wrong answers for each other); ", please" alone is no shared sense', () => {
+    const e: Item = { id: 'e', pt: 'e', en: ['and'], type: 'word', kind: 'word', pos: 'other', gender: null, topicIds: ['c'] };
+    const mais: Item = { ...e, id: 'mais-x', pt: 'mais x', en: ['and'] };
+    const com: Item = { ...e, id: 'com', pt: 'com', en: ['with'] };
+    expect(wrongAnswers(e, [e, mais, com])).toEqual(['com']);
+    expect(wrongAnswers(pack('uma mesa para dois, por favor'))).toContain('um bilhete para Lisboa, por favor');
+  });
+});
+
 describe('pack-wide: saying another item of the same pack is never correct', () => {
   for (const p of PACKS) {
     it(`pack ${p.id}`, () => {

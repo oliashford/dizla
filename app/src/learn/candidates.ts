@@ -1,5 +1,5 @@
 import { OPEN_DISSIMILAR } from '../config';
-import { ITEMS } from '../content/packs';
+import { ITEMS, practisable } from '../content/packs';
 import { displayPt } from './display';
 import { senseKeys } from './listen';
 import { levenshtein, squash } from './open';
@@ -266,11 +266,12 @@ function meaningsOverlap(a: Item, b: Item): boolean {
 
 /**
  * Every other pack item as it is said, unless it shares the target's English (for "goal", o golo
- * and a baliza are both right) or is said the same. Saying one of these is never right (Ruling 48).
+ * and a baliza are both right) or is said the same. Frames are never one (`practisable`). Saying
+ * one of these is never right (Ruling 48).
  */
 export function wrongAnswers(item: Item, items: readonly Item[] = ITEMS): string[] {
   const target = squash(sayable(item));
-  return items.filter((o) => o.id !== item.id && squash(sayable(o)) !== target && !meaningsOverlap(item, o)).map(sayable);
+  return items.filter((o) => practisable(o) && o.id !== item.id && squash(sayable(o)) !== target && !meaningsOverlap(item, o)).map(sayable);
 }
 
 /**

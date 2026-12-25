@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ITEMS, TOPICS } from '../../src/content/packs';
+import { ITEMS, practisable, TOPICS } from '../../src/content/packs';
 import { getStates, lastAttempt, openLearner } from '../../src/db/learner';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { topicsLine } from '../../src/learn/library';
@@ -67,7 +67,8 @@ export default function WordEntry() {
       <Text style={styles.en}>{displayEn(item)}</Text>
       <Text style={styles.muted}>{topicsLine(item.topicIds, TOPICS)}</Text>
 
-      <HearIt key={item.id} text={spokenPt(item)} />
+      {/* A frame is never spoken or practised on its own (its blank would be read out). */}
+      {practisable(item) && <HearIt key={item.id} text={spokenPt(item)} />}
 
       <Text style={[styles.muted, styles.heading]}>How well you know it</Text>
       {record.kind === 'error' && <Text style={styles.error}>{record.message}</Text>}
@@ -88,13 +89,15 @@ export default function WordEntry() {
           );
         })}
 
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.navigate({ pathname: '/exercise/vocab', params: { item: item.id, go: startToken() } })}
-        style={({ pressed }) => [styles.act, pressed && styles.pressed]}
-      >
-        <Text style={styles.actText}>Practise this word</Text>
-      </Pressable>
+      {practisable(item) && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.navigate({ pathname: '/exercise/vocab', params: { item: item.id, go: startToken() } })}
+          style={({ pressed }) => [styles.act, pressed && styles.pressed]}
+        >
+          <Text style={styles.actText}>Practise this word</Text>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }

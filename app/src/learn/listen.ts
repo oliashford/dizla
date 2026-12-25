@@ -1,4 +1,4 @@
-import { ITEMS } from '../content/packs';
+import { ITEMS, practisable } from '../content/packs';
 import { ENGLISH_WORDS } from './englishWords';
 import { fold } from './search';
 import type { Item } from './types';
@@ -14,6 +14,9 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   'the', 'a', 'an', 'to', 'of', 'and', 'or', 'in', 'on', 'at', 'for', 'with', 'please',
   'i', 'it', 'its', 'im', 'id', 'ive',
 ]);
+
+/** Words that tag a gloss without being a sense of it: "the bill, please" means "the bill". */
+const FILLER: ReadonlySet<string> = new Set(['please']);
 
 const LEADING = /^(the|a|an|to) /;
 /** Apostrophe variants: ' U+2018 U+2019 U+02BC. */
@@ -69,12 +72,16 @@ function splitSenses(gloss: string): string[] {
 /**
  * An item's English senses as compared for sameness: split on commas/semicolons outside
  * parentheses, the parenthetical notes dropped, then normalised as typed text is ("the goal
- * (scored)" -> "goal", "it's a goal!" -> "it a goal"). A sense with no content words (the
- * "please" of "the bill, please") is no meaning of its own and is left out, as matchesMeaning does.
+ * (scored)" -> "goal", "it's a goal!" -> "it a goal"). A sense made only of FILLER words (the
+ * "please" of "the bill, please") is no meaning of its own and is left out. Other stopwords stay:
+ * "and" or "with" is the whole meaning of a function word (ruling P12).
  */
 export function senseKeys(item: Item): Set<string> {
   return new Set(
-    item.en.flatMap(splitSenses).map((sense) => normalise(sense.replace(/\([^)]*\)/g, ' '))).filter((k) => contentWords(k).length > 0),
+    item.en
+      .flatMap(splitSenses)
+      .map((sense) => normalise(sense.replace(/\([^)]*\)/g, ' ')))
+      .filter((k) => k !== '' && !k.split(' ').every((w) => FILLER.has(w))),
   );
 }
 
@@ -106,7 +113,7 @@ function typoAllowance(h: string): number {
  * strictly nearest to (typoOf).
  */
 const PACK_WORDS: ReadonlySet<string> = new Set(
-  ITEMS.flatMap((i) => i.en.flatMap((g) => normalise(g).split(' '))).filter((w) => w !== ''),
+  ITEMS.filter(practisable).flatMap((i) => i.en.flatMap((g) => normalise(g).split(' '))).filter((w) => w !== ''),
 );
 
 /** `w` and, when it ends in s/es, its stems of 4+ letters: "rabits" -> rabits, rabit. */
