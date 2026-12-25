@@ -65,8 +65,8 @@ const routes = {
 };
 
 const inTopic = (id: string) => ITEMS.filter((i) => i.topicIds.includes(id));
-const RESTAURANT = inTopic('restaurant');
-const TRAVEL = inTopic('travel');
+const SHOPS = inTopic('shops-services');
+const NEIGHBOURS = inTopic('neighbours');
 
 let db: ReturnType<typeof nodeDb>;
 
@@ -79,62 +79,62 @@ beforeEach(async () => {
 
 describe('Topics', () => {
   it('shows a tile per topic with "N of M met"', async () => {
-    await markMet(db, RESTAURANT[0].id, 1);
-    await markMet(db, RESTAURANT[3].id, 1);
+    await markMet(db, SHOPS[0].id, 1);
+    await markMet(db, SHOPS[3].id, 1);
     await markMet(db, 'not-a-pack-item', 1); // never counted
     await renderRouter(routes, { initialUrl: '/topics' });
-    const tile = await screen.findByLabelText(`At the restaurant, 2 of ${RESTAURANT.length} met`);
+    const tile = await screen.findByLabelText(`Shops and services, 2 of ${SHOPS.length} met`);
     expect(tile).toBeTruthy();
-    expect(screen.getByText(`2 of ${RESTAURANT.length} met`)).toBeTruthy();
-    for (const t of TOPICS.filter((x) => x.id !== 'restaurant')) {
+    expect(screen.getByText(`2 of ${SHOPS.length} met`)).toBeTruthy();
+    for (const t of TOPICS.filter((x) => x.id !== 'shops-services')) {
       expect(screen.getByLabelText(`${t.name}, 0 of ${inTopic(t.id).length} met`)).toBeTruthy();
     }
   });
 
   it('opening a tile opens the topic page and makes it the current topic', async () => {
     await renderRouter(routes, { initialUrl: '/topics' });
-    await act(async () => fireEvent.press(await screen.findByText('Getting around')));
-    expect(screen).toHavePathname('/topics/travel');
+    await act(async () => fireEvent.press(await screen.findByText('Neighbours and social')));
+    expect(screen).toHavePathname('/topics/neighbours');
     await screen.findByText(/^Words · /); // loaded, so the current topic is saved
-    expect(await getKv(db, KV_CURRENT_TOPIC)).toBe('travel');
+    expect(await getKv(db, KV_CURRENT_TOPIC)).toBe('neighbours');
   });
 });
 
 describe('Topic page', () => {
   it('lists every item of the topic, marking the met ones ✓', async () => {
-    await markMet(db, TRAVEL[1].id, 1);
-    await markMet(db, TRAVEL[4].id, 1);
-    await renderRouter(routes, { initialUrl: '/topics/travel' });
-    expect(await screen.findByText(`Words · 2 of ${TRAVEL.length} met`)).toBeTruthy();
-    for (const item of TRAVEL) expect(screen.getAllByText(displayPt(item)).length).toBeGreaterThan(0);
+    await markMet(db, NEIGHBOURS[1].id, 1);
+    await markMet(db, NEIGHBOURS[4].id, 1);
+    await renderRouter(routes, { initialUrl: '/topics/neighbours' });
+    expect(await screen.findByText(`Words · 2 of ${NEIGHBOURS.length} met`)).toBeTruthy();
+    for (const item of NEIGHBOURS) expect(screen.getAllByText(displayPt(item)).length).toBeGreaterThan(0);
     expect(screen.getAllByLabelText('met')).toHaveLength(2);
-    expect(screen.getByLabelText(`${displayPt(TRAVEL[1])}, met`)).toBeTruthy();
-    expect(screen.getByLabelText(`${displayPt(TRAVEL[0])}, not met yet`)).toBeTruthy();
+    expect(screen.getByLabelText(`${displayPt(NEIGHBOURS[1])}, met`)).toBeTruthy();
+    expect(screen.getByLabelText(`${displayPt(NEIGHBOURS[0])}, not met yet`)).toBeTruthy();
   });
 
   it('opening a word shows its entry and does not add it to Mine', async () => {
-    await renderRouter(routes, { initialUrl: '/topics/travel' });
-    await act(async () => fireEvent.press(await screen.findByLabelText(`${displayPt(TRAVEL[0])}, not met yet`)));
-    expect(screen).toHavePathname(`/word/${TRAVEL[0].id}`);
+    await renderRouter(routes, { initialUrl: '/topics/neighbours' });
+    await act(async () => fireEvent.press(await screen.findByLabelText(`${displayPt(NEIGHBOURS[0])}, not met yet`)));
+    expect(screen).toHavePathname(`/word/${NEIGHBOURS[0].id}`);
     await screen.findByText('Hearing it');
     expect(await getMine(db)).toEqual(new Set());
   });
 
   it('sets the current topic, and its chips open the exercise for this topic', async () => {
-    await renderRouter(routes, { initialUrl: '/topics/restaurant' });
+    await renderRouter(routes, { initialUrl: '/topics/shops-services' });
     await screen.findByText(/^Words · /);
-    expect(await getKv(db, KV_CURRENT_TOPIC)).toBe('restaurant');
+    expect(await getKv(db, KV_CURRENT_TOPIC)).toBe('shops-services');
     await act(async () => fireEvent.press(screen.getByText('Speak')));
     expect(screen).toHavePathname('/exercise/speak');
-    expect(screen).toHaveSearchParams({ topic: 'restaurant', go: expect.any(String) });
+    expect(screen).toHaveSearchParams({ topic: 'shops-services', go: expect.any(String) });
     expect(await screen.findByText(/^Speak needs the microphone/)).toBeTruthy();
   });
 
   it('still lists the words when saving the current topic fails', async () => {
-    await markMet(db, TRAVEL[0].id, 1);
+    await markMet(db, NEIGHBOURS[0].id, 1);
     db.raw.exec('DROP TABLE kv');
-    await renderRouter(routes, { initialUrl: '/topics/travel' });
-    expect(await screen.findByText(`Words · 1 of ${TRAVEL.length} met`)).toBeTruthy();
+    await renderRouter(routes, { initialUrl: '/topics/neighbours' });
+    expect(await screen.findByText(`Words · 1 of ${NEIGHBOURS.length} met`)).toBeTruthy();
     expect(await screen.findByText(/^Couldn't make this the current topic: /)).toBeTruthy();
   });
 
@@ -146,9 +146,9 @@ describe('Topic page', () => {
 
 describe('Activities', () => {
   it('binds the topic chips to the current topic and routes each row to its exercise', async () => {
-    await setKv(db, KV_CURRENT_TOPIC, 'travel');
+    await setKv(db, KV_CURRENT_TOPIC, 'neighbours');
     await renderRouter(routes, { initialUrl: '/activities' });
-    const travel = await screen.findByLabelText('Topic: Getting around');
+    const travel = await screen.findByLabelText('Topic: Neighbours and social');
     await waitFor(() => expect(travel.props.accessibilityState).toMatchObject({ selected: true }));
     expect(screen.getByLabelText('Topic: Mixed').props.accessibilityState).toMatchObject({ selected: false });
     expect(screen.queryByText(/^Continue/)).toBeNull();
@@ -175,7 +175,7 @@ describe('Activities', () => {
   });
 
   it('shows Continue at the top when a round is saved', async () => {
-    const ids = TRAVEL.slice(0, 2).map((i) => i.id);
+    const ids = NEIGHBOURS.slice(0, 2).map((i) => i.id);
     await startRound(db, { activity: 'vocab', topicId: 'mixed', itemIds: ids, startedAt: 10 });
     await renderRouter(routes, { initialUrl: '/activities' });
     expect(await screen.findByText('Continue · Vocab · Mixed')).toBeTruthy();
@@ -207,21 +207,29 @@ describe('Home', () => {
   });
 
   it('shows the saved round with its activity, topic and cards left, and Continue resumes it', async () => {
-    const ids = RESTAURANT.slice(0, 3).map((i) => i.id);
-    await startRound(db, { activity: 'listen', topicId: 'restaurant', itemIds: ids, startedAt: 1000 });
+    const ids = SHOPS.slice(0, 3).map((i) => i.id);
+    await startRound(db, { activity: 'listen', topicId: 'shops-services', itemIds: ids, startedAt: 1000 });
     await saveGrade(db, ids[0], 'hear', { level: 1, due: 1 }, { at: 1001, correct: true });
     await saveGrade(db, ids[0], 'hear', { level: 1, due: 1 }, { at: 1002, correct: true }); // not counted twice
     await renderRouter(routes);
-    expect(await screen.findByText('Listen · At the restaurant')).toBeTruthy();
+    expect(await screen.findByText('Listen · Shops and services')).toBeTruthy();
     expect(screen.getByText('1 of 3')).toBeTruthy();
-    await act(async () => fireEvent.press(screen.getByLabelText('Continue Listen · At the restaurant, 1 of 3')));
+    await act(async () => fireEvent.press(screen.getByLabelText('Continue Listen · Shops and services, 1 of 3')));
     expect(screen).toHavePathname('/exercise/listen');
-    expect(screen).toHaveSearchParams({ topic: 'restaurant', resume: '1', go: expect.any(String) });
+    expect(screen).toHaveSearchParams({ topic: 'shops-services', resume: '1', go: expect.any(String) });
+  });
+
+  it('a saved round with topicId "travel" is labelled Shops and services and Continue opens that topic (Review Focus 1)', async () => {
+    await startRound(db, { activity: 'listen', topicId: 'travel', itemIds: [ITEMS[0].id], startedAt: 1000 });
+    await renderRouter(routes);
+    expect(await screen.findByText('Listen · Shops and services')).toBeTruthy();
+    await act(async () => fireEvent.press(screen.getByLabelText('Continue Listen · Shops and services, 0 of 1')));
+    expect(screen).toHaveSearchParams({ topic: 'shops-services', resume: '1', go: expect.any(String) });
   });
 
   it('a finished round is not offered', async () => {
-    await startRound(db, { activity: 'speak', topicId: 'travel', itemIds: [TRAVEL[0].id], startedAt: 5 });
-    await saveGrade(db, TRAVEL[0].id, 'say', { level: 1, due: 1 }, { at: 6, correct: true });
+    await startRound(db, { activity: 'speak', topicId: 'neighbours', itemIds: [NEIGHBOURS[0].id], startedAt: 5 });
+    await saveGrade(db, NEIGHBOURS[0].id, 'say', { level: 1, due: 1 }, { at: 6, correct: true });
     await renderRouter(routes);
     expect(await screen.findByText('Nothing to continue. Start something in Activities.')).toBeTruthy();
   });

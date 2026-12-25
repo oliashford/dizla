@@ -9,7 +9,7 @@ const config = getDefaultConfig(__dirname);
 // The shipped dictionary (assets/dictionary.db) is bundled as an asset.
 config.resolver.assetExts.push('db');
 
-// Topic packs live outside the app root (../app-content/topics/*.json, imported by src/content/packs.ts).
+// Content packs live outside the app root (../app-content/{core,scenarios}/*.json, imported by src/content/packs.ts).
 config.watchFolders = [...(config.watchFolders ?? []), path.resolve(__dirname, '../app-content')];
 
 // The dictionary and its generated version module come from `npm run dict` (both gitignored).

@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { ITEMS, TOPICS } from '../content/packs';
+import { ITEMS, resolveTopicId, TOPICS } from '../content/packs';
 import { openLearner } from '../db/learner';
 import { activityInfo, topicLabel } from '../learn/activities';
 import { clearRound, loadRound, type LoadedRound, type ResumedRound } from '../state/round';
@@ -12,18 +12,20 @@ import { startToken } from '../navigation';
 /**
  * The saved round: its activity, its topic and progress as the prototype shows it, "8 of 10"
  * (cards answered of the round's cards). Opens the exercise with `resume=1`, so the exercise
- * (Task 8+) resumes the saved round instead of dealing a new one.
+ * (Task 8+) resumes the saved round instead of dealing a new one. A round saved under an old
+ * topic id (restaurant, football...) is shown and reopened as its new topic (resolveTopicId).
  * `prefix`: Activities writes "Continue · " into the card; Home has a "Continue" label above it.
  */
 export function ContinueCard({ resumed, prefix = false }: { resumed: ResumedRound; prefix?: boolean }) {
   const { round, answered, total } = resumed;
-  const what = `${activityInfo(round.activity).label} · ${topicLabel(round.topicId, TOPICS)}`;
+  const topicId = resolveTopicId(round.topicId);
+  const what = `${activityInfo(round.activity).label} · ${topicLabel(topicId, TOPICS)}`;
   const progress = `${answered} of ${total}`;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Continue ${what}, ${progress}`}
-      onPress={() => router.navigate({ pathname: `/exercise/${round.activity}`, params: { topic: round.topicId, resume: '1', go: startToken() } })}
+      onPress={() => router.navigate({ pathname: `/exercise/${round.activity}`, params: { topic: topicId, resume: '1', go: startToken() } })}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <Text style={styles.what}>{prefix ? `Continue · ${what}` : what}</Text>

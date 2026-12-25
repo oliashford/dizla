@@ -78,6 +78,9 @@ describe('Ruling 48 guards', () => {
   it('"goal": a baliza said for o golo is not a wrong answer (both mean goal)', () => {
     expect(wrongAnswers(pack('o golo')).map(fold)).not.toContain(fold('a baliza'));
     expect(wrongAnswers(pack('o golo')).map(fold)).toContain(fold('o jogo'));
+    // "please" alone is no shared meaning: "a table for two, please" and "a ticket to Lisbon, please" differ.
+    expect(wrongAnswers(pack('uma mesa para dois, por favor'))).toContain('um bilhete para Lisboa, por favor');
+    expect(wrongAnswers(pack('a conta, por favor'))).toContain('queria meio quilo, por favor');
   });
 
   it('agreeing transcript and scores still decide as before', () => {

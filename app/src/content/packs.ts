@@ -1,39 +1,95 @@
 import { fold } from '../learn/search';
-import type { Gender, Item, Pos } from '../learn/types';
+import type { Gender, Item, ItemType, Pos } from '../learn/types';
 
-import butcher from '../../../app-content/topics/butcher.json';
-import football from '../../../app-content/topics/football.json';
-import restaurant from '../../../app-content/topics/restaurant.json';
-import travel from '../../../app-content/topics/travel.json';
+import neighbours from '../../../app-content/scenarios/neighbours.json';
+import shopsServices from '../../../app-content/scenarios/shops-services.json';
 
-/** A topic pack as written in app-content/topics/*.json. */
-export type PackItem = { pt: string; en: string; kind: string; pos?: string };
-export type Pack = { id: string; name: string; items: PackItem[] };
+export type { ItemType } from '../learn/types';
 
-export type Topic = { id: string; name: string };
+/**
+ * A pack as written in app-content/core/*.json and app-content/scenarios/*.json (v2 format: see
+ * tools/dictionary/validate_packs.py, which also checks the language). Fields are typed loosely
+ * because JSON imports are; loadPacks checks their shape and throws naming the pack.
+ */
+export type PackItem = { pt: string; en: string; kind: string; pos?: string; forms?: { pt: string; en: string }[] };
+export type PackSentence = { pt: string; en: string; teaches: string[] };
+export type PackDialogue = { id: string; title: string; level: string; nativeChecked: boolean | string; lines: { who: string; pt: string; en: string }[] };
+export type Pack = {
+  id: string;
+  name: string;
+  group: string;
+  order?: number;
+  level: string;
+  items: PackItem[];
+  sentences?: PackSentence[];
+  dialogues?: PackDialogue[];
+};
+
+export type Level = 'A1' | 'A2';
+export type Topic = { id: string; name: string; group: 'core' | 'scenario'; order?: number; level: Level };
+
+/** A checked example sentence. `teaches` holds item ids; `id` is 's-' + slug(pt). */
+export type Sentence = { id: string; pt: string; en: string; teaches: string[]; topicId: string; band: 'short' | 'long' };
+
+export type Dialogue = {
+  id: string;
+  topicId: string;
+  title: string;
+  level: Level;
+  nativeChecked: boolean;
+  lines: { who: 'A' | 'B'; pt: string; en: string }[];
+};
 
 /** Written article -> gender (Ruling 11: the pack's article is the gender source for pack nouns). */
 const ARTICLE_GENDER: Record<string, Exclude<Gender, null>> = { o: 'm', os: 'm', um: 'm', a: 'f', as: 'f', uma: 'f' };
 
-const WORD_POS: readonly Pos[] = ['noun', 'verb', 'adj', 'other'];
+const ITEM_TYPES: readonly ItemType[] = ['chunk', 'frame', 'verb', 'word'];
+const WORD_POS: readonly Pos[] = ['noun', 'adj', 'other'];
+const LEVELS: readonly string[] = ['A1', 'A2'];
 
 /** 'a conta, por favor' -> 'a-conta-por-favor' (folded, punctuation and spaces -> '-'). */
 function slug(pt: string): string {
   return fold(pt).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
+const text = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+
+/**
+ * Word tokens, as the validator counts them (validate_packs.py TOKEN, `[^\W_]+(?:-[^\W_]+)*`):
+ * runs of letters or digits; a hyphenated clitic (chamo-me) is one token.
+ */
+const TOKEN = /[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*/gu;
+
+/** Sentence length bands (plan, Global Constraints): 3–6 tokens short, 7–15 long; anything else is not a sentence. */
+function band(pt: string): 'short' | 'long' | number {
+  const n = pt.match(TOKEN)?.length ?? 0;
+  if (n >= 3 && n <= 6) return 'short';
+  if (n >= 7 && n <= 15) return 'long';
+  return n;
+}
+
 function toItem(pack: Pack, p: PackItem): Item {
   const where = `pack "${pack.id}" item "${p.pt}"`;
-  if (typeof p.pt !== 'string' || p.pt.trim() === '' || typeof p.en !== 'string' || p.en.trim() === '') {
-    throw new Error(`${where}: pt and en must be non-empty strings`);
+  if (!text(p.pt) || !text(p.en)) throw new Error(`${where}: pt and en must be non-empty strings`);
+  if (!ITEM_TYPES.includes(p.kind as ItemType)) {
+    throw new Error(`${where}: kind must be chunk/frame/verb/word, got ${JSON.stringify(p.kind)}`);
   }
-  const base = { pt: p.pt, en: [p.en.trim()], topicIds: [pack.id] };
-  if (p.kind === 'phrase') {
-    return { ...base, id: slug(p.pt), kind: 'phrase', pos: 'other', gender: null };
+  const type = p.kind as ItemType;
+  if (p.forms !== undefined) {
+    if (type !== 'verb') throw new Error(`${where}: only a verb may have forms`);
+    if (!Array.isArray(p.forms) || !p.forms.every((f) => text(f?.pt) && text(f?.en))) {
+      throw new Error(`${where}: forms must be a list of {pt, en}`);
+    }
   }
-  if (p.kind !== 'word') throw new Error(`${where}: kind must be "word" or "phrase", got ${JSON.stringify(p.kind)}`);
+  if (p.pos !== undefined && type !== 'word') throw new Error(`${where}: only a word has a pos (a ${type} has none)`);
+  const base = { id: slug(p.pt), pt: p.pt, en: [p.en.trim()], type, topicIds: [pack.id] };
+  if (type === 'chunk' || type === 'frame') {
+    if (type === 'frame' && p.pt.split('___').length !== 2) throw new Error(`${where}: a frame must contain ___ exactly once`);
+    return { ...base, kind: 'phrase', pos: 'other', gender: null };
+  }
+  if (type === 'verb') return { ...base, kind: 'word', pos: 'verb', gender: null };
   if (!WORD_POS.includes(p.pos as Pos)) {
-    throw new Error(`${where}: a word needs pos noun/verb/adj/other, got ${JSON.stringify(p.pos)}`);
+    throw new Error(`${where}: a word needs pos noun/adj/other (verbs are kind "verb"), got ${JSON.stringify(p.pos)}`);
   }
   const pos = p.pos as Pos;
   let gender: Gender = null;
@@ -44,23 +100,76 @@ function toItem(pack: Pack, p: PackItem): Item {
       throw new Error(`${where}: a pack noun must start with its article (o/a/os/as/um/uma)`);
     }
   }
-  return { ...base, id: slug(p.pt), kind: 'word', pos, gender };
+  return { ...base, kind: 'word', pos, gender };
+}
+
+/** Throws, naming the pack, unless its pack-level fields are well formed (v2 format). */
+function checkPack(pack: Pack, ids: Set<string>, orders: Map<number, string>): Topic {
+  const where = `pack "${pack.id}"`;
+  if (!text(pack.id) || !text(pack.name)) throw new Error(`${where}: id and name must be non-empty strings`);
+  if (ids.has(pack.id)) throw new Error(`${where}: appears twice`);
+  ids.add(pack.id);
+  if (pack.group !== 'core' && pack.group !== 'scenario') throw new Error(`${where}: group must be "core" or "scenario", got ${JSON.stringify(pack.group)}`);
+  if (!LEVELS.includes(pack.level)) throw new Error(`${where}: level must be "A1" or "A2", got ${JSON.stringify(pack.level)}`);
+  if (!Array.isArray(pack.items)) throw new Error(`${where}: items must be a list`);
+  const topic: Topic = { id: pack.id, name: pack.name, group: pack.group, level: pack.level as Level };
+  if (pack.group === 'core') {
+    const order = pack.order;
+    if (typeof order !== 'number' || !Number.isInteger(order) || order < 1) {
+      throw new Error(`${where}: a core pack needs an integer order from 1, got ${JSON.stringify(order)}`);
+    }
+    const clash = orders.get(order);
+    if (clash !== undefined) throw new Error(`${where}: order ${order} is already used by pack "${clash}"`);
+    orders.set(order, pack.id);
+    topic.order = order;
+  } else {
+    if (pack.order !== undefined) throw new Error(`${where}: a scenario has no order`);
+  }
+  if (pack.dialogues !== undefined && pack.group !== 'scenario') throw new Error(`${where}: only a scenario may have dialogues`);
+  return topic;
+}
+
+function toDialogue(pack: Pack, d: PackDialogue): Dialogue {
+  const where = `pack "${pack.id}" dialogue "${d?.id}"`;
+  if (!text(d?.id) || !text(d.title)) throw new Error(`${where}: id and title must be non-empty strings`);
+  if (!LEVELS.includes(d.level)) throw new Error(`${where}: level must be "A1" or "A2", got ${JSON.stringify(d.level)}`);
+  if (typeof d.nativeChecked !== 'boolean') throw new Error(`${where}: nativeChecked must be true or false`);
+  if (!Array.isArray(d.lines) || d.lines.length < 2 || d.lines.length > 10) throw new Error(`${where}: needs 2–10 lines`);
+  const lines = d.lines.map((l, n): Dialogue['lines'][number] => {
+    const who = l?.who;
+    if (who !== 'A' && who !== 'B') throw new Error(`${where} line ${n + 1}: who must be "A" or "B", got ${JSON.stringify(who)}`);
+    if (!text(l.pt) || !text(l.en)) throw new Error(`${where} line ${n + 1}: pt and en must be non-empty strings`);
+    return { who, pt: l.pt, en: l.en };
+  });
+  return { id: d.id, topicId: pack.id, title: d.title, level: d.level as Level, nativeChecked: d.nativeChecked, lines };
 }
 
 /** Most English meanings an item keeps (display shows up to 3). */
 const MAX_EN = 3;
 
+export type Loaded = { topics: Topic[]; items: Item[]; sentences: Sentence[]; dialogues: Dialogue[] };
+
 /**
- * Pack items -> Items (Rulings 1, 11 and 19).
- * - `pt` exactly as written; `en` = [pack gloss].
- * - Nouns: gender from the written article. Other words: gender null. Phrases: pos 'other', gender null.
- * - Id = slug of the folded pt ('a conta, por favor' -> 'a-conta-por-favor'): stable across
- *   launches and pack order (learner data keys on it).
- * - The same folded pt in several packs is one Item listing every topic, with distinct glosses
- *   appended up to 3. If its kind or pos differs between packs, that's an authoring error: throws.
- * Throws on malformed items and on two different pts mapping to one id.
+ * v2 packs -> topics, items, sentences and dialogues. Checks shape only, throwing with the pack
+ * (and item, sentence or dialogue) named; the language checks are the validator's job.
+ * - Topics: core packs by `order`, then scenarios in the order given.
+ * - Items (Rulings 1, 11 and 19): `pt` exactly as written; `en` = [pack gloss]; `kind` derived from
+ *   `type` (chunk/frame -> 'phrase', verb/word -> 'word'). Nouns: gender from the written article;
+ *   everything else: gender null. Chunks and frames: pos 'other'; verbs: pos 'verb'.
+ *   Id = slug of the folded pt ('a conta, por favor' -> 'a-conta-por-favor'): stable across
+ *   launches and pack order (learner data keys on it). The same folded pt in several packs is
+ *   one Item listing every topic, with distinct glosses appended up to 3; a different type or pos
+ *   between packs is an authoring error. Two different pts mapping to one id throw.
+ * - Sentences: `teaches` pts -> item ids (matched folded; an unknown pt throws). Id 's-' + slug(pt),
+ *   unique across packs. Band from the token count; outside 3–15 throws.
+ * - Dialogues: scenarios only, 2–10 lines, who A/B.
  */
-export function itemsFromPacks(packs: Pack[]): Item[] {
+export function loadPacks(packs: Pack[]): Loaded {
+  const packIds = new Set<string>();
+  const orders = new Map<number, string>();
+  const topics = packs.map((p) => checkPack(p, packIds, orders));
+  const core = topics.filter((t) => t.group === 'core').sort((a, b) => a.order! - b.order!);
+
   const byKey = new Map<string, { item: Item; packId: string }>();
   const ids = new Map<string, string>();
   for (const pack of packs) {
@@ -70,9 +179,9 @@ export function itemsFromPacks(packs: Pack[]): Item[] {
       const seen = byKey.get(key);
       if (seen) {
         const first = seen.item;
-        if (first.kind !== item.kind || first.pos !== item.pos) {
+        if (first.type !== item.type || first.pos !== item.pos) {
           throw new Error(
-            `"${p.pt}" is a ${item.kind}/${item.pos} in pack "${pack.id}" but a ${first.kind}/${first.pos} in pack "${seen.packId}"`,
+            `"${p.pt}" is a ${item.type}/${item.pos} in pack "${pack.id}" but a ${first.type}/${first.pos} in pack "${seen.packId}"`,
           );
         }
         if (!first.topicIds.includes(pack.id)) first.topicIds.push(pack.id);
@@ -87,12 +196,83 @@ export function itemsFromPacks(packs: Pack[]): Item[] {
       byKey.set(key, { item, packId: pack.id });
     }
   }
-  return [...byKey.values()].map((v) => v.item);
+
+  const sentences: Sentence[] = [];
+  const sentenceIds = new Map<string, string>();
+  const dialogues: Dialogue[] = [];
+  const dialogueIds = new Map<string, string>();
+  for (const pack of packs) {
+    for (const s of pack.sentences ?? []) {
+      const where = `pack "${pack.id}" sentence "${s?.pt}"`;
+      if (!text(s?.pt) || !text(s.en)) throw new Error(`${where}: pt and en must be non-empty strings`);
+      if (!Array.isArray(s.teaches) || s.teaches.length === 0) throw new Error(`${where}: teaches must be a non-empty list of item pts`);
+      const teaches = s.teaches.map((pt) => {
+        const found = typeof pt === 'string' ? byKey.get(fold(pt)) : undefined;
+        if (found === undefined) throw new Error(`${where}: teaches ${JSON.stringify(pt)}, which is not an item`);
+        return found.item.id;
+      });
+      const b = band(s.pt);
+      if (typeof b === 'number') throw new Error(`${where}: has ${b} words; a sentence has 3–15`);
+      const id = `s-${slug(s.pt)}`;
+      const clash = sentenceIds.get(id);
+      if (clash !== undefined) throw new Error(`${where}: id ${id} is already used by a sentence in pack "${clash}"`);
+      sentenceIds.set(id, pack.id);
+      sentences.push({ id, pt: s.pt, en: s.en, teaches, topicId: pack.id, band: b });
+    }
+    for (const d of pack.dialogues ?? []) {
+      const dialogue = toDialogue(pack, d);
+      const clash = dialogueIds.get(dialogue.id);
+      if (clash !== undefined) throw new Error(`pack "${pack.id}" dialogue "${dialogue.id}": id is already used in pack "${clash}"`);
+      dialogueIds.set(dialogue.id, pack.id);
+      dialogues.push(dialogue);
+    }
+  }
+
+  return {
+    topics: [...core, ...topics.filter((t) => t.group === 'scenario')],
+    items: [...byKey.values()].map((v) => v.item),
+    sentences,
+    dialogues,
+  };
 }
 
-/** Shipped packs, in Topics order. */
-export const PACKS: Pack[] = [restaurant, football, butcher, travel];
+/** The items of `packs` (see loadPacks). */
+export function itemsFromPacks(packs: Pack[]): Item[] {
+  return loadPacks(packs).items;
+}
 
-export const TOPICS: Topic[] = PACKS.map(({ id, name }) => ({ id, name }));
+/** Whether an item can be dealt into Vocab, Listen or Speak: not a frame (text-to-speech would read the blank). */
+export function practisable(item: Item): boolean {
+  return item.type !== 'frame';
+}
 
-export const ITEMS: Item[] = itemsFromPacks(PACKS);
+/**
+ * Topic ids of the four v1 packs -> the scenario that took their items. A phone may have one
+ * saved as its current topic or in an unfinished round.
+ */
+export const TOPIC_ALIASES: Record<string, string> = {
+  restaurant: 'shops-services',
+  butcher: 'shops-services',
+  travel: 'shops-services',
+  football: 'neighbours',
+};
+
+/** An old topic id -> its new one; any other id (a current topic, 'mixed', an unknown id) unchanged. */
+export function resolveTopicId(id: string): string {
+  return Object.prototype.hasOwnProperty.call(TOPIC_ALIASES, id) ? TOPIC_ALIASES[id] : id;
+}
+
+/** Shipped packs: core units (none yet), then scenarios in Topics order. */
+export const PACKS: Pack[] = [shopsServices, neighbours];
+
+const LOADED = loadPacks(PACKS);
+
+export const TOPICS: Topic[] = LOADED.topics;
+export const ITEMS: Item[] = LOADED.items;
+export const SENTENCES: Sentence[] = LOADED.sentences;
+export const DIALOGUES: Dialogue[] = LOADED.dialogues;
+
+/** The sentences that teach an item, in pack order. */
+export function sentencesFor(itemId: string): Sentence[] {
+  return SENTENCES.filter((s) => s.teaches.includes(itemId));
+}

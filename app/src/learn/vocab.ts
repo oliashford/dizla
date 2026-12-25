@@ -1,4 +1,6 @@
+import { practisable } from '../content/packs';
 import { grade } from './schedule';
+import { topicItems } from './topics';
 import type { Item, ItemStates, Level, Skill, SkillState } from './types';
 
 /** PT→EN: see the Portuguese, recall the English. EN→PT: see the English, say the Portuguese. */
@@ -71,7 +73,7 @@ export type VocabCard = { item: Item; skill: Skill };
 
 /**
  * The cards of a new Vocab round, up to `size` (Ruling 34). Pool: the topic's items, or Mine for
- * 'mixed'. An item is eligible in a skill only if it is due there or new there (no state yet), so
+ * 'mixed'; never a frame (`practisable`). An item is eligible in a skill only if it is due there or new there (no state yet), so
  * a known skill is never graded before it is due.
  * - Items with a due skill come first (earliest due first), then items new in a skill, in pack order.
  *   Each item is dealt at most once.
@@ -82,7 +84,7 @@ export type VocabCard = { item: Item; skill: Skill };
 export function pickVocabRound(opts: PickVocabRoundOptions): VocabCard[] {
   const { topicId, items, states, mine, now, size } = opts;
   if (!Number.isInteger(size) || size < 0) throw new Error(`pickVocabRound: size must be a non-negative integer, got ${size}`);
-  const pool = topicId === 'mixed' ? items.filter((i) => mine.has(i.id)) : items.filter((i) => i.topicIds.includes(topicId));
+  const pool = (topicId === 'mixed' ? items.filter((i) => mine.has(i.id)) : topicItems(items, topicId)).filter(practisable);
 
   type Candidate = { item: Item; due: { skill: Skill; at: number }[]; fresh: Skill[] };
   const candidates: Candidate[] = [];

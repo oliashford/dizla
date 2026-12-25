@@ -111,7 +111,7 @@ describe('Library', () => {
 
     await act(async () => fireEvent.changeText(screen.getByPlaceholderText('Search English or Portuguese'), ''));
     await act(async () => fireEvent.press(screen.getByText('Topic ▾')));
-    await act(async () => fireEvent.press(screen.getByText('Getting around')));
+    await act(async () => fireEvent.press(screen.getByText('Neighbours and social')));
     expect(screen.getByText('No words match.')).toBeTruthy();
   });
 
@@ -147,7 +147,7 @@ describe('Word entry', () => {
     await renderRouter(routes, { initialUrl: '/word/a-ementa' });
     expect(await screen.findByText('a ementa')).toBeTruthy();
     expect(screen.getByText('the menu')).toBeTruthy();
-    expect(screen.getByText('in topic: At the restaurant')).toBeTruthy();
+    expect(screen.getByText('in topic: Shops and services')).toBeTruthy();
     expect(screen.getByText('▶︎ Hear it')).toBeTruthy();
     expect(screen.getByText('How well you know it')).toBeTruthy();
     expect(await screen.findByText('Hearing it')).toBeTruthy();
@@ -225,7 +225,7 @@ describe('Word entry', () => {
     await act(async () => fireEvent.press(await screen.findByText('Practise this word')));
     expect(screen).toHavePathname('/exercise/vocab');
     expect(screen).toHaveSearchParams({ item: 'a-ementa', go: expect.any(String) });
-    expect(await screen.findByText('At the restaurant · card 1 of 1')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 1 of 1')).toBeTruthy();
   });
 
   it('has Back to where it was opened from, and ⌂ to Home', async () => {

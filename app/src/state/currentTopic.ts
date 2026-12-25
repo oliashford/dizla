@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import { TOPICS } from '../content/packs';
+import { resolveTopicId, TOPICS } from '../content/packs';
 import { getKv, KV_CURRENT_TOPIC, setKv } from '../db/learner';
 
 /**
@@ -11,15 +11,19 @@ export type CurrentTopic = string;
 
 const isKnown = (id: string) => id === 'mixed' || TOPICS.some((t) => t.id === id);
 
-/** The saved current topic. Unset -> the first topic. A topic this version lacks -> the first topic, with a warning. */
+/**
+ * The saved current topic. Unset -> the first topic. An old topic id -> its new topic
+ * (resolveTopicId). A topic this version lacks -> the first topic, with a warning.
+ */
 export async function getCurrentTopic(db: SQLiteDatabase): Promise<CurrentTopic> {
   const saved = await getKv(db, KV_CURRENT_TOPIC);
   if (saved === null) return TOPICS[0].id;
-  if (!isKnown(saved)) {
+  const id = resolveTopicId(saved);
+  if (!isKnown(id)) {
     console.warn(`[dizla] saved current topic "${saved}" is not in this version; showing "${TOPICS[0].id}" instead`);
     return TOPICS[0].id;
   }
-  return saved;
+  return id;
 }
 
 export async function setCurrentTopic(db: SQLiteDatabase, id: CurrentTopic): Promise<void> {

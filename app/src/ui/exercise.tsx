@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { TOPICS } from '../content/packs';
+import { resolveTopicId, TOPICS } from '../content/packs';
 import { topicLabel } from '../learn/activities';
 import type { Round } from '../state/round';
 import { NoVoice } from './NoVoice';
@@ -36,7 +36,7 @@ export function nothingToPractise(key: string, topicId: string, metAny: boolean)
     return {
       kind: 'message',
       key,
-      text: `Nothing to practise in ${topicLabel(topicId, TOPICS)} right now: you have met every word here, and none is due for review yet.`,
+      text: `Nothing to practise in ${topicLabel(resolveTopicId(topicId), TOPICS)} right now: you have met every word here, and none is due for review yet.`,
       hint: 'Try Mixed or another topic in Activities.',
       actions: [toActivities],
     };
@@ -58,10 +58,10 @@ export function nothingToPractise(key: string, topicId: string, metAny: boolean)
       };
 }
 
-/** A topic round that isn't a known topic or 'mixed' (null when it is fine). */
+/** A topic round that isn't a known topic, an old topic id (resolveTopicId) or 'mixed' (null when it is fine). */
 export function badTopic(key: string, topicId: string | undefined): Message | null {
   if (topicId === undefined || topicId === '') return { kind: 'message', key, text: 'No topic was given for this round.', actions: [toActivities], error: true };
-  if (topicId !== 'mixed' && !TOPICS.some((t) => t.id === topicId)) {
+  if (topicId !== 'mixed' && !TOPICS.some((t) => t.id === resolveTopicId(topicId))) {
     return { kind: 'message', key, text: `No topic "${topicId}" in this version of dizla.`, actions: [toActivities], error: true };
   }
   return null;
@@ -117,7 +117,7 @@ export function DoneScreen({
   const actions: Action[] = [];
   if (first !== undefined) actions.push(first);
   else {
-    const topic = TOPICS.find((t) => t.id === round.topicId);
+    const topic = TOPICS.find((t) => t.id === resolveTopicId(round.topicId));
     if (topic !== undefined) {
       actions.push({ label: `Back to ${topic.name}`, onPress: () => router.navigate({ pathname: '/topics/[id]', params: { id: topic.id } }) });
     }
@@ -150,7 +150,7 @@ export function CardHeading({ round, id, isKnown, note }: { round: Round; id: st
   return (
     <>
       <Text style={exerciseStyles.tag} accessibilityRole="header">
-        {`${topicLabel(round.topicId, TOPICS)} · card ${playable.indexOf(id) + 1} of ${playable.length}`}
+        {`${topicLabel(resolveTopicId(round.topicId), TOPICS)} · card ${playable.indexOf(id) + 1} of ${playable.length}`}
       </Text>
       {note !== null && <Text style={exerciseStyles.error}>{note}</Text>}
     </>

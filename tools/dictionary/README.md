@@ -180,14 +180,14 @@ Synthetic lines carry `"_synthetic": true`: `ônibus` (Brazil-only), the
 (Portugal guard), `zzoldonly`, `zzremnant`, `zztulike` (remnant rule) and
 `zzazores` (Azores + Brazil is pt-PT).
 
-## Topic packs
+## Content packs
 
-`app-content/topics/*.json` are the hand-written topic packs (format in
-`validate_packs.py`'s docstring). Validate them against a real build:
+`app-content/core/*.json` and `app-content/scenarios/*.json` are the hand-written
+v2 packs (format in `validate_packs.py`'s docstring). Validate them against a real build:
 
 ```bash
 cd tools/dictionary
-.venv/bin/python validate_packs.py data/dictionary.db ../../app-content/topics/*.json   # ends "0 errors"
+.venv/bin/python validate_packs.py data/dictionary.db ../../app-content/scenarios/*.json   # ends "0 errors"
 ```
 
 A word's lemma (`pt` without its leading article) must be in the dictionary with

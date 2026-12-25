@@ -169,8 +169,8 @@ const routes = {
 
 const PT_VOICE = { id: 'pt-voice', name: 'pt-voice', language: 'pt-PT', quality: 400, networkRequired: false, notInstalled: false };
 
-const RESTAURANT = ITEMS.filter((i) => i.topicIds.includes('restaurant'));
-const TEN = RESTAURANT.slice(0, 10);
+const SHOPS = ITEMS.filter((i) => i.topicIds.includes('shops-services'));
+const TEN = SHOPS.slice(0, 10);
 const byId = (id: string) => {
   const item = ITEMS.find((i) => i.id === id);
   if (item === undefined) throw new Error(`no pack item ${id}`);
@@ -280,8 +280,8 @@ const attemptCount = () => (db.raw.prepare('SELECT COUNT(*) AS n FROM attempt').
 
 /** Saves a Speak round over `ids` and opens it with Continue. */
 async function resumeWith(ids: string[]) {
-  await startRound(db, { activity: 'speak', topicId: 'restaurant', itemIds: ids, startedAt: 1000 });
-  await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant&resume=1' });
+  await startRound(db, { activity: 'speak', topicId: 'shops-services', itemIds: ids, startedAt: 1000 });
+  await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services&resume=1' });
 }
 
 const spoke = (text: string) => expect(VoiceLab.speakSsml).toHaveBeenCalledWith(expect.any(String), `<speak>${text}</speak>`, 'pt-voice', 1.0);
@@ -296,9 +296,9 @@ const UNCLEAR = [-2.0, -2.4];
 
 describe('Speak card', () => {
   it('deals 10 topic cards on say and shows the English, with a hold button, never the Portuguese', async () => {
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
-    expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
-    expect(await savedRound()).toEqual({ activity: 'speak', topicId: 'restaurant', itemIds: TEN.map((i) => i.id), startedAt: expect.any(Number) });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
+    expect(await screen.findByText('Shops and services · card 1 of 10')).toBeTruthy();
+    expect(await savedRound()).toEqual({ activity: 'speak', topicId: 'shops-services', itemIds: TEN.map((i) => i.id), startedAt: expect.any(Number) });
     expect(card().getByText(displayEn(TEN[0]))).toBeTruthy();
     expect(card().queryByText(displayPt(TEN[0]))).toBeNull();
     expect(screen.getByLabelText(HOLD)).toBeTruthy();
@@ -309,7 +309,7 @@ describe('Speak card', () => {
 
   it('a correct take says so, saves say correct with what was heard when shown, and deletes the recording', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     expect(mockHearingModule.score).toHaveBeenCalledWith(expect.stringMatching(/^file:\/\/\/cache\//), CONTA_CANDIDATES);
     expect(mockHearing.scoredExisting).toEqual([true]);
@@ -327,7 +327,7 @@ describe('Speak card', () => {
   it('records 16 kHz mono int16 WAV into the cache, as the spike does', async () => {
     const { useAudioStream } = jest.requireMock('expo-audio');
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     expect(useAudioStream).toHaveBeenCalledWith({ sampleRate: 16000, channels: 1, encoding: 'int16' });
     await take(RIGHT);
     expect(mockStream.start).toHaveBeenCalledTimes(1);
@@ -339,7 +339,7 @@ describe('Speak card', () => {
   it('a correct take raises say above 2 (uncapped, unlike Vocab)', async () => {
     await saveGrade(db, CONTA.id, 'say', { level: 2, due: 5000 }, { at: 1, correct: true });
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     await tap('Next');
     await screen.findByText('Done: 1 of 1 said right');
@@ -349,7 +349,7 @@ describe('Speak card', () => {
   it('Ruling 50: a correct take before due at say level <= 2 advances (Speak verifies)', async () => {
     await saveGrade(db, CONTA.id, 'say', { level: 2, due: Date.now() + 2 * DAY_MS }, { at: 1, correct: true });
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     await tap('Next');
     await screen.findByText('Done: 1 of 1 said right');
@@ -358,15 +358,15 @@ describe('Speak card', () => {
 
   it('Ruling 50: a topic round with nothing due or new deals the words at say level <= 2', async () => {
     const later = Date.now() + 2 * DAY_MS;
-    const rows = RESTAURANT.map((i, n) => ({ i, n, level: (n === 0 ? 3 : n % 3 === 0 ? 1 : 2) as 1 | 2 | 3 }));
+    const rows = SHOPS.map((i, n) => ({ i, n, level: (n === 0 ? 3 : n % 3 === 0 ? 1 : 2) as 1 | 2 | 3 }));
     for (const { i, n, level } of rows) await saveGrade(db, i.id, 'say', { level, due: later + n }, { at: 1, correct: true });
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
     const want = rows
       .filter((r) => r.level <= 2)
       .sort((a, b) => a.level - b.level || a.n - b.n)
       .slice(0, 10)
       .map((r) => r.i.id);
-    expect(await screen.findByText(/^At the restaurant · card 1 of /)).toBeTruthy();
+    expect(await screen.findByText(/^Shops and services · card 1 of /)).toBeTruthy();
     expect((await savedRound()).itemIds).toEqual(want);
   });
 
@@ -374,7 +374,7 @@ describe('Speak card', () => {
     const due = Date.now() + 2 * DAY_MS;
     await saveGrade(db, CONTA.id, 'say', { level: 3, due }, { at: 1, correct: true });
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     await tap('Next');
     await screen.findByText('Done: 1 of 1 said right');
@@ -383,13 +383,13 @@ describe('Speak card', () => {
 
   it('"Right" is saved at once (final review M2): a kill before Next keeps it, and Next saves no second row', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await take(RIGHT);
     expect(await card().findByText('Right')).toBeTruthy();
     await waitFor(() => expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 1, heard: 'a conta' }]));
     expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 1, due: expect.any(Number) });
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     expect(attemptCount()).toBe(1);
     screen.unmount();
     expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 1, heard: 'a conta' }]);
@@ -397,18 +397,18 @@ describe('Speak card', () => {
 
   it('"Right" then leaving: resume skips the card', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await take(RIGHT);
     await card().findByText('Right');
     await testRouter.navigate('/activities');
-    await testRouter.navigate('/exercise/speak?topic=restaurant&resume=1');
-    expect(await screen.findByText('At the restaurant · card 2 of 2')).toBeTruthy();
+    await testRouter.navigate('/exercise/speak?topic=shops-services&resume=1');
+    expect(await screen.findByText('Shops and services · card 2 of 2')).toBeTruthy();
     expect(attemptCount()).toBe(1);
   });
 
   it('a first mistake says try again and records nothing; the second shows and plays the answer, then grades wrong with what was heard', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(WRONG, 1.2, 'O conta.');
     expect(await card().findByText('Not quite, try again')).toBeTruthy();
     expect(card().queryByText(displayPt(CONTA))).toBeNull();
@@ -436,7 +436,7 @@ describe('Speak card', () => {
 
   it('a mistake then a correct take grades correct, once', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(WRONG, 1.2, 'O conta.');
     await card().findByText('Not quite, try again');
     await take(RIGHT);
@@ -448,7 +448,7 @@ describe('Speak card', () => {
 
   it('an unclear take says so, records nothing, and is not a miss', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(UNCLEAR);
     expect(await card().findByText("Didn't catch that clearly, try again")).toBeTruthy();
     expect(attemptCount()).toBe(0);
@@ -465,7 +465,7 @@ describe('Speak card', () => {
 
   it('a take that is too short says hold while you speak, is not scored, records nothing, and is deleted', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT, 0.2);
     expect(await card().findByText(TOO_SHORT)).toBeTruthy();
     expect(mockHearingModule.score).not.toHaveBeenCalled();
@@ -476,7 +476,7 @@ describe('Speak card', () => {
 
   it('a non-finite score is shown as an error and records nothing', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take([NaN, -1]);
     expect(await card().findByText(/^Couldn't score your take: verdict: score 0 \("a conta"\) is not a finite number: NaN/)).toBeTruthy();
     expect(attemptCount()).toBe(0);
@@ -488,7 +488,7 @@ describe('Speak card', () => {
 
   it('a failed score() is shown as an error, records nothing, and deletes the recording', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(new Error('model not loaded'));
     expect(await card().findByText(/^Couldn't score your take: model not loaded/)).toBeTruthy();
     expect(attemptCount()).toBe(0);
@@ -501,7 +501,7 @@ describe('Speak card', () => {
       throw new Error('mic busy');
     });
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     expect(await card().findByText(/^Couldn't record: mic busy/)).toBeTruthy();
     expect(mockHearingModule.score).not.toHaveBeenCalled();
@@ -514,7 +514,7 @@ describe('Speak card', () => {
 
   it('scores a verb against other forms of the same lemma', async () => {
     await resumeWith([PEDIR.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     mockHearingModule.score.mockImplementationOnce(async (_uri: string, cands: string[]) => {
       expect(cands[0]).toBe('pedir');
       expect(cands.length).toBeGreaterThan(1);
@@ -527,7 +527,7 @@ describe('Speak card', () => {
 
   it('logs scores and margin for tuning, without the recording path', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     await card().findByText('Right');
     const calls = log.mock.calls.filter((c) => c[0] === '[dizla] speak');
@@ -541,7 +541,7 @@ describe('Speak card', () => {
 describe('Hold to record', () => {
   it('cannot start twice', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     mockHearing.next = RIGHT;
     await tick();
     await pressIn();
@@ -555,7 +555,7 @@ describe('Hold to record', () => {
 
   it('ignores a hold that lands right after the card appeared (tap guard)', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await pressIn();
     expect(mockStream.start).not.toHaveBeenCalled();
   });
@@ -572,7 +572,7 @@ describe('Hold to record', () => {
         }),
     );
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     mockHearing.next = RIGHT;
     await tick();
     await pressIn();
@@ -585,7 +585,7 @@ describe('Hold to record', () => {
 
   it('leaving the screen while recording stops it, deletes the recording, and scores nothing', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tick();
     await pressIn();
     expect(mockStream.isStreaming).toBe(true);
@@ -612,7 +612,7 @@ describe("I don't know (Ruling 53)", () => {
   it('shows the Portuguese without playing it, keeps Hold to speak, offers ▶︎ Hear it, and saves one wrong row at once', async () => {
     await saveGrade(db, CONTA.id, 'say', { level: 0, due: 1, lastWrong: 'o conta' }, { at: 1, correct: false, heard: 'o conta' });
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     expect(await card().findByText(displayPt(CONTA))).toBeTruthy();
     expect(card().getByText(displayEn(CONTA))).toBeTruthy();
@@ -642,7 +642,7 @@ describe("I don't know (Ruling 53)", () => {
       finishSpeech = () => mockListeners.filter((l) => l.event === 'onDone').forEach((l) => l.fn({ id, interrupted: false }));
     });
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await tap('▶︎ Hear it');
@@ -659,7 +659,7 @@ describe("I don't know (Ruling 53)", () => {
 
   it('▶︎ Hear it is off while a take runs, so a second finger cannot play the answer into the mic', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await tick();
@@ -676,7 +676,7 @@ describe("I don't know (Ruling 53)", () => {
 
   it('a failed update after the reveal is shown; one tap of Next saves it and moves on', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await waitFor(() => expect(attemptCount()).toBe(1));
@@ -694,7 +694,7 @@ describe("I don't know (Ruling 53)", () => {
     const pre = { level: 2 as const, due: 5000 };
     await saveGrade(db, CONTA.id, 'say', pre, { at: 1, correct: true });
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await waitFor(() => expect(attemptCount()).toBe(2));
@@ -708,7 +708,7 @@ describe("I don't know (Ruling 53)", () => {
     expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 2, due: at + DAY_MS });
 
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     await take(RIGHT, 1.2, 'A ementa.');
     await tap('Next');
     expect(await screen.findByText('Done: 1 of 2 said right · 1 with the prompt')).toBeTruthy();
@@ -717,7 +717,7 @@ describe("I don't know (Ruling 53)", () => {
 
   it('a new word helped keeps level 0', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await take(RIGHT);
@@ -730,7 +730,7 @@ describe("I don't know (Ruling 53)", () => {
     const pre = { level: 1 as const, due: 5000 };
     await saveGrade(db, CONTA.id, 'say', pre, { at: 1, correct: true });
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await waitFor(() => expect(attemptCount()).toBe(2));
@@ -759,7 +759,7 @@ describe("I don't know (Ruling 53)", () => {
 
   it('"Right, with the prompt" finishes the card (Ruling 53b): Hold to speak goes, ▶︎ and Next stay, and it stays helped', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await take(RIGHT);
@@ -780,7 +780,7 @@ describe("I don't know (Ruling 53)", () => {
 
   it('unsure, something else or too short after the reveal: the usual message, nothing changes, the file is deleted', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await waitFor(() => expect(attemptCount()).toBe(1));
@@ -802,20 +802,20 @@ describe("I don't know (Ruling 53)", () => {
   });
 
   it('leaving after the reveal keeps the wrong row, and resume skips the card', async () => {
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
-    await screen.findByText('At the restaurant · card 1 of 10');
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
+    await screen.findByText('Shops and services · card 1 of 10');
     await tap("I don't know");
     await card().findByText(displayPt(TEN[0]));
     await testRouter.navigate('/activities');
     expect(attempts()).toEqual([{ item_id: TEN[0].id, skill: 'say', correct: 0, heard: null }]);
-    await testRouter.navigate('/exercise/speak?topic=restaurant&resume=1');
-    expect(await screen.findByText('At the restaurant · card 2 of 10')).toBeTruthy();
+    await testRouter.navigate('/exercise/speak?topic=shops-services&resume=1');
+    expect(await screen.findByText('Shops and services · card 2 of 10')).toBeTruthy();
     expect(attemptCount()).toBe(1);
   });
 
   it('works after a first miss, and is tap-guarded', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await act(async () => fireEvent.press(screen.getByText("I don't know")));
     expect(card().queryByText(displayPt(CONTA))).toBeNull();
     await take(WRONG, 1.2, 'O conta.');
@@ -831,7 +831,7 @@ describe("I don't know (Ruling 53)", () => {
 
   it('does nothing while recording', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tick();
     await pressIn();
     expect(mockStream.isStreaming).toBe(true);
@@ -845,7 +845,7 @@ describe("I don't know (Ruling 53)", () => {
   it('without a pt-PT voice shows the answer as text with the No pt-PT voice note, and speaking stays available', async () => {
     (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValue([]);
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     expect(await card().findByText(displayPt(CONTA))).toBeTruthy();
     expect(card().getByText('No pt-PT voice installed')).toBeTruthy();
@@ -857,7 +857,7 @@ describe("I don't know (Ruling 53)", () => {
 
   it('the word entry says "Last time: needed the prompt" when the latest say attempt was helped', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     await card().findByText(displayPt(CONTA));
     await take(RIGHT);
@@ -881,7 +881,7 @@ describe("I don't know (Ruling 53)", () => {
 describe('One attempt per card', () => {
   it('a round with misses, unclear and short takes saves exactly one attempt row per card', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await take(UNCLEAR);
     await take(RIGHT, 0.1);
     await take(WRONG, 1.2, 'O conta.');
@@ -890,9 +890,9 @@ describe('One attempt per card', () => {
     expect(attemptCount()).toBe(1);
     // A tap landing as Next appears (the second half of a double tap) is ignored.
     await act(async () => fireEvent.press(screen.getByText('Next')));
-    expect(screen.getByText('At the restaurant · card 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Shops and services · card 1 of 2')).toBeTruthy();
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     // a ementa: candidates ['a ementa', 'o ementa'].
     await take(RIGHT, 1.2, 'A ementa.');
     await tap('Next');
@@ -908,18 +908,18 @@ describe('One attempt per card', () => {
 describe('Continue (resume)', () => {
   it('continues at the next unanswered card and counts earlier answers at the end', async () => {
     const ids = TEN.slice(0, 3).map((i) => i.id);
-    await startRound(db, { activity: 'speak', topicId: 'restaurant', itemIds: ids, startedAt: 1000 });
+    await startRound(db, { activity: 'speak', topicId: 'shops-services', itemIds: ids, startedAt: 1000 });
     await saveGrade(db, ids[0], 'say', { level: 1, due: 1 }, { at: 1001, correct: true });
     // Practice in another skill does not answer a Speak card.
     await saveGrade(db, ids[1], 'understand', { level: 1, due: 1 }, { at: 1002, correct: true });
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant&resume=1' });
-    expect(await screen.findByText('At the restaurant · card 2 of 3')).toBeTruthy();
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services&resume=1' });
+    expect(await screen.findByText('Shops and services · card 2 of 3')).toBeTruthy();
     expect(card().getByText(displayEn(TEN[1]))).toBeTruthy();
   });
 
   it('says so when the saved round is not a Speak round', async () => {
-    await startRound(db, { activity: 'listen', topicId: 'restaurant', itemIds: [CONTA.id], startedAt: 1000 });
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant&resume=1' });
+    await startRound(db, { activity: 'listen', topicId: 'shops-services', itemIds: [CONTA.id], startedAt: 1000 });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services&resume=1' });
     expect(await screen.findByText('There is no saved Speak round to continue.')).toBeTruthy();
     expect(await savedRound()).toMatchObject({ activity: 'listen' });
   });
@@ -928,9 +928,9 @@ describe('Continue (resume)', () => {
 describe('Practise this word (?item=)', () => {
   it('plays a one-card round for that word', async () => {
     await renderRouter(routes, { initialUrl: '/exercise/speak?item=a-conta' });
-    expect(await screen.findByText('At the restaurant · card 1 of 1')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 1 of 1')).toBeTruthy();
     expect(card().getByText(displayEn(CONTA))).toBeTruthy();
-    expect(await savedRound()).toEqual({ activity: 'speak', topicId: 'restaurant', itemIds: [CONTA.id], startedAt: expect.any(Number) });
+    expect(await savedRound()).toEqual({ activity: 'speak', topicId: 'shops-services', itemIds: [CONTA.id], startedAt: expect.any(Number) });
     await take(RIGHT);
     await tap('Next');
     expect(await screen.findByText('Done: 1 of 1 said right')).toBeTruthy();
@@ -948,8 +948,8 @@ describe('Microphone permission', () => {
     (requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue(DENIED);
     (getRecordingPermissionsAsync as jest.Mock).mockResolvedValue(DENIED);
     const settings = jest.spyOn(Linking, 'openSettings').mockResolvedValue(undefined);
-    await startRound(db, { activity: 'listen', topicId: 'travel', itemIds: [CONTA.id], startedAt: 1000 });
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await startRound(db, { activity: 'listen', topicId: 'neighbours', itemIds: [CONTA.id], startedAt: 1000 });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
     expect(await screen.findByText(/^Speak needs the microphone/)).toBeTruthy();
     expect(screen.queryByTestId('speak-card')).toBeNull();
     expect(await savedRound()).toMatchObject({ activity: 'listen' });
@@ -960,8 +960,8 @@ describe('Microphone permission', () => {
 
     (getRecordingPermissionsAsync as jest.Mock).mockResolvedValue(GRANTED);
     await testRouter.navigate('/activities');
-    await testRouter.navigate('/exercise/speak?topic=restaurant');
-    expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
+    await testRouter.navigate('/exercise/speak?topic=shops-services');
+    expect(await screen.findByText('Shops and services · card 1 of 10')).toBeTruthy();
     settings.mockRestore();
   });
 
@@ -969,7 +969,7 @@ describe('Microphone permission', () => {
     (requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue(DENIED);
     (getRecordingPermissionsAsync as jest.Mock).mockResolvedValue(DENIED);
     const settings = jest.spyOn(Linking, 'openSettings').mockRejectedValue(new Error('no settings app'));
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
     await act(async () => fireEvent.press(await screen.findByText('Open settings')));
     expect(await screen.findByText("Couldn't open the settings: no settings app")).toBeTruthy();
     settings.mockRestore();
@@ -977,12 +977,12 @@ describe('Microphone permission', () => {
 
   it('a failure to check permission is shown loudly, with Try again', async () => {
     (requestRecordingPermissionsAsync as jest.Mock).mockRejectedValue(new Error('activity gone'));
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
     expect(await screen.findByText("Couldn't check the microphone permission: activity gone")).toBeTruthy();
     expect(screen.queryByTestId('speak-card')).toBeNull();
     (requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue(GRANTED);
     await act(async () => fireEvent.press(screen.getByText('Try again')));
-    expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 1 of 10')).toBeTruthy();
   });
 });
 
@@ -999,20 +999,20 @@ describe('Hearing model', () => {
           };
         }),
     );
-    await startRound(db, { activity: 'listen', topicId: 'travel', itemIds: [CONTA.id], startedAt: 1000 });
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await startRound(db, { activity: 'listen', topicId: 'neighbours', itemIds: [CONTA.id], startedAt: 1000 });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
     expect(await screen.findByText('Loading the speech model…')).toBeTruthy();
     expect(screen.queryByTestId('speak-card')).toBeNull();
     expect(await savedRound()).toMatchObject({ activity: 'listen' });
 
     await act(async () => finishLoad());
-    expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 1 of 10')).toBeTruthy();
     expect(await savedRound()).toMatchObject({ activity: 'speak' });
   });
 
   it('not downloaded: shows the download panel', async () => {
     mockHearing.status = { ...mockHearing.status, ready: false, loaded: false, missing: ['encoder.int8.onnx'] };
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
     expect(await screen.findByText('Speak needs the speech model. It is downloaded once and stays on this phone.')).toBeTruthy();
     expect(screen.queryByTestId('speak-card')).toBeNull();
   });
@@ -1022,7 +1022,7 @@ describe('No pt-PT voice', () => {
   it('still lets you practise; the second miss shows the answer as text with the No pt-PT voice note', async () => {
     (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValue([]);
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(WRONG, 1.2, 'O conta.');
     await card().findByText('Not quite, try again');
     await take(WRONG, 1.2, 'O conta.');
@@ -1039,7 +1039,7 @@ describe('Errors', () => {
   it('a dictionary that cannot open is shown and records nothing', async () => {
     (openDictionary as jest.Mock).mockRejectedValue(new Error('Could not open the dictionary (dictionary-x.db): gone'));
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     expect(await card().findByText(/^Couldn't score your take: Could not open the dictionary/)).toBeTruthy();
     expect(attemptCount()).toBe(0);
@@ -1052,7 +1052,7 @@ describe('Open competitor (Ruling 46)', () => {
     mockHearing.transcript = 'A contra!';
     mockHearing.transcriptScore = -20;
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     expect(await card().findByText('Right')).toBeTruthy();
     expect(mockHearingModule.transcribe).toHaveBeenCalledTimes(1);
@@ -1073,7 +1073,7 @@ describe('Open competitor (Ruling 46)', () => {
   it('nothing transcribed (silence): unsure, not scored, nothing recorded, file deleted', async () => {
     mockHearing.transcript = '';
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     expect(await card().findByText("Didn't catch that clearly, try again")).toBeTruthy();
     expect(mockHearingModule.score).not.toHaveBeenCalled();
@@ -1087,7 +1087,7 @@ describe('Open competitor (Ruling 46)', () => {
     mockHearing.transcript = 'skibbedy bibbedy bibbedy';
     mockHearing.transcriptScore = -9.4;
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take([-36.5, -33.4]);
     expect(await card().findByText("That didn't sound like it, try again")).toBeTruthy();
     expect(attemptCount()).toBe(0);
@@ -1104,7 +1104,7 @@ describe('Open competitor (Ruling 46)', () => {
   it('a failed transcribe() is shown, records nothing, and deletes the recording', async () => {
     mockHearing.transcript = new Error('decoder crashed');
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(RIGHT);
     expect(await card().findByText(/^Couldn't score your take: decoder crashed/)).toBeTruthy();
     expect(mockHearingModule.score).not.toHaveBeenCalled();
@@ -1125,7 +1125,7 @@ describe('Fix round 1', () => {
     }) as unknown as typeof AppState.addEventListener;
     try {
       await resumeWith([CONTA.id]);
-      await screen.findByText('At the restaurant · card 1 of 1');
+      await screen.findByText('Shops and services · card 1 of 1');
       await tick();
       await pressIn();
       expect(mockFiles.size).toBe(1);
@@ -1150,7 +1150,7 @@ describe('Fix round 1', () => {
   it('deletes a take left in the cache when Speak opens, even when the mic is denied', async () => {
     mockFiles.add('file:///cache/speak-take.wav');
     (requestRecordingPermissionsAsync as jest.Mock).mockResolvedValue(DENIED);
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
     await screen.findByText(/^Speak needs the microphone/);
     expect(mockFiles.size).toBe(0);
   });
@@ -1159,45 +1159,45 @@ describe('Fix round 1', () => {
     mockFiles.add('file:///cache/speak-take.wav');
     mockHearing.status = { ...mockHearing.status, loaded: false };
     mockHearingModule.load.mockImplementationOnce(() => new Promise(() => {}));
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
     await screen.findByText('Loading the speech model…');
     expect(mockFiles.size).toBe(0);
   });
 
   it('leaving once the answer is shown keeps the miss (Ruling 44), and resume skips that card', async () => {
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
-    await screen.findByText('At the restaurant · card 1 of 10');
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
+    await screen.findByText('Shops and services · card 1 of 10');
     await tap("I don't know");
     await card().findByText(displayPt(TEN[0]));
     await testRouter.navigate('/activities');
     expect(attempts()).toEqual([{ item_id: TEN[0].id, skill: 'say', correct: 0, heard: null }]);
-    await testRouter.navigate('/exercise/speak?topic=restaurant&resume=1');
-    expect(await screen.findByText('At the restaurant · card 2 of 10')).toBeTruthy();
+    await testRouter.navigate('/exercise/speak?topic=shops-services&resume=1');
+    expect(await screen.findByText('Shops and services · card 2 of 10')).toBeTruthy();
     expect(attemptCount()).toBe(1);
   });
 
   it('the miss count starts again on the next card', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await take(WRONG, 1.2, 'O conta.');
     await card().findByText('Not quite, try again');
     await take(RIGHT);
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     await take(WRONG, 1.2, 'O ementa.');
     expect(await card().findByText('Not quite, try again')).toBeTruthy();
     expect(card().queryByText(displayPt(EMENTA))).toBeNull();
   });
 
   it('the miss count starts again on resume', async () => {
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
-    await screen.findByText('At the restaurant · card 1 of 10');
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
+    await screen.findByText('Shops and services · card 1 of 10');
     // TEN[0] is a ementa: candidates ['a ementa', 'o ementa'].
     await take(WRONG, 1.2, 'O ementa.');
     await card().findByText('Not quite, try again');
     await testRouter.navigate('/activities');
-    await testRouter.navigate('/exercise/speak?topic=restaurant&resume=1');
-    await screen.findByText('At the restaurant · card 1 of 10');
+    await testRouter.navigate('/exercise/speak?topic=shops-services&resume=1');
+    await screen.findByText('Shops and services · card 1 of 10');
     expect(card().queryByText('Not quite, try again')).toBeNull();
     await take(WRONG, 1.2, 'O ementa.');
     expect(await card().findByText('Not quite, try again')).toBeTruthy();
@@ -1207,7 +1207,7 @@ describe('Fix round 1', () => {
 
   it('leaving while a take is being scored deletes it and grades nothing', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await take(WRONG, 1.2, 'O conta.');
     await card().findByText('Not quite, try again');
     let finishScore: () => void = () => {};
@@ -1231,13 +1231,13 @@ describe('Fix round 1', () => {
 
 describe('No surprise rounds (final review M3)', () => {
   it("Back onto a Speak round another activity replaced shows Start a new round; the other activity's saved round survives", async () => {
-    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=restaurant' });
-    await screen.findByText('At the restaurant · card 1 of 10');
+    await renderRouter(routes, { initialUrl: '/exercise/speak?topic=shops-services' });
+    await screen.findByText('Shops and services · card 1 of 10');
     // An explicit start of Vocab (as from Activities) replaces the saved round.
-    await testRouter.navigate('/exercise/vocab?topic=travel&go=1');
-    await screen.findByText('Getting around · card 1 of 10');
+    await testRouter.navigate('/exercise/vocab?topic=neighbours&go=1');
+    await screen.findByText('Neighbours and social · card 1 of 10');
     const vocab = await savedRound();
-    expect(vocab).toMatchObject({ activity: 'vocab', topicId: 'travel' });
+    expect(vocab).toMatchObject({ activity: 'vocab', topicId: 'neighbours' });
 
     await act(async () => testRouter.back());
     expect(await screen.findByText(/no Speak round in progress here/)).toBeTruthy();
@@ -1246,18 +1246,18 @@ describe('No surprise rounds (final review M3)', () => {
     expect(await savedRound()).toEqual(vocab);
 
     await act(async () => fireEvent.press(screen.getByText('Start a new round')));
-    expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
-    expect(await savedRound()).toMatchObject({ activity: 'speak', topicId: 'restaurant' });
+    expect(await screen.findByText('Shops and services · card 1 of 10')).toBeTruthy();
+    expect(await savedRound()).toMatchObject({ activity: 'speak', topicId: 'shops-services' });
   });
 
   it('Back onto a finished Speak round does not deal; an explicit start with the same params does', async () => {
     await renderRouter(routes, { initialUrl: '/exercise/speak?item=a-conta' });
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap("I don't know");
     await tap('Next');
     await screen.findByText('Done: 0 of 1 said right');
-    await testRouter.navigate('/exercise/listen?topic=travel&go=2');
-    await screen.findByText('Getting around · card 1 of 10');
+    await testRouter.navigate('/exercise/listen?topic=neighbours&go=2');
+    await screen.findByText('Neighbours and social · card 1 of 10');
     const listen = await savedRound();
 
     await act(async () => testRouter.back());
@@ -1265,7 +1265,7 @@ describe('No surprise rounds (final review M3)', () => {
     expect(await savedRound()).toEqual(listen);
 
     await testRouter.navigate('/exercise/speak?item=a-conta&go=3');
-    expect(await screen.findByText('At the restaurant · card 1 of 1')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 1 of 1')).toBeTruthy();
     expect(await savedRound()).toMatchObject({ activity: 'speak', itemIds: [CONTA.id] });
   });
 });

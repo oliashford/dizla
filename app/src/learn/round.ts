@@ -1,3 +1,5 @@
+import { practisable } from '../content/packs';
+import { topicItems } from './topics';
 import type { Item, ItemStates, Level, Skill } from './types';
 
 export type PickRoundOptions = {
@@ -19,7 +21,7 @@ export type PickRoundOptions = {
 };
 
 /**
- * The cards of a new round, up to `size`.
+ * The cards of a new round, up to `size`. Frames are never dealt (`practisable`).
  * - Topic round: the topic's items due in `skill` (earliest due first), then the topic's
  *   items that are new in `skill` (no state yet for this skill), in pack order. An item met
  *   in another skill is new here, so every skill can reach every topic item.
@@ -39,7 +41,7 @@ export function pickRound(opts: PickRoundOptions): Item[] {
   const byDue = (a: Item, b: Item) => stateOf(a)!.due - stateOf(b)!.due;
 
   if (topicId === 'mixed') {
-    const pool = items.filter((i) => mine.has(i.id));
+    const pool = items.filter((i) => mine.has(i.id) && practisable(i));
     const due = pool.filter(isDue).sort(byDue);
     const rest = pool
       .filter((i) => !isDue(i))
@@ -49,7 +51,7 @@ export function pickRound(opts: PickRoundOptions): Item[] {
     return [...due, ...rest].slice(0, size);
   }
 
-  const pool = items.filter((i) => i.topicIds.includes(topicId));
+  const pool = topicItems(items, topicId).filter(practisable);
   const due = pool.filter(isDue).sort(byDue);
   const fresh = pool.filter((i) => stateOf(i) === undefined);
   if (due.length > 0 || fresh.length > 0 || fillUpTo === undefined) return [...due, ...fresh].slice(0, size);

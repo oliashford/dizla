@@ -69,10 +69,13 @@ function splitSenses(gloss: string): string[] {
 /**
  * An item's English senses as compared for sameness: split on commas/semicolons outside
  * parentheses, the parenthetical notes dropped, then normalised as typed text is ("the goal
- * (scored)" -> "goal", "it's a goal!" -> "it a goal").
+ * (scored)" -> "goal", "it's a goal!" -> "it a goal"). A sense with no content words (the
+ * "please" of "the bill, please") is no meaning of its own and is left out, as matchesMeaning does.
  */
 export function senseKeys(item: Item): Set<string> {
-  return new Set(item.en.flatMap(splitSenses).map((sense) => normalise(sense.replace(/\([^)]*\)/g, ' '))).filter((k) => k !== ''));
+  return new Set(
+    item.en.flatMap(splitSenses).map((sense) => normalise(sense.replace(/\([^)]*\)/g, ' '))).filter((k) => contentWords(k).length > 0),
+  );
 }
 
 /**

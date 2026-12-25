@@ -3,7 +3,7 @@ import { matchesMeaning, meaningMatch, STOPWORDS } from '../listen';
 import type { Item } from '../types';
 
 function item(pt: string, en: string[], extra: Partial<Item> = {}): Item {
-  return { id: pt, pt, en, kind: 'word', pos: 'noun', gender: null, topicIds: [], ...extra };
+  return { id: pt, pt, en, type: 'word', kind: 'word', pos: 'noun', gender: null, topicIds: [], ...extra };
 }
 
 const conta = item('a conta', ['the bill'], { gender: 'f' });

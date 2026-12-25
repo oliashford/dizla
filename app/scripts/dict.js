@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `npm run dict`: validate the topic packs against the built dictionary, then install it for
+// `npm run dict`: validate the content packs (app-content/core and app-content/scenarios) against the built dictionary, then install it for
 // bundling: assets/dictionary.db plus the generated src/db/dictionaryVersion.ts naming the
 // device copy after its sha256 (both gitignored). Both are written atomically (temp + rename).
 // Then regenerates src/learn/englishWords.ts from its English glosses (committed; Ruling 52b).
@@ -17,7 +17,8 @@ const repo = path.resolve(app, '..');
 const db = path.join(repo, 'tools/dictionary/data/dictionary.db');
 const venvPython = path.join(repo, 'tools/dictionary/.venv/bin/python');
 const python = fs.existsSync(venvPython) ? venvPython : 'python3';
-const topicsDir = path.join(repo, 'app-content/topics');
+// Core before scenarios: a scenario may use any core pack (the validator takes them all as context).
+const packDirs = ['app-content/core', 'app-content/scenarios'].map((d) => path.join(repo, d));
 const assetDest = path.join(app, 'assets', 'dictionary.db');
 const versionDest = path.join(app, 'src', 'db', 'dictionaryVersion.ts');
 
@@ -39,8 +40,10 @@ function installAtomically(dest, write) {
 }
 
 if (!fs.existsSync(db)) fail(`${db} not found; build it with tools/dictionary/build.py first.`);
-const packs = fs.readdirSync(topicsDir).filter((f) => f.endsWith('.json')).sort().map((f) => path.join(topicsDir, f));
-if (packs.length === 0) fail(`no topic packs in ${topicsDir}.`);
+const packs = packDirs
+  .filter((dir) => fs.existsSync(dir))
+  .flatMap((dir) => fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().map((f) => path.join(dir, f)));
+if (packs.length === 0) fail(`no content packs in ${packDirs.map((d) => path.relative(repo, d)).join(' or ')}.`);
 
 const r = spawnSync(python, ['-I', path.join(repo, 'tools/dictionary/validate_packs.py'), db, ...packs], {
   cwd: repo,

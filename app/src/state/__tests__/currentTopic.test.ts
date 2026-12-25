@@ -15,9 +15,9 @@ describe('current topic', () => {
   it('defaults to the first topic, then persists what is set (a topic id or mixed)', async () => {
     const db = await learner();
     expect(await getCurrentTopic(db)).toBe(TOPICS[0].id);
-    await setCurrentTopic(db, 'travel');
-    expect(await getKv(db, KV_CURRENT_TOPIC)).toBe('travel');
-    expect(await getCurrentTopic(db)).toBe('travel');
+    await setCurrentTopic(db, 'neighbours');
+    expect(await getKv(db, KV_CURRENT_TOPIC)).toBe('neighbours');
+    expect(await getCurrentTopic(db)).toBe('neighbours');
     await setCurrentTopic(db, 'mixed');
     expect(await getCurrentTopic(db)).toBe('mixed');
   });
@@ -34,6 +34,17 @@ describe('current topic', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     expect(await getCurrentTopic(db)).toBe(TOPICS[0].id);
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('"gone"'));
+    warn.mockRestore();
+  });
+
+  it('getCurrentTopic with saved "restaurant" returns "shops-services" without warning (Review Focus 1)', async () => {
+    const db = await learner();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const [old, now] of [['restaurant', 'shops-services'], ['butcher', 'shops-services'], ['travel', 'shops-services'], ['football', 'neighbours']]) {
+      await setKv(db, KV_CURRENT_TOPIC, old);
+      expect(await getCurrentTopic(db)).toBe(now);
+    }
+    expect(warn).not.toHaveBeenCalled();
     warn.mockRestore();
   });
 });

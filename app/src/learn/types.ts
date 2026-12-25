@@ -6,11 +6,15 @@ export const SKILLS: readonly Skill[] = ['hear', 'say', 'understand'];
 export type Pos = 'noun' | 'verb' | 'adj' | 'other';
 export type Gender = 'm' | 'f' | 'mf' | null;
 
+/** What a pack item is (v2 packs). `kind` is derived from it: chunk and frame are 'phrase', verb and word are 'word'. */
+export type ItemType = 'chunk' | 'frame' | 'verb' | 'word';
+
 /** A learnable word or phrase. Pack items keep their `pt` exactly as written (article included). */
 export type Item = {
   id: string;
   pt: string;
   en: string[];
+  type: ItemType;
   kind: 'word' | 'phrase';
   pos: Pos;
   gender: Gender;

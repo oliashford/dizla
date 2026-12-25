@@ -68,8 +68,8 @@ const PT_VOICE = { id: 'pt-voice', name: 'pt-voice', language: 'pt-PT', quality:
 /** The mocked module object the screen calls through, so jest.spyOn on it is seen by the screen. */
 const learner: typeof import('../db/learner') = jest.requireMock('../db/learner');
 
-const RESTAURANT = ITEMS.filter((i) => i.topicIds.includes('restaurant'));
-const TEN = RESTAURANT.slice(0, 10);
+const SHOPS = ITEMS.filter((i) => i.topicIds.includes('shops-services'));
+const TEN = SHOPS.slice(0, 10);
 const byId = (id: string) => {
   const item = ITEMS.find((i) => i.id === id);
   if (item === undefined) throw new Error(`no pack item ${id}`);
@@ -139,17 +139,17 @@ const attemptCount = () => (db.raw.prepare('SELECT COUNT(*) AS n FROM attempt').
 
 /** Saves a Listen round over `ids` and opens it with Continue. */
 async function resumeWith(ids: string[]) {
-  await startRound(db, { activity: 'listen', topicId: 'restaurant', itemIds: ids, startedAt: 1000 });
-  await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant&resume=1' });
+  await startRound(db, { activity: 'listen', topicId: 'shops-services', itemIds: ids, startedAt: 1000 });
+  await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services&resume=1' });
 }
 
 const spoke = (text: string) => expect(VoiceLab.speakSsml).toHaveBeenCalledWith(expect.any(String), `<speak>${text}</speak>`, 'pt-voice', 1.0);
 
 describe('Listen round', () => {
   it('deals 10 topic cards on hear and plays each card on arrival, with the text hidden until Check', async () => {
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant' });
-    expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
-    expect(await savedRound()).toEqual({ activity: 'listen', topicId: 'restaurant', itemIds: TEN.map((i) => i.id), startedAt: expect.any(Number) });
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services' });
+    expect(await screen.findByText('Shops and services · card 1 of 10')).toBeTruthy();
+    expect(await savedRound()).toEqual({ activity: 'listen', topicId: 'shops-services', itemIds: TEN.map((i) => i.id), startedAt: expect.any(Number) });
 
     await waitFor(() => spoke(spokenPt(TEN[0])));
     expect(card().getByText('▶︎ Hear it')).toBeTruthy();
@@ -170,7 +170,7 @@ describe('Listen round', () => {
     expect(card().queryByLabelText(INPUT)).toBeNull();
 
     await tap('Next');
-    expect(await screen.findByText('At the restaurant · card 2 of 10')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 2 of 10')).toBeTruthy();
     await waitFor(() => spoke(spokenPt(TEN[1])));
     expect(card().queryByText(displayPt(TEN[1]))).toBeNull();
     expect(card().getByLabelText(INPUT).props.value).toBe('');
@@ -178,7 +178,7 @@ describe('Listen round', () => {
 
   it('▶︎ replays the audio', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(card().getByLabelText('Hear it').props.accessibilityState).toMatchObject({ busy: false }));
     await tap('▶︎ Hear it');
@@ -188,7 +188,7 @@ describe('Listen round', () => {
 
   it('keeps Check disabled until something is typed', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     const checkButton = () => card().getByRole('button', { name: 'Check' });
     expect(checkButton().props.accessibilityState).toMatchObject({ disabled: true });
     await tap('Check');
@@ -208,7 +208,7 @@ describe('Listen round', () => {
 
   it('marks "bill" right for a conta and saves it when shown, with what was typed (trimmed)', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await check('  bill ');
     expect(card().getByText('Right')).toBeTruthy();
     expect(card().getByText('I was wrong')).toBeTruthy();
@@ -222,7 +222,7 @@ describe('Listen round', () => {
 
   it('accepts a misspelling as right and shows the spelling: "Right — spelt: the waiter" (Ruling 52)', async () => {
     await resumeWith([EMPREGADO.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await check('the waitre');
     expect(card().getByText('Right — spelt: the waiter')).toBeTruthy();
     expect(card().getByText('You typed "the waitre"')).toBeTruthy();
@@ -232,7 +232,7 @@ describe('Listen round', () => {
     await tap('I was right');
     expect(card().getByText('Right — spelt: the waiter')).toBeTruthy();
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
 
     await check('menu');
     expect(card().getByText('Right')).toBeTruthy();
@@ -247,7 +247,7 @@ describe('Listen round', () => {
 
   it('a misspelling with the word shown is helped, and still shows the spelling', async () => {
     await resumeWith([EMPREGADO.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap('Show the word');
     await check('waitre');
     expect(card().getByText('Right, with the word shown — spelt: the waiter')).toBeTruthy();
@@ -256,7 +256,7 @@ describe('Listen round', () => {
 
   it('marks "train" wrong for a conta, saves what was typed as the last mistake, and the entry shows it', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await check('train');
     expect(card().getByText('Not quite')).toBeTruthy();
     expect(card().getByText(displayPt(CONTA))).toBeTruthy();
@@ -273,7 +273,7 @@ describe('Listen round', () => {
 
   it('"I was right" flips a wrong auto-mark; one attempt row is saved, as right', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await check('the check');
     expect(card().getByText('Not quite')).toBeTruthy();
     await tap('I was right');
@@ -288,12 +288,12 @@ describe('Listen round', () => {
 
   it('"I was wrong" flips a right auto-mark, and can be flipped back; one attempt row, with the final verdict', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await check('bill');
     await tap('I was wrong');
     expect(card().getByText('Not quite (your call)')).toBeTruthy();
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
 
     await check('menu');
     await tap('I was wrong');
@@ -315,84 +315,84 @@ describe('Listen round', () => {
     const due = Date.now() + 2 * DAY_MS;
     await saveGrade(db, CONTA.id, 'hear', { level: 2, due }, { at: 1, correct: true });
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await answer('bill');
     await screen.findByText('Done: 1 of 1 understood');
     expect((await getStates(db)).get(CONTA.id)?.hear).toEqual({ level: 2, due });
   });
 
   it('adds a card to Mine when it is first shown', async () => {
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant' });
-    await screen.findByText('At the restaurant · card 1 of 10');
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services' });
+    await screen.findByText('Shops and services · card 1 of 10');
     await tick();
     expect(await getMine(db)).toEqual(new Set([TEN[0].id]));
     await answer('menu');
-    await screen.findByText('At the restaurant · card 2 of 10');
+    await screen.findByText('Shops and services · card 2 of 10');
     await tick();
     expect(await getMine(db)).toEqual(new Set([TEN[0].id, TEN[1].id]));
   });
 
   it('ends with "Done: 7 of 10 understood", clears the saved round, keeps no score, and offers a way back', async () => {
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant' });
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services' });
     const right = [true, false, true, true, false, true, true, false, true, true];
     for (const [n, r] of right.entries()) {
-      await screen.findByText(`At the restaurant · card ${n + 1} of 10`);
+      await screen.findByText(`Shops and services · card ${n + 1} of 10`);
       await answer(r ? TEN[n].en[0] : 'xyzzy');
     }
     expect(await screen.findByText('Done: 7 of 10 understood')).toBeTruthy();
     expect(attemptCount()).toBe(10);
     expect(await savedRound()).toBeNull();
     expect(db.raw.prepare('SELECT key FROM kv').all()).toEqual([]);
-    await act(async () => fireEvent.press(screen.getByText('Back to At the restaurant')));
-    expect(screen).toHavePathname('/topics/restaurant');
+    await act(async () => fireEvent.press(screen.getByText('Back to Shops and services')));
+    expect(screen).toHavePathname('/topics/shops-services');
   });
 });
 
 describe('Leaving and coming back (Ruling 31)', () => {
   it('continues the round in progress for the same params; other params start a new round', async () => {
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant' });
-    await screen.findByText('At the restaurant · card 1 of 10');
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services' });
+    await screen.findByText('Shops and services · card 1 of 10');
     await answer('menu');
-    await screen.findByText('At the restaurant · card 2 of 10');
+    await screen.findByText('Shops and services · card 2 of 10');
     const before = await savedRound();
 
     await testRouter.navigate('/activities');
-    await testRouter.navigate('/exercise/listen?topic=restaurant');
-    expect(await screen.findByText('At the restaurant · card 2 of 10')).toBeTruthy();
+    await testRouter.navigate('/exercise/listen?topic=shops-services');
+    expect(await screen.findByText('Shops and services · card 2 of 10')).toBeTruthy();
     expect(await savedRound()).toEqual(before);
 
-    await testRouter.navigate('/exercise/listen?topic=travel');
-    expect(await screen.findByText('Getting around · card 1 of 10')).toBeTruthy();
-    expect(await savedRound()).toMatchObject({ activity: 'listen', topicId: 'travel' });
+    await testRouter.navigate('/exercise/listen?topic=neighbours');
+    expect(await screen.findByText('Neighbours and social · card 1 of 10')).toBeTruthy();
+    expect(await savedRound()).toMatchObject({ activity: 'listen', topicId: 'neighbours' });
   });
 });
 
 describe('Continue (resume)', () => {
   it('continues at the next unanswered card and counts earlier answers at the end', async () => {
     const ids = TEN.slice(0, 4).map((i) => i.id);
-    await startRound(db, { activity: 'listen', topicId: 'restaurant', itemIds: ids, startedAt: 1000 });
+    await startRound(db, { activity: 'listen', topicId: 'shops-services', itemIds: ids, startedAt: 1000 });
     await saveGrade(db, ids[0], 'hear', { level: 1, due: 1 }, { at: 1001, correct: true });
     await saveGrade(db, ids[1], 'hear', { level: 0, due: 1 }, { at: 1002, correct: false });
     // Practice in another skill does not answer a Listen card.
     await saveGrade(db, ids[2], 'understand', { level: 1, due: 1 }, { at: 1003, correct: true });
 
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant&resume=1' });
-    expect(await screen.findByText('At the restaurant · card 3 of 4')).toBeTruthy();
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services&resume=1' });
+    expect(await screen.findByText('Shops and services · card 3 of 4')).toBeTruthy();
     await waitFor(() => spoke(spokenPt(TEN[2])));
     await answer(TEN[2].en[0]);
-    expect(await screen.findByText('At the restaurant · card 4 of 4')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 4 of 4')).toBeTruthy();
     await answer('xyzzy');
     // 1 right before leaving + 1 now, of 4 answered.
     expect(await screen.findByText('Done: 2 of 4 understood')).toBeTruthy();
   });
 
   it('says so when the saved round is not a Listen round', async () => {
-    await startRound(db, { activity: 'vocab', topicId: 'restaurant', itemIds: [CONTA.id], startedAt: 1000 });
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant&resume=1' });
+    await startRound(db, { activity: 'vocab', topicId: 'shops-services', itemIds: [CONTA.id], startedAt: 1000 });
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services&resume=1' });
     expect(await screen.findByText('There is no saved Listen round to continue.')).toBeTruthy();
     expect(await savedRound()).toMatchObject({ activity: 'vocab' });
     await act(async () => fireEvent.press(screen.getByText('Start a new round')));
-    expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 1 of 10')).toBeTruthy();
     expect(await savedRound()).toMatchObject({ activity: 'listen' });
   });
 });
@@ -400,8 +400,8 @@ describe('Continue (resume)', () => {
 describe('No pt-PT voice', () => {
   it('shows the No pt-PT voice panel instead of the card, never the text, and leaves the saved round alone', async () => {
     (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValue([]);
-    await startRound(db, { activity: 'vocab', topicId: 'travel', itemIds: [CONTA.id], startedAt: 1000 });
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant' });
+    await startRound(db, { activity: 'vocab', topicId: 'neighbours', itemIds: [CONTA.id], startedAt: 1000 });
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services' });
     expect(await screen.findByText('No pt-PT voice installed')).toBeTruthy();
     expect(screen.queryByTestId('listen-card')).toBeNull();
     expect(screen.queryByText(displayPt(TEN[0]))).toBeNull();
@@ -414,13 +414,13 @@ describe('No pt-PT voice', () => {
 
     (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValue([PT_VOICE]);
     await act(async () => fireEvent.press(screen.getByText('Check again')));
-    expect(await screen.findByText('At the restaurant · card 1 of 10')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 1 of 10')).toBeTruthy();
     await waitFor(() => spoke(spokenPt(TEN[0])));
   });
 
   it('says so loudly when the voices cannot be read', async () => {
     (VoiceLab.getVoiceDetails as jest.Mock).mockRejectedValue(new Error('TTS engine not bound'));
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant' });
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services' });
     expect(await screen.findByText("Couldn't check for a pt-PT voice: TTS engine not bound")).toBeTruthy();
     expect(screen.queryByTestId('listen-card')).toBeNull();
   });
@@ -429,19 +429,19 @@ describe('No pt-PT voice', () => {
 describe('Double taps', () => {
   it('a second tap on Check, landing on Next, does not move on (Check saved the one row)', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await check('bill');
     await tapNow('Next');
     expect(attemptCount()).toBe(1);
-    expect(screen.getByText('At the restaurant · card 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Shops and services · card 1 of 2')).toBeTruthy();
     await tap('Next');
-    expect(await screen.findByText('At the restaurant · card 2 of 2')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 2 of 2')).toBeTruthy();
     expect(attemptCount()).toBe(1);
   });
 
   it('a second tap on I was right does not flip the verdict back', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await check('train');
     await tap('I was right');
     await tapNow('I was wrong');
@@ -450,14 +450,14 @@ describe('Double taps', () => {
 
   it('a second tap on Next saves once', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await check('bill');
     await tick();
     await act(async () => {
       fireEvent.press(screen.getByText('Next'));
       fireEvent.press(screen.getByText('Next'));
     });
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     expect(attemptCount()).toBe(1);
   });
 });
@@ -474,11 +474,11 @@ describe('Nothing to practise', () => {
 
   it('a topic with nothing due or new in hear explains why and where to go', async () => {
     const later = Date.now() + 5 * DAY_MS;
-    for (const item of RESTAURANT) await saveGrade(db, item.id, 'hear', { level: 2, due: later }, { at: 1, correct: true });
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant' });
+    for (const item of SHOPS) await saveGrade(db, item.id, 'hear', { level: 2, due: later }, { at: 1, correct: true });
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services' });
     expect(
       await screen.findByText(
-        'Nothing to practise in At the restaurant right now: you have met every word here, and none is due for review yet.',
+        'Nothing to practise in Shops and services right now: you have met every word here, and none is due for review yet.',
       ),
     ).toBeTruthy();
     expect(screen.getByText('Try Mixed or another topic in Activities.')).toBeTruthy();
@@ -495,12 +495,25 @@ describe('Nothing to practise', () => {
     await renderRouter(routes, { initialUrl: '/exercise/listen?topic=nope' });
     expect(await screen.findByText('No topic "nope" in this version of dizla.')).toBeTruthy();
   });
+
+  it('badTopic accepts "football" (alias): the round deals from Neighbours and social (Review Focus 1)', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=football' });
+    expect(await screen.findByText('Neighbours and social · card 1 of 10')).toBeTruthy();
+    const dealt: string[] = (await savedRound()).itemIds;
+    expect(dealt.every((id) => byId(id).topicIds.includes('neighbours'))).toBe(true);
+  });
+
+  it('a saved round with topicId "travel" loads and labels as Shops and services (Review Focus 1)', async () => {
+    await startRound(db, { activity: 'listen', topicId: 'travel', itemIds: [CONTA.id], startedAt: 1000 });
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=travel&resume=1' });
+    expect(await screen.findByText('Shops and services · card 1 of 1')).toBeTruthy();
+  });
 });
 
 describe('Errors', () => {
   it('shows a loud error when the learner database cannot open', async () => {
     (openLearner as jest.Mock).mockRejectedValue(new Error('Could not open your learning data (learner.db): disk full'));
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant' });
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services' });
     expect(
       await screen.findByText(
         'Could not open your learning data (learner.db): disk full. Close and reopen dizla. If it keeps happening, tell Oli.',
@@ -510,13 +523,13 @@ describe('Errors', () => {
 
   it('shows a saved round that is unreadable as an error', async () => {
     await setKv(db, KV_ROUND, '{broken');
-    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=restaurant&resume=1' });
+    await renderRouter(routes, { initialUrl: '/exercise/listen?topic=shops-services&resume=1' });
     expect(await screen.findByText(/^The saved round in learner\.db is unreadable .*Close and reopen dizla/)).toBeTruthy();
   });
 
   it('shows a failed save and keeps the checked card and its verdict, so Next can be tapped again', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     const spy = jest.spyOn(learner, 'saveGrade').mockRejectedValueOnce(new Error('disk I/O error'));
     await check('train');
     expect(await screen.findByText(/^Couldn't save your answer: disk I\/O error\. Close and reopen dizla/)).toBeTruthy();
@@ -534,7 +547,7 @@ describe('Errors', () => {
 
   it('shows a failed flip and keeps the saved verdict on screen and in the database', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await check('train');
     const spy = jest.spyOn(learner, 'updateGrade').mockRejectedValueOnce(new Error('disk I/O error'));
     await tap('I was right');
@@ -567,7 +580,7 @@ const helpedCount = () => (db.raw.prepare('SELECT COUNT(*) AS n FROM attempt WHE
 describe('"I don\'t know" (Ruling 42)', () => {
   it('shows the Portuguese and English with a neutral line, replays the audio once, and offers no override', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
     await tap(IDK);
 
@@ -591,10 +604,10 @@ describe('"I don\'t know" (Ruling 42)', () => {
   it('on Next grades hear wrong with nothing heard and no last mistake (an older one is cleared), in one row, counted as not understood', async () => {
     await saveGrade(db, CONTA.id, 'hear', { level: 2, due: 1, lastWrong: 'train' }, { at: 1, correct: false });
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await tap(IDK);
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     await answer('menu');
     expect(await screen.findByText('Done: 1 of 2 understood')).toBeTruthy();
 
@@ -613,7 +626,7 @@ describe('"I don\'t know" (Ruling 42)', () => {
 
   it('is enabled with nothing typed, and ignores what was typed', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await tick();
     expect(disabled('Check')).toBe(true);
     expect(disabled(IDK)).toBe(false);
@@ -621,7 +634,7 @@ describe('"I don\'t know" (Ruling 42)', () => {
     expect(card().getByText('Here it is')).toBeTruthy();
     await tap('Next');
 
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     await type('menu');
     await tap(IDK);
     expect(card().getByText('Here it is')).toBeTruthy();
@@ -638,22 +651,22 @@ describe('"I don\'t know" (Ruling 42)', () => {
 
   it("a second tap on I don't know, landing on Next, does not move on (I don't know saved the one row)", async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await tap(IDK);
     await tapNow('Next');
     expect(attemptCount()).toBe(1);
-    expect(screen.getByText('At the restaurant · card 1 of 2')).toBeTruthy();
+    expect(screen.getByText('Shops and services · card 1 of 2')).toBeTruthy();
     await tap('Next');
-    expect(await screen.findByText('At the restaurant · card 2 of 2')).toBeTruthy();
+    expect(await screen.findByText('Shops and services · card 2 of 2')).toBeTruthy();
     expect(attemptCount()).toBe(1);
   });
 
   it("a tap on I don't know landing as card 2 arrives (the second half of Next's double tap) is ignored", async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await check('bill');
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     // Card 2 has played (the fake engine finishes at once), but the tap lands inside the guard.
     await act(async () => {
       jest.advanceTimersByTime(1);
@@ -668,7 +681,7 @@ describe('A card that never played is never answered (Ruling 41)', () => {
   it('keeps Check, I don\'t know and Show the word disabled, saying "Listening…" while it speaks, until the card has played', async () => {
     holdNextSpeech();
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
     await type('bill');
     expect(card().getByText('Listening…')).toBeTruthy();
@@ -696,7 +709,7 @@ describe('A card that never played is never answered (Ruling 41)', () => {
   it('a play cut off before the end does not count; ▶︎ playing it through does', async () => {
     holdNextSpeech();
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
     expect(card().getByText('Listening…')).toBeTruthy();
     await finishSpeech(0, true);
@@ -714,11 +727,11 @@ describe('A card that never played is never answered (Ruling 41)', () => {
 
   it('a speech failure on card 2 keeps it unanswerable, with the reason shown', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
     (VoiceLab.speakSsml as jest.Mock).mockRejectedValueOnce(new Error('engine busy'));
     await answer('bill');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
 
     expect(await card().findByText("Couldn't play it: engine busy")).toBeTruthy();
     await type('menu');
@@ -736,11 +749,11 @@ describe('A card that never played is never answered (Ruling 41)', () => {
 
   it('a voice lost mid-round shows the No pt-PT voice panel on the card and keeps it unanswerable', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalledTimes(1));
     (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValue([]);
     await answer('bill');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
 
     expect(await card().findByText('No pt-PT voice installed')).toBeTruthy();
     expect(card().getByText('Play it first')).toBeTruthy();
@@ -756,7 +769,7 @@ describe('A card that never played is never answered (Ruling 41)', () => {
 describe('Show the word (Ruling 43)', () => {
   it('shows the Portuguese above the input, keeps the English hidden, and the learner still answers', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap(SHOW);
     expect(card().getByText(displayPt(CONTA))).toBeTruthy();
     expect(card().queryByText(displayEn(CONTA))).toBeNull();
@@ -769,13 +782,13 @@ describe('Show the word (Ruling 43)', () => {
     const due = Date.now() + 5 * DAY_MS;
     await saveGrade(db, CONTA.id, 'hear', { level: 2, due, lastWrong: 'train' }, { at: 1, correct: false });
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await tap(SHOW);
     await check('bill');
     expect(card().getByText('Right, with the word shown')).toBeTruthy();
     expect(card().getByText('I was wrong')).toBeTruthy();
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     await answer('menu');
     expect(await screen.findByText('Done: 1 of 2 understood · 1 with the word shown')).toBeTruthy();
 
@@ -795,7 +808,7 @@ describe('Show the word (Ruling 43)', () => {
 
   it('a wrong answer after it is a normal wrong, with what was typed', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap(SHOW);
     await check('train');
     expect(card().getByText('Not quite')).toBeTruthy();
@@ -808,7 +821,7 @@ describe('Show the word (Ruling 43)', () => {
 
   it("I don't know after it is wrong, as without it", async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap(SHOW);
     await tap(IDK);
     expect(card().getByText('Here it is')).toBeTruthy();
@@ -820,13 +833,13 @@ describe('Show the word (Ruling 43)', () => {
 
   it('"I was wrong" on a helped answer makes it wrong; "I was right" on a wrong one makes it helped, never right', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await tap(SHOW);
     await check('bill');
     await tap('I was wrong');
     expect(card().getByText('Not quite (your call)')).toBeTruthy();
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
 
     await tap(SHOW);
     await check('xyzzy');
@@ -851,10 +864,10 @@ describe('Show the word (Ruling 43)', () => {
 
   it('a second tap on Show the word does nothing more, and a tap landing on it as the card arrives is ignored', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await check('bill');
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     await act(async () => {
       jest.advanceTimersByTime(1);
     });
@@ -875,7 +888,7 @@ describe('Saved at the moment of reveal (final review M1)', () => {
 
   it("I don't know saves at once", async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap(IDK);
     await waitFor(() => expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 0, heard: null }]));
     expect((await getStates(db)).get(CONTA.id)).toEqual({ hear: { level: 0, due: expect.any(Number) } });
@@ -883,7 +896,7 @@ describe('Saved at the moment of reveal (final review M1)', () => {
 
   it('a kill (unmount) after Check keeps the miss', async () => {
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await check('train');
     expect(card().getByText('Not quite')).toBeTruthy();
     screen.unmount();
@@ -894,7 +907,7 @@ describe('Saved at the moment of reveal (final review M1)', () => {
   it('a flip updates the same row; the state is the flipped verdict graded from the state before the card', async () => {
     preState(CONTA.id, 2, 1); // due: a right answer advances to 3
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await check('the check');
     expect(rows()).toEqual([expect.objectContaining({ item_id: CONTA.id, correct: 0, heard: 'the check', helped: 0 })]);
     const at = rows()[0].at;
@@ -911,7 +924,7 @@ describe('Saved at the moment of reveal (final review M1)', () => {
 
     await tap('I was right');
     await tap('Next');
-    await screen.findByText('At the restaurant · card 2 of 2');
+    await screen.findByText('Shops and services · card 2 of 2');
     expect(rows()).toHaveLength(1);
     expect((await getStates(db)).get(CONTA.id)?.hear).toEqual({ level: 3, due: at + 7 * DAY_MS });
   });
@@ -919,7 +932,7 @@ describe('Saved at the moment of reveal (final review M1)', () => {
   it('a flip to helped (word shown) updates the row and keeps the level from before the card', async () => {
     preState(CONTA.id, 2, 1);
     await resumeWith([CONTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 1');
+    await screen.findByText('Shops and services · card 1 of 1');
     await tap(SHOW);
     await check('xyzzy');
     await tap('I was right');
@@ -930,11 +943,11 @@ describe('Saved at the moment of reveal (final review M1)', () => {
 
   it('resume skips a checked card', async () => {
     await resumeWith([CONTA.id, EMENTA.id]);
-    await screen.findByText('At the restaurant · card 1 of 2');
+    await screen.findByText('Shops and services · card 1 of 2');
     await check('bill');
     await testRouter.navigate('/activities');
-    await testRouter.navigate('/exercise/listen?topic=restaurant&resume=1');
-    expect(await screen.findByText('At the restaurant · card 2 of 2')).toBeTruthy();
+    await testRouter.navigate('/exercise/listen?topic=shops-services&resume=1');
+    expect(await screen.findByText('Shops and services · card 2 of 2')).toBeTruthy();
     expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, heard: 'bill' }]);
   });
 });
