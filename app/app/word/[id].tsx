@@ -28,6 +28,7 @@ const MAX_EXAMPLES = 5;
  * recorded mistakes (and, under Hearing it, "Last time: needed to see it written" when the latest
  * Listen answer was helped; under Saying it, "Last time: needed the prompt" when the latest Speak
  * answer was), Practise this word, and up to 5 example sentences. Opening it does not add the item to Mine.
+ * A frame (not practisable) has no Hear it, dots or Practise this word: just "Practised in sentences".
  */
 export default function WordEntry() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -74,9 +75,12 @@ export default function WordEntry() {
       {/* A frame is never spoken or practised on its own (its blank would be read out). */}
       {practisable(item) && <HearIt key={item.id} text={spokenPt(item)} />}
 
-      <Text style={[styles.muted, styles.heading]}>How well you know it</Text>
-      {record.kind === 'error' && <Text style={styles.error}>{record.message}</Text>}
-      {record.kind === 'ready' &&
+      {/* Nor does it have dots: it is never dealt, so it never gets a level. */}
+      {!practisable(item) && <Text style={[styles.muted, styles.heading]}>Practised in sentences</Text>}
+      {practisable(item) && <Text style={[styles.muted, styles.heading]}>How well you know it</Text>}
+      {practisable(item) && record.kind === 'error' && <Text style={styles.error}>{record.message}</Text>}
+      {practisable(item) &&
+        record.kind === 'ready' &&
         SKILL_ROWS.map(({ skill, label }) => {
           const state = record.states[skill];
           const note = wrongNote(skill, state?.lastWrong);

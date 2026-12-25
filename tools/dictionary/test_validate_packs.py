@@ -666,3 +666,16 @@ def test_real_packs_validate():
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert result.stdout.strip().endswith("0 errors"), result.stdout
+
+
+def test_blank_in_a_shown_sentence_or_line_is_a_shape_error(db):
+    # TOKEN drops "_", so a leftover blank would pass every other gate (even frame).
+    p = core(items=[frame(FRAME), word("o café"), verb("querer")])
+    for pt, teaches in (("Queria o ___ ___, se faz favor.", [FRAME]), ("Quero ___ agora.", ["querer"]),
+                        ("Queria um café_ se faz favor.", ["o café"])):
+        errors = validate({**p, "sentences": [sentence(pt, teaches=teaches)]}, db)
+        assert any(e.startswith("shape:") and "pack 'test'" in e and pt in e for e in errors), (pt, errors)
+    d = dialogue()
+    d["lines"][1]["pt"] = "Queria ___."
+    errors = validate(scenario(items=[word("o pão")], dialogues=[d]), db)
+    assert any(e.startswith("shape:") and "pack 'scene'" in e and "Queria ___." in e for e in errors), errors

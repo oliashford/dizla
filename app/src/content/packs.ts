@@ -142,6 +142,7 @@ function toDialogue(pack: Pack, d: PackDialogue): Dialogue {
     const who = l?.who;
     if (who !== 'A' && who !== 'B') throw new Error(`${where} line ${n + 1}: who must be "A" or "B", got ${JSON.stringify(who)}`);
     if (!text(l.pt) || !text(l.en)) throw new Error(`${where} line ${n + 1}: pt and en must be non-empty strings`);
+    if (l.pt.includes('_')) throw new Error(`${where} line ${n + 1}: "${l.pt}" contains a blank ("_"); a line is shown whole`);
     return { who, pt: l.pt, en: l.en };
   });
   return { id: d.id, topicId: pack.id, title: d.title, level: d.level as Level, nativeChecked: d.nativeChecked, lines };
@@ -164,7 +165,8 @@ export type Loaded = { topics: Topic[]; items: Item[]; sentences: Sentence[]; di
  *   one Item listing every topic, with distinct glosses appended up to 3; a different type or pos
  *   between packs is an authoring error. Two different pts mapping to one id throw.
  * - Sentences: `teaches` pts -> item ids (matched folded; an unknown pt throws). Id 's-' + slug(pt),
- *   unique across packs. Band from the token count; outside 3–15 throws.
+ *   unique across packs. Band from the token count; outside 3–15 throws. A "_" (a blank) throws:
+ *   sentences and dialogue lines are shown whole, and TOKEN would not count it.
  * - Dialogues: scenarios only, 2–10 lines, who A/B.
  */
 export function loadPacks(packs: Pack[]): Loaded {
@@ -205,9 +207,12 @@ export function loadPacks(packs: Pack[]): Loaded {
   const dialogues: Dialogue[] = [];
   const dialogueIds = new Map<string, string>();
   for (const pack of packs) {
+    if (pack.sentences !== undefined && !Array.isArray(pack.sentences)) throw new Error(`pack "${pack.id}": sentences must be a list`);
+    if (pack.dialogues !== undefined && !Array.isArray(pack.dialogues)) throw new Error(`pack "${pack.id}": dialogues must be a list`);
     for (const s of pack.sentences ?? []) {
       const where = `pack "${pack.id}" sentence "${s?.pt}"`;
       if (!text(s?.pt) || !text(s.en)) throw new Error(`${where}: pt and en must be non-empty strings`);
+      if (s.pt.includes('_')) throw new Error(`${where}: contains a blank ("_"); a sentence is shown whole`);
       if (!Array.isArray(s.teaches) || s.teaches.length === 0) throw new Error(`${where}: teaches must be a non-empty list of item pts`);
       const teaches = s.teaches.map((pt) => {
         const found = typeof pt === 'string' ? byKey.get(fold(pt)) : undefined;

@@ -2,7 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ITEMS, TOPICS } from '../../src/content/packs';
+import { ITEMS, TOPICS, practisable } from '../../src/content/packs';
 import { getMine, openLearner } from '../../src/db/learner';
 import { metCount, topicItems } from '../../src/learn/topics';
 import { dbErrorText } from '../../src/ui/errors';
@@ -14,7 +14,7 @@ const SECTIONS = [
   { group: 'scenario', title: 'Scenarios' },
 ] as const;
 
-/** Topics: the core path (by unit), then the scenarios; a tile per topic with how many of its words you've met. */
+/** Topics: the core path (by unit), then the scenarios; a tile per topic with how many of its dealt words (not frames) you've met. */
 export default function Topics() {
   const [data, setData] = useState<Data>({ kind: 'loading' });
 
@@ -48,7 +48,8 @@ export default function Topics() {
               <Text style={styles.heading}>{title}</Text>
               <View style={styles.tiles}>
                 {topics.map((t) => {
-                  const items = topicItems(ITEMS, t.id);
+                  // Frames are never dealt, so they never join Mine: counting them would keep a topic from finishing.
+                  const items = topicItems(ITEMS, t.id).filter(practisable);
                   const met = `${metCount(items, data.mine)} of ${items.length} met`;
                   const unit = t.order === undefined ? null : `Unit ${t.order}`;
                   return (

@@ -187,12 +187,19 @@ v2 packs (format in `validate_packs.py`'s docstring). Validate them against a re
 
 ```bash
 cd tools/dictionary
-.venv/bin/python validate_packs.py data/dictionary.db ../../app-content/scenarios/*.json   # ends "0 errors"
+.venv/bin/python validate_packs.py data/dictionary.db ../../app-content/core/*.json ../../app-content/scenarios/*.json   # ends "0 errors"
 ```
 
-A word's lemma (`pt` without its leading article) must be in the dictionary with
-the item's `pos`. Every phrase token not on `FUNCTION_WORDS` must be a lemma or
-form. `BRAZILIAN` lists Brazilian choices the dictionary can't reject (trem,
+Always include the core packs in the run: a scenario comes after every core
+pack, so its known-plus-one and teaches gates need their items (validating
+scenarios alone reports words the learner hasn't met and taught items that
+aren't found). `prune_pack.py` likewise needs every earlier unit as context.
+
+Items have a `kind` (chunk, frame, verb or word). A `word` item's lemma (`pt`
+without its leading article) must be in the dictionary with the item's `pos`
+(noun, adj or other); a `verb` item's `pt` must be a verb, and each of its
+`forms` a form of it. Every token of a chunk, frame, sentence or dialogue line
+not on `GRAMMAR_WORDS` must be a lemma or form. `BRAZILIAN` lists Brazilian choices the dictionary can't reject (trem,
 banheiro, café da manhã, carne moída…); estar/andar/ficar + a gerund (found by
 the db's `gerund` form tag: estou comendo, estou pondo) and a sentence-initial
 clitic (me chamo) are also reported. `WARN` words (você) are printed as
@@ -204,7 +211,7 @@ gates; see `validate_packs.py`'s docstring. To filter candidate sentences
 written for a pack, drop the failing ones and count rejections per gate:
 
 ```bash
-.venv/bin/python prune_pack.py data/dictionary.db candidates.json out.json [earlier-unit.json...]
+.venv/bin/python prune_pack.py data/dictionary.db candidates.json out.json [earlier-unit.json...]   # every earlier unit
 # prints "kept K of N", one "<gate>: <count>" line per gate, then warnings
 ```
 

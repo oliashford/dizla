@@ -417,9 +417,15 @@ describe('Practise this word', () => {
     expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
   });
 
-  it("a frame's word page has no Practise this word and no Hear it (Review Focus 2)", async () => {
+  it("a frame's word page has no Practise this word, no Hear it and no dots (Review Focus 2)", async () => {
     await renderRouter(routes, { initialUrl: `/word/${FRAME_ID}` });
-    expect(await screen.findByText('How well you know it')).toBeTruthy();
+    expect(await screen.findByText('Practised in sentences')).toBeTruthy();
+    // Let the learner record load (it would bring the dots), then check they never came.
+    await waitFor(() => expect(openLearner).toHaveBeenCalled());
+    await tick();
+    expect(screen.queryByText('How well you know it')).toBeNull();
+    for (const row of ['Hearing it', 'Saying it', 'Understanding it']) expect(screen.queryByText(row)).toBeNull();
+    expect(screen.queryByText('○○○○')).toBeNull();
     expect(screen.queryByText('Practise this word')).toBeNull();
     // Its example sentences each have a ▶︎; the frame itself has none.
     const shown = sentencesFor(FRAME_ID).slice(0, 5).length;

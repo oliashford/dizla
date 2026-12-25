@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'exp
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ITEMS, TOPICS } from '../../src/content/packs';
+import { ITEMS, TOPICS, practisable } from '../../src/content/packs';
 import { getMine, openLearner } from '../../src/db/learner';
 import { ACTIVITIES } from '../../src/learn/activities';
 import { displayEn, displayPt } from '../../src/learn/display';
@@ -16,6 +16,7 @@ type Data = { kind: 'loading' } | { kind: 'ready'; mine: Set<string> } | { kind:
 
 /**
  * A topic: its Listen / Speak / Vocab chips, then every one of its words, the met ones marked ✓.
+ * Frames are listed but never dealt, so they take no ✓ and don't count in "N of M met".
  * It is the topic's reference list: opening a word shows its entry but does not add it to Mine.
  * Opening the page makes this the current topic (shared with Activities).
  */
@@ -64,6 +65,7 @@ export default function TopicPage() {
   }
 
   const items = topicItems(ITEMS, topic.id);
+  const dealt = items.filter(practisable);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -82,15 +84,16 @@ export default function TopicPage() {
       {data.kind === 'error' && <Text style={styles.error}>{data.message}</Text>}
       {data.kind === 'ready' && (
         <>
-          <Text style={[styles.muted, styles.heading]}>{`Words · ${metCount(items, data.mine)} of ${items.length} met`}</Text>
+          <Text style={[styles.muted, styles.heading]}>{`Words · ${metCount(dealt, data.mine)} of ${dealt.length} met`}</Text>
           {items.map((item) => {
-            const met = data.mine.has(item.id);
+            const dealtItem = practisable(item);
+            const met = dealtItem && data.mine.has(item.id);
             const pt = displayPt(item);
             return (
               <Pressable
                 key={item.id}
                 accessibilityRole="button"
-                accessibilityLabel={`${pt}, ${met ? 'met' : 'not met yet'}`}
+                accessibilityLabel={`${pt}, ${dealtItem ? (met ? 'met' : 'not met yet') : 'practised in sentences'}`}
                 onPress={() => router.navigate({ pathname: '/word/[id]', params: { id: item.id } })}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >

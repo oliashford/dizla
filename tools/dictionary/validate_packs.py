@@ -22,10 +22,12 @@ Gates checked here:
 - shape: pack keys (group core|scenario; order a unique integer >= 1 on core
   packs only; level A1|A2; unique ids across the run); each item has
   non-empty, trimmed pt and en, kind chunk|frame|verb|word, no duplicate pt
-  (item id = "<pack id>:<pt>"); pos only on words (noun|adj|other); forms only
-  on verbs; a frame has "___" exactly once; sentences have a non-empty
-  teaches list; dialogues only in scenarios, 2-10 lines, who A|B,
-  nativeChecked a boolean.
+  within the pack (the app's item id is a global slug of the folded pt, so the
+  same pt in two packs is one item; that cross-pack id check is not done here);
+  pos only on words (noun|adj|other); forms only on verbs; a frame has "___"
+  exactly once; sentences have a non-empty teaches list; sentences and
+  dialogue lines have no "_" (see check_sentence); dialogues only in
+  scenarios, 2-10 lines, who A|B, nativeChecked a boolean.
 - dictionary: words: the lemma is pt with a leading article (o/a/os/as/um/uma)
   stripped. It must exist in the dictionary with the item's pos.
   Nouns (Ruling 11): the WRITTEN article is the gender source (o/os/um -> m,
@@ -391,12 +393,18 @@ def check_sentence(pt: str, pack: dict, db: sqlite3.Connection, context: Sequenc
                    lexicon: set[str] | None = None) -> list[tuple[str, str]]:
     """(gate, message) pairs for one sentence or dialogue line.
 
-    Checks the dictionary, brazilian, band (unless band=False: dialogue lines),
-    and known gates, and with teaches (a sentence's teaches list) the teaches
-    and frame gates. context is the other packs in the run. lexicon is
+    Checks shape (no "_": the app shows sentences and lines whole, and TOKEN
+    drops "_", so no other gate would see a leftover blank), the dictionary,
+    brazilian, band (unless band=False: dialogue lines), and known gates, and
+    with teaches (a sentence's teaches list) the teaches and frame gates.
+    context is the other packs in the run. lexicon is
     known_lexicon(pack, db, context), passed in to save rebuilding it per sentence.
     """
-    found = _language(pt, db)
+    found = []
+    if "_" in pt:
+        found.append(("shape", f"'{pt}': contains '_' (a blank); pack {pack.get('id')!r} shows"
+                               " sentences and dialogue lines whole, so they can't have blanks"))
+    found += _language(pt, db)
     toks = tokens(pt)
     if band and not SHORT[0] <= len(toks) <= LONG[1]:
         found.append(("band", f"'{pt}': {len(toks)} words; a sentence is short ({SHORT[0]}-{SHORT[1]})"
@@ -559,7 +567,7 @@ def _check_items(items: list, db: sqlite3.Connection) -> list[str]:
             continue
         where = f"item {n} '{pt}'"
         if pt in seen:
-            errors.append(f"shape: {where}: duplicate pt (item ids are '<pack id>:<pt>')")
+            errors.append(f"shape: {where}: duplicate pt in this pack (the app keys items on a slug of the folded pt)")
         seen.add(pt)
         if not _text(item.get("en")):
             errors.append(f"shape: {where}: empty or untrimmed 'en'")

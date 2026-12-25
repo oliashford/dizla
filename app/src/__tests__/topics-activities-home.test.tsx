@@ -12,7 +12,7 @@ import Vocab from '../../app/exercise/vocab';
 import Listen from '../../app/exercise/listen';
 import Speak from '../../app/exercise/speak';
 import Backup from '../../app/backup';
-import { ITEMS, TOPICS, loadPacks } from '../content/packs';
+import { ITEMS, TOPICS, loadPacks, practisable } from '../content/packs';
 import { discardBackup, exportLearner, pickBackup, restoreBackup, RestoreError, shareSafetyCopy } from '../data/backup';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
 import { getKv, getMine, initLearner, KV_CURRENT_TOPIC, KV_ROUND, markMet, openLearner, saveGrade, setKv } from '../db/learner';
@@ -65,8 +65,22 @@ const routes = {
 };
 
 const inTopic = (id: string) => ITEMS.filter((i) => i.topicIds.includes(id));
+/** A topic's items that can be dealt (not frames): the M of "N of M met". */
+const dealtIn = (id: string) => inTopic(id).filter(practisable);
 const SHOPS = inTopic('shops-services');
+const SHOPS_DEALT = dealtIn('shops-services');
+const SHOPS_FRAMES = SHOPS.filter((i) => !practisable(i));
 const NEIGHBOURS = inTopic('neighbours');
+
+/** Every dealt shops-services item in Mine, and neither of its skills due for days. */
+async function allShopsPractised() {
+  const later = Date.now() + 5 * 24 * 60 * 60 * 1000;
+  for (const item of SHOPS_DEALT) {
+    await markMet(db, item.id, 1);
+    await saveGrade(db, item.id, 'understand', { level: 2, due: later }, { at: 1, correct: true });
+    await saveGrade(db, item.id, 'say', { level: 2, due: later }, { at: 1, correct: true });
+  }
+}
 
 let db: ReturnType<typeof nodeDb>;
 
@@ -83,13 +97,21 @@ describe('Topics', () => {
     await markMet(db, SHOPS[3].id, 1);
     await markMet(db, 'not-a-pack-item', 1); // never counted
     await renderRouter(routes, { initialUrl: '/topics' });
-    const tile = await screen.findByLabelText(`Shops and services, 2 of ${SHOPS.length} met`);
+    const tile = await screen.findByLabelText(`Shops and services, 2 of ${SHOPS_DEALT.length} met`);
     expect(tile).toBeTruthy();
-    expect(screen.getByText(`2 of ${SHOPS.length} met`)).toBeTruthy();
+    expect(screen.getByText(`2 of ${SHOPS_DEALT.length} met`)).toBeTruthy();
     for (const t of TOPICS.filter((x) => x.id !== 'shops-services')) {
       const unit = t.group === 'core' ? `Unit ${t.order}, ` : '';
-      expect(screen.getByLabelText(`${unit}${t.name}, 0 of ${inTopic(t.id).length} met`)).toBeTruthy();
+      expect(screen.getByLabelText(`${unit}${t.name}, 0 of ${dealtIn(t.id).length} met`)).toBeTruthy();
     }
+  });
+
+  it('counts only items that can be dealt, so a fully practised topic reads "M of M met"', async () => {
+    expect(SHOPS_FRAMES.length).toBeGreaterThan(0); // frames are never dealt, so they must not count
+    await allShopsPractised();
+    await renderRouter(routes, { initialUrl: '/topics' });
+    const m = SHOPS_DEALT.length;
+    expect(await screen.findByLabelText(`Shops and services, ${m} of ${m} met`)).toBeTruthy();
   });
 
   it('opening a tile opens the topic page and makes it the current topic', async () => {
@@ -162,6 +184,23 @@ describe('Topic page', () => {
     expect(screen.getAllByLabelText('met')).toHaveLength(2);
     expect(screen.getByLabelText(`${displayPt(NEIGHBOURS[1])}, met`)).toBeTruthy();
     expect(screen.getByLabelText(`${displayPt(NEIGHBOURS[0])}, not met yet`)).toBeTruthy();
+  });
+
+  it('lists frames without counting them or giving them a met slot, agreeing with "Nothing to practise"', async () => {
+    await allShopsPractised();
+    await renderRouter(routes, { initialUrl: '/topics/shops-services' });
+    const m = SHOPS_DEALT.length;
+    expect(await screen.findByText(`Words · ${m} of ${m} met`)).toBeTruthy();
+    expect(screen.getAllByLabelText('met')).toHaveLength(m);
+    for (const f of SHOPS_FRAMES) {
+      expect(screen.getByLabelText(`${displayPt(f)}, practised in sentences`)).toBeTruthy();
+    }
+    await act(async () => fireEvent.press(screen.getByText('Vocab')));
+    expect(
+      await screen.findByText(
+        'Nothing to practise in Shops and services right now: you have met every word here, and none is due for review yet.',
+      ),
+    ).toBeTruthy();
   });
 
   it('opening a word shows its entry and does not add it to Mine', async () => {

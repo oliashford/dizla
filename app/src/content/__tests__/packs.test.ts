@@ -199,6 +199,26 @@ describe('sentences', () => {
     expect(band('Um dois três quatro cinco seis sete oito nove dez onze doze treze catorze quinze.')).toBe('long'); // 15
   });
 
+  it('a blank ("_") in a sentence or dialogue line throws, naming pack and text', () => {
+    const load = (pt: string) => () => loadPacks([pack('s', items, { sentences: [{ pt, en: 'x', teaches: ['o café'] }] })]);
+    expect(load('Queria o ___ ___, se faz favor.')).toThrow(/pack "s".*sentence "Queria o ___ ___, se faz favor\.".*blank/);
+    expect(load('Queria um café_ se faz favor.')).toThrow(/pack "s".*sentence "Queria um café_ se faz favor\.".*blank/);
+    const lines = [
+      { who: 'A', pt: 'Bom dia!', en: 'Good morning!' },
+      { who: 'B', pt: 'Queria ___.', en: "I'd like ___." },
+    ];
+    const dlg = { id: 'd1', title: 'T', level: 'A1', nativeChecked: false, lines };
+    expect(() => loadPacks([pack('s', [], { dialogues: [dlg] })])).toThrow(/pack "s" dialogue "d1" line 2.*"Queria ___\.".*blank/);
+  });
+
+  it('sentences and dialogues must be lists, naming the pack', () => {
+    const bad = (more: object) => () => loadPacks([pack('s', items, more as Partial<Pack>)]);
+    expect(bad({ sentences: 'Queria um café.' })).toThrow('pack "s": sentences must be a list');
+    expect(bad({ sentences: {} })).toThrow('pack "s": sentences must be a list');
+    expect(bad({ dialogues: 7 })).toThrow('pack "s": dialogues must be a list');
+    expect(bad({ dialogues: {} })).toThrow('pack "s": dialogues must be a list');
+  });
+
   it('a sentence outside 3–15 tokens throws, naming pack and sentence', () => {
     const load = (pt: string) => () => loadPacks([pack('s', items, { sentences: [{ pt, en: 'x', teaches: ['o café'] }] })]);
     expect(load('O café.')).toThrow(/pack "s".*sentence "O café\.".*2 words/);

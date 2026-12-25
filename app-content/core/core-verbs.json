@@ -73,7 +73,7 @@
     {"pt": "Queres vir comigo?", "en": "Do you want to come with me?", "teaches": ["querer", "vir"]},
     {"pt": "Não quero, obrigado.", "en": "I don't want any, thanks.", "teaches": ["querer", "obrigado"]},
     {"pt": "Ele quer saber se pode vir mais tarde.", "en": "He wants to know if he can come later.", "teaches": ["querer", "saber", "poder", "vir"]},
-    {"pt": "O que é que o senhor quer?", "en": "What do you want, sir?", "teaches": ["querer"]},
+    {"pt": "O que é que o senhor quer?", "en": "What would you like, sir?", "teaches": ["querer"]},
     {"pt": "Há um problema.", "en": "There's a problem.", "teaches": ["haver"]},
     {"pt": "Não há problema.", "en": "No problem.", "teaches": ["haver", "não"]},
     {"pt": "Não há tempo.", "en": "There's no time.", "teaches": ["haver"]},
