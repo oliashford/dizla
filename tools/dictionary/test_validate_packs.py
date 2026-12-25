@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from build import build
-from validate_packs import (FUNCTION_WORDS, GATES, GRAMMAR_WORDS, check_sentence, known_lexicon,
-                            tokens, validate, warnings)
+from validate_packs import (FUNCTION_WORDS, GATES, GRAMMAR_WORDS, check_sentence, frame_matches,
+                            known_lexicon, tokens, validate, warnings)
 
 HERE = Path(__file__).parent
 FIXTURES = HERE / "fixtures"
@@ -21,7 +21,7 @@ def db(tmp_path_factory):
     # sample.jsonl (shared with test_build, whose counts depend on it) plus
     # packs_extra.jsonl (real kaikki lines only these tests need: ementa, baliza,
     # dia, lindo, estar, pôr, comer, mesa, você, ter, querer, café, custar, euro,
-    # favor, fazer, mal, obrigado).
+    # favor, fazer, mal, obrigado, bom, tar).
     tmp = tmp_path_factory.mktemp("packs")
     jsonl = tmp / "fixture.jsonl"
     jsonl.write_text(
@@ -557,6 +557,52 @@ def test_teaches_higher_order_rejected(db):
     other = scenario(id="other", items=[word("a mesa")])
     s = scenario(items=[word("o euro")], sentences=[sentence("Tenho uma mesa.", teaches=["a mesa"])])
     assert has(validate(s, db, [other, u2()]), "teaches", "'a mesa'")
+
+
+def test_frame_needs_a_whole_sentence(db):
+    # Review I1: the frame must be a whole sentence of the pt, not a run of words inside one.
+    for frame_pt, pt in (("Tem ___?", "Ele não tem carro."),
+                         ("Onde fica ___?", "Não sei onde fica a casa."),
+                         ("Queria ___, se faz favor.", "Queria ir. Se faz favor, espere."),  # spans two sentences
+                         ("É ___.", "Pão e manteiga, se faz favor.")):  # é is not e
+        assert not frame_matches(frame_pt, pt), (frame_pt, pt)
+    assert frame_matches("Tem ___?", "Tem pão?")
+    assert frame_matches("Onde fica ___?", "Desculpe. Onde fica a casa?")
+    assert frame_matches("É ___.", "Bom dia! É o pão.")
+    assert frame_matches("Queria ___, se faz favor.", "Bom dia. Queria o café, se faz favor.")
+    # A frame of two sentences matches two consecutive sentences.
+    assert frame_matches("Desculpe. Queria ___.", "Bom dia. Desculpe. Queria o pão.")
+    assert not frame_matches("Desculpe. Queria ___.", "Desculpe, queria o pão.")
+
+
+def test_ellipsis_ends_a_sentence(db):
+    # Ruling P10: … splits sentences, for the clitic check and frames.
+    p = core(items=[word("o pão")])
+    assert "brazilian" in gates(check_sentence("Bem… Me chamo Ana.", p, db, []))
+    assert frame_matches("Tem ___?", "Bem… Tem pão?")
+
+
+def test_only_inflections_are_known(db):
+    # Review I2 / Ruling P9: comparative, superlative, alternative, diminutive... forms are other words.
+    mal = known_lexicon(core(items=[word("mal", pos="other")]), db, [])
+    assert "mal" in mal and "mar" not in mal and "pior" not in mal
+    bom = known_lexicon(core(items=[word("bom", pos="adj")]), db, [])
+    assert {"boa", "bons", "boas"} <= bom
+    assert not {"melhor", "ótimo", "boníssimo", "bonzinho", "bonzão", "bô"} & bom, bom & {"melhor", "ótimo"}
+    # estar's colloquial table (tar, tá, teja: forms of the clipping "tar") is not estar's.
+    estar = known_lexicon(core(items=[verb("estar")]), db, [])
+    assert {"estou", "está", "estive", "esteja"} <= estar
+    assert not {"tar", "tá", "teja"} & estar, {"tar", "tá", "teja"} & estar
+    # A sentence using one of them has it as a new word.
+    p = core(items=[word("mal", pos="other"), word("o pão")],
+             sentences=[sentence("Mal, mar e um euro.", teaches=["mal"])])
+    assert has(validate(p, db), "known", "mar")
+
+
+def test_ordinary_inflections_still_known(db):
+    lexicon = known_lexicon(core(items=[verb("ter"), word("a mesa")]), db, [])
+    assert {"tínhamos", "tenho", "tem", "mesas"} <= lexicon
+    assert "meza" not in lexicon  # alternative, obsolete
 
 
 FRAME = "Queria ___, se faz favor."

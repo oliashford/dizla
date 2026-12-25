@@ -50,12 +50,14 @@ Gates checked here:
 - known (known-plus-one): a sentence or dialogue line has at most one
   distinct token the learner hasn't met (see known_lexicon): the items of
   this pack and of core packs it comes after (a scenario comes after every
-  core pack), every form of those verbs and words, and GRAMMAR_WORDS.
+  core pack), every inflection of those verbs and words (not comparatives,
+  alternatives... see NON_INFLECTION_TAGS), and GRAMMAR_WORDS.
   Numerals are known.
 - teaches: each pt a sentence teaches is, exactly as written, an item of
   this pack or of a core pack it comes after.
-- frame: a taught frame matches the sentence; its ___ stands for one or more
-  words, ignoring case, accents and punctuation.
+- frame: a taught frame is a whole sentence of the sentence's pt (or a run
+  of whole sentences); its ___ stands for one or more words, ignoring case
+  and punctuation but not accents (é is not e).
 Warnings (never errors): WARN words, and an item taught by fewer than
 MIN_SENTENCES sentences (this pack's, or a later pack's in the run).
 """
@@ -68,7 +70,6 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # also under python -I
 from brazilian import BRAZILIAN  # noqa: E402  (shared with build.py)
-from build import fold  # noqa: E402  ('Pão' -> 'pao', as the db's search_pt)
 
 ARTICLE_GENDER = {"o": "m", "os": "m", "um": "m", "a": "f", "as": "f", "uma": "f"}
 GATES = ("shape", "dictionary", "brazilian", "band", "known", "teaches", "frame")
@@ -138,7 +139,21 @@ CLITIC_START = {"me", "te", "lhe", "lhes", "vos"}
 # A word token: letters or digits, hyphen-joined parts kept whole (chamo-me,
 # guarda-redes). Underscores are not word characters, so a frame's ___ drops out.
 TOKEN = re.compile(r"[^\W_]+(?:-[^\W_]+)*")
-SENTENCE_END = re.compile(r"[.!?]+")
+SENTENCE_END = re.compile(r"[.!?…]+")  # Ruling P10: … ends a sentence too
+
+# Form tags (as stored in dictionary.db, from kaikki) that mark a form row as
+# another word or spelling rather than an inflection of its lemma (Ruling P9):
+# mal -> mar (alternative), pior (comparative); bom -> melhor, ótimo
+# (comparative, superlative), bonzinho (diminutive). Inflection tags (plural,
+# feminine, person, tense, short-form/long-form participles...) are kept.
+NON_INFLECTION_TAGS = {
+    "alternative", "diminutive", "augmentative", "superlative", "comparative",
+    "obsolete", "archaic", "dated", "colloquial", "nonstandard", "informal", "slang",
+    "vernacular", "dialectal", "regional", "abbreviation", "initialism", "acronym",
+    "clipping", "apocopic", "syncope", "misspelling", "pronunciation-spelling",
+    "hypercorrect", "proscribed", "demonym", "standard", "Internet", "Brazil",
+    "Caipira", "pre-AO90", "error-unknown-tag",
+}
 
 
 def tokens(pt: str) -> list[str]:
@@ -263,20 +278,35 @@ def _usable(pack: dict, context: Sequence[dict]) -> list[dict]:
 
 
 def _lemma_forms(db: sqlite3.Connection, lemma: str, pos: str) -> set[str]:
+    """Lowercased inflections of lemma with pos (Ruling P9).
+
+    A form row counts only if none of its tags is in NON_INFLECTION_TAGS.
+    kaikki also files a whole colloquial conjugation under some verbs with
+    ordinary tags (estar: tar, tá, teja, the table of its clipping "tar"), so
+    the forms of any lemma that is itself an excluded form of this one (tar)
+    are dropped too.
+    """
     rows = db.execute(
-        "SELECT form.form FROM form JOIN lemma ON lemma.id = form.lemma_id"
+        "SELECT form.form, form.tags FROM form JOIN lemma ON lemma.id = form.lemma_id"
         " WHERE lemma.word = ? AND lemma.pos = ?",
         (lemma, pos),
     ).fetchall()
-    return {f.lower() for (f,) in rows}
+    inflections, others = set(), set()
+    for form, tags in rows:
+        (others if NON_INFLECTION_TAGS.intersection(json.loads(tags)) else inflections).add(form)
+    for other in others - {lemma}:
+        inflections -= {f for (f,) in db.execute(
+            "SELECT form.form FROM form JOIN lemma ON lemma.id = form.lemma_id"
+            " WHERE lemma.word = ? AND lemma.pos = ?", (other, pos))}
+    return {f.lower() for f in inflections - others}
 
 
 def known_lexicon(pack: dict, db: sqlite3.Connection, context: Sequence[dict]) -> set[str]:
     """Lowercased lemmas and word forms the learner has met by this pack.
 
     GRAMMAR_WORDS; every token of a chunk or frame; each verb or word lemma
-    (a noun without its article) and every form the db lists for it (with the
-    item's pos); a verb's own forms. From this pack and the core packs it
+    (a noun without its article) and its inflections in the db (with the
+    item's pos; see _lemma_forms); a verb's own forms. From this pack and the core packs it
     comes after (context is the other packs in the run). Numerals are known
     too, but are checked in _known, not listed here.
     """
@@ -307,16 +337,24 @@ def _known(token: str, lexicon: set[str]) -> bool:
     return one(token) or ("-" in token and all(one(part) for part in token.split("-")))
 
 
-def _folded(text: str) -> str:
-    """Folded word tokens joined by single spaces: 'Queria um Café!' -> 'queria um cafe'."""
-    return " ".join(tokens(fold(text)))
+def _sentences(text: str) -> list[str]:
+    """Each sentence of text (split on . ! ? …) as its lowercased word tokens joined by spaces."""
+    return [joined for part in SENTENCE_END.split(text) if (joined := " ".join(tokens(part)))]
 
 
 def frame_matches(frame: str, pt: str) -> bool:
-    """Whether pt contains frame, its ___ standing for one or more words (case, accents, punctuation ignored)."""
+    """Whether some run of whole sentences of pt is the frame, its ___ standing for one or more words.
+
+    Case and punctuation are ignored; accents are not (é is not e). A frame of
+    k sentences must match k consecutive sentences of pt.
+    """
     before, _, after = frame.partition(BLANK)
-    body = " ".join(x for x in (re.escape(_folded(before)), ".+", re.escape(_folded(after))) if x)
-    return re.search(rf"(?:^| ){body}(?: |$)", _folded(pt)) is not None
+    # Mark the blank with a word, so splitting the frame keeps it in place.
+    marked = _sentences(f"{before} zzblankzz {after}")
+    pattern = re.compile(" ".join(re.escape(s) for s in marked).replace("zzblankzz", ".+"))
+    found = _sentences(pt)
+    return any(pattern.fullmatch(" ".join(found[i:i + len(marked)]))
+               for i in range(len(found) - len(marked) + 1))
 
 
 def _teaches(teaches: Sequence[object], pt: str, pack: dict, context: Sequence[dict]) -> list[tuple[str, str]]:
