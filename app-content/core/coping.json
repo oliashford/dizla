@@ -48,8 +48,6 @@
     {"pt": "Com licença, bom dia.", "en": "Excuse me, good morning.", "teaches": ["com licença", "bom dia"]},
     {"pt": "Com licença, desculpe!", "en": "Excuse me, sorry!", "teaches": ["com licença", "desculpe"]},
     {"pt": "Com licença, obrigada.", "en": "Excuse me, thank you.", "teaches": ["com licença", "obrigada"]},
-    {"pt": "Olá, com licença. Bom dia!", "en": "Hello, excuse me. Good morning!", "teaches": ["olá", "com licença", "bom dia"]},
-    {"pt": "Com licença, boa tarde. Desculpe, não percebi, pode repetir?", "en": "Excuse me, good afternoon. Sorry, I didn't understand, can you say that again?", "teaches": ["com licença", "boa tarde", "desculpe", "não percebi", "pode repetir?"]},
     {"pt": "Como se diz isto?", "en": "How do you say this?", "teaches": ["Como se diz ___?"]},
     {"pt": "Como se diz bom dia em inglês?", "en": "How do you say 'bom dia' in English?", "teaches": ["Como se diz ___?", "bom dia"]},
     {"pt": "Olá, bom dia. Desculpe, não percebi. Pode repetir, se faz favor?", "en": "Hello, good morning. Sorry, I didn't understand. Can you say that again, please?", "teaches": ["olá", "bom dia", "desculpe", "não percebi", "pode repetir?", "se faz favor"]},
