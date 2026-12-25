@@ -2,7 +2,7 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ITEMS, practisable, TOPICS } from '../../src/content/packs';
+import { ITEMS, practisable, sentencesFor, TOPICS } from '../../src/content/packs';
 import { getStates, lastAttempt, openLearner } from '../../src/db/learner';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { topicsLine } from '../../src/learn/library';
@@ -21,11 +21,13 @@ type EntryRecord =
   | { kind: 'ready'; states: ItemStates; hearHelped: boolean; sayHelped: boolean }
   | { kind: 'error'; message: string };
 
+const MAX_EXAMPLES = 5;
+
 /**
  * Word entry: the Portuguese, its English, its topics, ▶︎ Hear it, the dots per skill with the
  * recorded mistakes (and, under Hearing it, "Last time: needed to see it written" when the latest
  * Listen answer was helped; under Saying it, "Last time: needed the prompt" when the latest Speak
- * answer was), and Practise this word. Opening it does not add the item to Mine.
+ * answer was), Practise this word, and up to 5 example sentences. Opening it does not add the item to Mine.
  */
 export default function WordEntry() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -60,6 +62,8 @@ export default function WordEntry() {
       </View>
     );
   }
+
+  const examples = sentencesFor(item.id).slice(0, MAX_EXAMPLES);
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -98,6 +102,17 @@ export default function WordEntry() {
           <Text style={styles.actText}>Practise this word</Text>
         </Pressable>
       )}
+
+      {examples.length > 0 && <Text style={[styles.muted, styles.heading]}>Examples</Text>}
+      {examples.map((s) => (
+        <View key={s.id} style={styles.example}>
+          <Text style={styles.examplePt} accessibilityLanguage="pt-PT">
+            {s.pt}
+          </Text>
+          <Text style={styles.muted}>{s.en}</Text>
+          <HearIt text={s.pt} />
+        </View>
+      ))}
     </ScrollView>
   );
 }
@@ -113,6 +128,8 @@ const styles = StyleSheet.create({
   rowLabel: { fontSize: 15, color: '#111' },
   rowRight: { alignItems: 'flex-end', flexShrink: 1, marginLeft: 12 },
   note: { color: '#777', fontSize: 13, marginTop: 2 },
+  example: { paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#eee' },
+  examplePt: { fontSize: 15, color: '#111', marginBottom: 2 },
   act: { borderWidth: 1, borderColor: '#ddd', borderRadius: 12, padding: 12, marginTop: 18 },
   pressed: { backgroundColor: '#f3faf6' },
   actText: { fontSize: 16 },

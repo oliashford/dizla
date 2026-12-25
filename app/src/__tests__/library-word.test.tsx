@@ -7,7 +7,7 @@ import Topics from '../../app/topics/index';
 import Library from '../../app/library/index';
 import Word from '../../app/word/[id]';
 import Vocab from '../../app/exercise/vocab';
-import { ITEMS } from '../content/packs';
+import { ITEMS, SENTENCES, type Sentence } from '../content/packs';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
 import { getMine, initLearner, markMet, openLearner, saveGrade } from '../db/learner';
 import VoiceLab from '../../modules/voice-lab/src/VoiceLabModule';
@@ -236,5 +236,46 @@ describe('Word entry', () => {
     await testRouter.navigate('/word/a-ementa');
     await act(async () => fireEvent.press(await screen.findByLabelText('Home')));
     expect(screen).toHavePathname('/');
+  });
+});
+
+describe('Word entry examples', () => {
+  /** Sentences ship in Task 5: some are put into the shipped list here, and taken out again. */
+  const example = (n: number, teaches: string): Sentence => ({
+    id: `s-example-${n}`,
+    pt: `Frase número ${n} aqui.`,
+    en: `Sentence number ${n} here.`,
+    teaches: [teaches],
+    topicId: 'shops-services',
+    band: 'short',
+  });
+  const shipped = [...SENTENCES];
+  afterEach(() => SENTENCES.splice(0, SENTENCES.length, ...shipped));
+
+  it('word page lists up to 5 example sentences with pt, en and a ▶︎ each', async () => {
+    SENTENCES.push(example(0, PEDIR.id), ...[1, 2, 3, 4, 5, 6].map((n) => example(n, EMENTA.id)));
+    (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValueOnce([
+      { id: 'pt-voice', name: 'pt-voice', language: 'pt-PT', quality: 400, networkRequired: false, notInstalled: false },
+    ]);
+    await renderRouter(routes, { initialUrl: '/word/a-ementa' });
+    expect(await screen.findByText('Examples')).toBeTruthy();
+    // This word's sentences only, the first five, in order.
+    expect(screen.getAllByText(/^Frase número/).map((n) => n.props.children)).toEqual([1, 2, 3, 4, 5].map((n) => `Frase número ${n} aqui.`));
+    expect(screen.getAllByText(/^Sentence number/).map((n) => n.props.children)).toEqual([1, 2, 3, 4, 5].map((n) => `Sentence number ${n} here.`));
+    expect(screen.getByText('Frase número 1 aqui.').props.accessibilityLanguage).toBe('pt-PT');
+    // The word's own ▶︎, then one per sentence.
+    const buttons = screen.getAllByLabelText('Hear it');
+    expect(buttons).toHaveLength(6);
+    await act(async () => fireEvent.press(buttons[2]));
+    await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalled());
+    expect(VoiceLab.speakSsml).toHaveBeenCalledWith(expect.any(String), '<speak>Frase número 2 aqui.</speak>', 'pt-voice', 1.0);
+    await act(async () => void (await VoiceLab.stop()));
+  });
+
+  it('word page with no sentences shows no Examples heading', async () => {
+    SENTENCES.push(example(0, PEDIR.id));
+    await renderRouter(routes, { initialUrl: '/word/a-ementa' });
+    await screen.findByText('Hearing it');
+    expect(screen.queryByText('Examples')).toBeNull();
   });
 });

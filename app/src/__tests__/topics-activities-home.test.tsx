@@ -1,5 +1,5 @@
 import { Alert } from 'react-native';
-import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 
 import RootLayout from '../../app/_layout';
 import Home from '../../app/index';
@@ -12,7 +12,7 @@ import Vocab from '../../app/exercise/vocab';
 import Listen from '../../app/exercise/listen';
 import Speak from '../../app/exercise/speak';
 import Backup from '../../app/backup';
-import { ITEMS, TOPICS } from '../content/packs';
+import { ITEMS, TOPICS, loadPacks } from '../content/packs';
 import { discardBackup, exportLearner, pickBackup, restoreBackup, RestoreError, shareSafetyCopy } from '../data/backup';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
 import { getKv, getMine, initLearner, KV_CURRENT_TOPIC, KV_ROUND, markMet, openLearner, saveGrade, setKv } from '../db/learner';
@@ -97,6 +97,55 @@ describe('Topics', () => {
     expect(screen).toHavePathname('/topics/neighbours');
     await screen.findByText(/^Words · /); // loaded, so the current topic is saved
     expect(await getKv(db, KV_CURRENT_TOPIC)).toBe('neighbours');
+  });
+});
+
+describe('Topics sections', () => {
+  /** Core units ship in Task 5: two are put into the shipped topics here (given out of order; the loader sorts them). */
+  const CORE = loadPacks([
+    { id: 'getting-about', name: 'Getting about', group: 'core', order: 2, level: 'A1', items: [] },
+    { id: 'coping', name: 'Coping and politeness', group: 'core', order: 1, level: 'A1', items: [] },
+  ]).topics;
+  const shipped = [...TOPICS];
+  afterEach(() => TOPICS.splice(0, TOPICS.length, ...shipped));
+
+  const HEADINGS_AND_NAMES = /^(Core path|Scenarios|Coping and politeness|Getting about|Shops and services|Neighbours and social)$/;
+  const inScreenOrder = () => screen.getAllByText(HEADINGS_AND_NAMES).map((n) => n.props.children);
+
+  it('Topics shows a "Core path" section in order, then "Scenarios"', async () => {
+    TOPICS.unshift(...CORE);
+    await renderRouter(routes, { initialUrl: '/topics' });
+    await screen.findByText('Core path');
+    expect(inScreenOrder()).toEqual([
+      'Core path',
+      'Coping and politeness',
+      'Getting about',
+      'Scenarios',
+      'Shops and services',
+      'Neighbours and social',
+    ]);
+  });
+
+  it('a core topic row shows "Unit N"', async () => {
+    TOPICS.unshift(...CORE);
+    await renderRouter(routes, { initialUrl: '/topics' });
+    expect(within(await screen.findByLabelText('Unit 1, Coping and politeness, 0 of 0 met')).getByText('Unit 1')).toBeTruthy();
+    expect(within(screen.getByLabelText('Unit 2, Getting about, 0 of 0 met')).getByText('Unit 2')).toBeTruthy();
+    // Scenarios have no unit number.
+    expect(screen.getAllByText(/^Unit /)).toHaveLength(2);
+  });
+
+  it('shows no "Core path" heading when there are no core topics', async () => {
+    await renderRouter(routes, { initialUrl: '/topics' });
+    expect(await screen.findByText('Scenarios')).toBeTruthy();
+    expect(screen.queryByText('Core path')).toBeNull();
+  });
+
+  it('shows no "Scenarios" heading when there are no scenarios', async () => {
+    TOPICS.splice(0, TOPICS.length, ...CORE);
+    await renderRouter(routes, { initialUrl: '/topics' });
+    expect(await screen.findByText('Core path')).toBeTruthy();
+    expect(screen.queryByText('Scenarios')).toBeNull();
   });
 });
 
