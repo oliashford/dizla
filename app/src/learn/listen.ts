@@ -174,7 +174,8 @@ export function matchesMeaning(typed: string, item: Item): boolean {
  * Whether what the learner typed is an acceptable English meaning of `item`.
  * Folded, punctuation ignored, leading the/a/an/to stripped, clitics dropped (where's -> where,
  * i'm -> i). Trailing s/es is tolerated per word, never when the singular is 3 letters or fewer.
- * Typed text with no content words (see STOPWORDS), such as "" or "the", is false.
+ * Typed text with no content words (see STOPWORDS), such as "" or "the", is false, unless it is
+ * exactly a sense that has none either (a function-word item: "and" for e, "please" for se faz favor).
  *
  * Each gloss is split on commas/semicolons outside parentheses into senses ("to leave, depart" ->
  * "to leave" | "depart"). A sense accepts the typed text when:
@@ -197,7 +198,20 @@ export function meaningMatch(typed: string, item: Item): MeaningMatch {
   const no: MeaningMatch = { ok: false, typo: false, spelt: null };
   const t = normalise(typed);
   const wanted = contentWords(t);
-  if (wanted.length === 0) return no;
+  if (wanted.length === 0) {
+    // A function-word item ("e": "and", "se faz favor": "please") has a sense made only of
+    // stopwords: typing that sense exactly is right; any other stopword-only text is not. A
+    // FILLER sense beside another ("the bill, please") is no meaning of its own (see senseKeys).
+    const ok = t !== '' && item.en.some((gloss) => {
+      const senses = splitSenses(gloss);
+      return senses.some((sense) => {
+        const core = normalise(sense.replace(/\([^)]*\)/g, ' '));
+        const filler = core.split(' ').every((w) => FILLER.has(w));
+        return contentWords(core).length === 0 && t === core && !(filler && senses.length > 1);
+      });
+    });
+    return ok ? { ok: true, typo: false, spelt: null } : no;
+  }
   const typedTokens = t.split(' ');
   const typedNegated = typedTokens.some((w) => NEGATORS.has(w));
   const typedFrom = typedTokens.includes('from');

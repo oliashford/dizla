@@ -262,8 +262,11 @@ describe('shipped packs', () => {
     expect(todaysIds.length).toBe(100);
     expect(todaysIds.filter((id) => !now.has(id))).toEqual([]);
   });
-  it('has the two scenarios', () => {
+  it('has the three pilot core units in order, then the two scenarios', () => {
     expect(TOPICS).toEqual([
+      { id: 'coping', name: 'Coping and politeness', group: 'core', order: 1, level: 'A1' },
+      { id: 'core-verbs', name: 'Core verbs', group: 'core', order: 2, level: 'A1' },
+      { id: 'connectors', name: 'Linking and question words', group: 'core', order: 3, level: 'A1' },
       { id: 'shops-services', name: 'Shops and services', group: 'scenario', level: 'A1' },
       { id: 'neighbours', name: 'Neighbours and social', group: 'scenario', level: 'A1' },
     ]);

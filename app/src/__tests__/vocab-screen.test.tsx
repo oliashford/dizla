@@ -8,7 +8,7 @@ import TopicPage from '../../app/topics/[id]';
 import Library from '../../app/library/index';
 import Word from '../../app/word/[id]';
 import Vocab from '../../app/exercise/vocab';
-import { ITEMS } from '../content/packs';
+import { ITEMS, sentencesFor } from '../content/packs';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
 import { getKv, getMine, getStates, initLearner, KV_ROUND, markMet, openLearner, saveGrade, setKv } from '../db/learner';
 import { displayEn, displayPt } from '../learn/display';
@@ -19,17 +19,7 @@ import VoiceLab from '../../modules/voice-lab/src/VoiceLabModule';
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), openLearner: jest.fn() }));
 jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
-/**
- * Frames ship in Task 5: one is added to the shipped items here so the screens can be checked
- * never to deal it (Review Focus 2). It is last in Shops and services, so topic rounds never reach it.
- */
-jest.mock('../content/packs', () => {
-  const actual = jest.requireActual('../content/packs');
-  const [frame] = actual.itemsFromPacks([
-    { id: 'shops-services', name: 'x', group: 'scenario', level: 'A1', items: [{ pt: 'Queria ___, se faz favor.', en: "I'd like ___, please.", kind: 'frame' }] },
-  ]);
-  return { ...actual, ITEMS: [...actual.ITEMS, frame] };
-});
+/** A shipped frame of Shops and services, checked never to be dealt or spoken (Review Focus 2). */
 const FRAME_ID = 'queria-se-faz-favor';
 const FRAME_TEXT = '"Queria ___, se faz favor." is a frame to fill in: it is practised in sentences, not on its own.';
 /** The engine as a fake: speech finishes as soon as it starts. No voice unless a test adds one. */
@@ -431,7 +421,11 @@ describe('Practise this word', () => {
     await renderRouter(routes, { initialUrl: `/word/${FRAME_ID}` });
     expect(await screen.findByText('How well you know it')).toBeTruthy();
     expect(screen.queryByText('Practise this word')).toBeNull();
-    expect(screen.queryByText('▶︎ Hear it')).toBeNull();
+    // Its example sentences each have a ▶︎; the frame itself has none.
+    const shown = sentencesFor(FRAME_ID).slice(0, 5).length;
+    expect(shown).toBeGreaterThan(0);
+    expect(await screen.findByText('Examples')).toBeTruthy();
+    expect(screen.queryAllByText('▶︎ Hear it')).toHaveLength(shown);
   });
 });
 

@@ -148,7 +148,8 @@ describe('Word entry', () => {
     expect(await screen.findByText('a ementa')).toBeTruthy();
     expect(screen.getByText('the menu')).toBeTruthy();
     expect(screen.getByText('in topic: Shops and services')).toBeTruthy();
-    expect(screen.getByText('▶︎ Hear it')).toBeTruthy();
+    // The word's own ▶︎ comes first; each example sentence has its own after it.
+    expect(screen.getAllByText('▶︎ Hear it')[0]).toBeTruthy();
     expect(screen.getByText('How well you know it')).toBeTruthy();
     expect(await screen.findByText('Hearing it')).toBeTruthy();
     expect(screen.getByText('Saying it')).toBeTruthy();
@@ -180,7 +181,7 @@ describe('Word entry', () => {
 
   it('shows "No pt-PT voice installed" and Install voice when there is no voice', async () => {
     await renderRouter(routes, { initialUrl: '/word/a-ementa' });
-    await act(async () => fireEvent.press(await screen.findByText('▶︎ Hear it')));
+    await act(async () => fireEvent.press((await screen.findAllByText('▶︎ Hear it'))[0]));
     expect(await screen.findByText('No pt-PT voice installed')).toBeTruthy();
     await act(async () => fireEvent.press(screen.getByText('Install voice')));
     expect(VoiceLab.openInstallVoiceData).toHaveBeenCalledTimes(1);
@@ -189,7 +190,7 @@ describe('Word entry', () => {
 
   it('does not carry the no-voice notice over to another word', async () => {
     await renderRouter(routes, { initialUrl: '/word/a-ementa' });
-    await act(async () => fireEvent.press(await screen.findByLabelText('Hear it')));
+    await act(async () => fireEvent.press((await screen.findAllByLabelText('Hear it'))[0]));
     expect(await screen.findByText('No pt-PT voice installed')).toBeTruthy();
     await testRouter.navigate(`/word/${PEDIR.id}`);
     expect(await screen.findByText('pedir')).toBeTruthy();
@@ -202,10 +203,10 @@ describe('Word entry', () => {
     ]);
     await renderRouter(routes, { initialUrl: '/library' });
     await testRouter.navigate('/word/a-ementa');
-    await act(async () => fireEvent.press(await screen.findByLabelText('Hear it')));
+    await act(async () => fireEvent.press((await screen.findAllByLabelText('Hear it'))[0]));
     await waitFor(() => expect(VoiceLab.speakSsml).toHaveBeenCalled());
     expect(VoiceLab.speakSsml).toHaveBeenCalledWith(expect.any(String), '<speak>a ementa</speak>', 'pt-voice', 1.0);
-    expect(screen.getByLabelText('Hear it').props.accessibilityState).toMatchObject({ busy: true, disabled: true });
+    expect(screen.getAllByLabelText('Hear it')[0].props.accessibilityState).toMatchObject({ busy: true, disabled: true });
     expect(VoiceLab.stop).not.toHaveBeenCalled();
     await testRouter.navigate('/library');
     expect(VoiceLab.stop).toHaveBeenCalledTimes(1);
@@ -240,7 +241,7 @@ describe('Word entry', () => {
 });
 
 describe('Word entry examples', () => {
-  /** Sentences ship in Task 5: some are put into the shipped list here, and taken out again. */
+  /** The shipped sentences are swapped for these here, and put back after each test. */
   const example = (n: number, teaches: string): Sentence => ({
     id: `s-example-${n}`,
     pt: `Frase número ${n} aqui.`,
@@ -253,7 +254,7 @@ describe('Word entry examples', () => {
   afterEach(() => SENTENCES.splice(0, SENTENCES.length, ...shipped));
 
   it('word page lists up to 5 example sentences with pt, en and a ▶︎ each', async () => {
-    SENTENCES.push(example(0, PEDIR.id), ...[1, 2, 3, 4, 5, 6].map((n) => example(n, EMENTA.id)));
+    SENTENCES.splice(0, SENTENCES.length, example(0, PEDIR.id), ...[1, 2, 3, 4, 5, 6].map((n) => example(n, EMENTA.id)));
     (VoiceLab.getVoiceDetails as jest.Mock).mockResolvedValueOnce([
       { id: 'pt-voice', name: 'pt-voice', language: 'pt-PT', quality: 400, networkRequired: false, notInstalled: false },
     ]);
@@ -273,7 +274,7 @@ describe('Word entry examples', () => {
   });
 
   it('word page with no sentences shows no Examples heading', async () => {
-    SENTENCES.push(example(0, PEDIR.id));
+    SENTENCES.splice(0, SENTENCES.length, example(0, PEDIR.id));
     await renderRouter(routes, { initialUrl: '/word/a-ementa' });
     await screen.findByText('Hearing it');
     expect(screen.queryByText('Examples')).toBeNull();

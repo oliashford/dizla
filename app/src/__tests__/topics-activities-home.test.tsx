@@ -87,7 +87,8 @@ describe('Topics', () => {
     expect(tile).toBeTruthy();
     expect(screen.getByText(`2 of ${SHOPS.length} met`)).toBeTruthy();
     for (const t of TOPICS.filter((x) => x.id !== 'shops-services')) {
-      expect(screen.getByLabelText(`${t.name}, 0 of ${inTopic(t.id).length} met`)).toBeTruthy();
+      const unit = t.group === 'core' ? `Unit ${t.order}, ` : '';
+      expect(screen.getByLabelText(`${unit}${t.name}, 0 of ${inTopic(t.id).length} met`)).toBeTruthy();
     }
   });
 
@@ -101,19 +102,20 @@ describe('Topics', () => {
 });
 
 describe('Topics sections', () => {
-  /** Core units ship in Task 5: two are put into the shipped topics here (given out of order; the loader sorts them). */
+  /** The shipped core units are swapped for these two here (given out of order; the loader sorts them), and put back after each test. */
   const CORE = loadPacks([
     { id: 'getting-about', name: 'Getting about', group: 'core', order: 2, level: 'A1', items: [] },
-    { id: 'coping', name: 'Coping and politeness', group: 'core', order: 1, level: 'A1', items: [] },
+    { id: 'test-coping', name: 'Coping and politeness', group: 'core', order: 1, level: 'A1', items: [] },
   ]).topics;
   const shipped = [...TOPICS];
+  const SCENARIOS = shipped.filter((t) => t.group === 'scenario');
   afterEach(() => TOPICS.splice(0, TOPICS.length, ...shipped));
 
   const HEADINGS_AND_NAMES = /^(Core path|Scenarios|Coping and politeness|Getting about|Shops and services|Neighbours and social)$/;
   const inScreenOrder = () => screen.getAllByText(HEADINGS_AND_NAMES).map((n) => n.props.children);
 
   it('Topics shows a "Core path" section in order, then "Scenarios"', async () => {
-    TOPICS.unshift(...CORE);
+    TOPICS.splice(0, TOPICS.length, ...CORE, ...SCENARIOS);
     await renderRouter(routes, { initialUrl: '/topics' });
     await screen.findByText('Core path');
     expect(inScreenOrder()).toEqual([
@@ -127,7 +129,7 @@ describe('Topics sections', () => {
   });
 
   it('a core topic row shows "Unit N"', async () => {
-    TOPICS.unshift(...CORE);
+    TOPICS.splice(0, TOPICS.length, ...CORE, ...SCENARIOS);
     await renderRouter(routes, { initialUrl: '/topics' });
     expect(within(await screen.findByLabelText('Unit 1, Coping and politeness, 0 of 0 met')).getByText('Unit 1')).toBeTruthy();
     expect(within(screen.getByLabelText('Unit 2, Getting about, 0 of 0 met')).getByText('Unit 2')).toBeTruthy();
@@ -136,6 +138,7 @@ describe('Topics sections', () => {
   });
 
   it('shows no "Core path" heading when there are no core topics', async () => {
+    TOPICS.splice(0, TOPICS.length, ...SCENARIOS);
     await renderRouter(routes, { initialUrl: '/topics' });
     expect(await screen.findByText('Scenarios')).toBeTruthy();
     expect(screen.queryByText('Core path')).toBeNull();

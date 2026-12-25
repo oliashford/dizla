@@ -31,17 +31,7 @@ import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from '
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn(), importDatabaseFromAssetAsync: jest.fn() }));
 jest.mock('../db/learner', () => ({ ...jest.requireActual('../db/learner'), openLearner: jest.fn() }));
 jest.mock('../db/devCheck', () => ({ logDictionaryCheck: jest.fn() }));
-/**
- * Frames ship in Task 5: one is added to the shipped items here so the screens can be checked
- * never to deal it (Review Focus 2). It is last in Shops and services, so topic rounds never reach it.
- */
-jest.mock('../content/packs', () => {
-  const actual = jest.requireActual('../content/packs');
-  const [frame] = actual.itemsFromPacks([
-    { id: 'shops-services', name: 'x', group: 'scenario', level: 'A1', items: [{ pt: 'Queria ___, se faz favor.', en: "I'd like ___, please.", kind: 'frame' }] },
-  ]);
-  return { ...actual, ITEMS: [...actual.ITEMS, frame] };
-});
+/** A shipped frame of Shops and services, checked never to be dealt or spoken (Review Focus 2). */
 const FRAME_ID = 'queria-se-faz-favor';
 const FRAME_TEXT = '"Queria ___, se faz favor." is a frame to fill in: it is practised in sentences, not on its own.';
 jest.mock('../db/dictionaryVersion', () => ({ DICT_FILE: 'dictionary-0123456789ab.db', DICT_SHA256: '0123456789ab', DICT_BYTES: 1 }), {

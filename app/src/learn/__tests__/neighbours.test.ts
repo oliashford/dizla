@@ -1,4 +1,4 @@
-import { ITEMS, PACKS } from '../../content/packs';
+import { ITEMS, PACKS, practisable } from '../../content/packs';
 import { speakCandidates as candidatesWith, neighbours, wrongAnswers, type NounGenders } from '../candidates';
 import { callTake } from '../judge';
 import { heardNothing, squash, withTranscript } from '../open';
@@ -112,13 +112,16 @@ describe('frames and function-word glosses (Review Focus 2, ruling P12)', () => 
 });
 
 describe('pack-wide: saying another item of the same pack is never correct', () => {
+  // The same thanks, said by a man or by a woman: one English meaning, so either is right (Ruling 48).
+  const sameMeaning = new Set(['obrigado|obrigada', 'obrigada|obrigado']);
   for (const p of PACKS) {
     it(`pack ${p.id}`, () => {
-      const inPack = ITEMS.filter((i) => i.topicIds.includes(p.id));
+      // Frames are never dealt or said (Review Focus 2), so they are neither target nor transcript.
+      const inPack = ITEMS.filter((i) => i.topicIds.includes(p.id) && practisable(i));
       const bad: string[] = [];
       for (const target of inPack) {
         for (const other of inPack) {
-          if (other.id === target.id || heardNothing(other.pt)) continue;
+          if (other.id === target.id || heardNothing(other.pt) || sameMeaning.has(`${target.pt}|${other.pt}`)) continue;
           const call = take(target, other.pt, other.pt);
           if (call.kind === 'correct') bad.push(`${target.pt} <- "${other.pt}"`);
         }

@@ -1,6 +1,9 @@
 import { fold } from '../learn/search';
 import type { Gender, Item, ItemType, Pos } from '../learn/types';
 
+import connectors from '../../../app-content/core/connectors.json';
+import coping from '../../../app-content/core/coping.json';
+import coreVerbs from '../../../app-content/core/core-verbs.json';
 import neighbours from '../../../app-content/scenarios/neighbours.json';
 import shopsServices from '../../../app-content/scenarios/shops-services.json';
 
@@ -262,8 +265,8 @@ export function resolveTopicId(id: string): string {
   return Object.prototype.hasOwnProperty.call(TOPIC_ALIASES, id) ? TOPIC_ALIASES[id] : id;
 }
 
-/** Shipped packs: core units (none yet), then scenarios in Topics order. */
-export const PACKS: Pack[] = [shopsServices, neighbours];
+/** Shipped packs: core units in order, then scenarios in Topics order. */
+export const PACKS: Pack[] = [coping, coreVerbs, connectors, shopsServices, neighbours];
 
 const LOADED = loadPacks(PACKS);
 

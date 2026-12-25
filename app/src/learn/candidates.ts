@@ -232,11 +232,18 @@ function verbVariants(target: string, forms: { form: string; tags: string }[]): 
       (f): f is string => f !== undefined,
     );
 
+  // Forms that fold together (tem / têm, vem / vêm) or with the target are one candidate in
+  // candidates(), so drop them before the cap, not after, or they use up a variant's place.
+  const distinct = (fs: string[]) => {
+    const seen = new Set([fold(target)]);
+    return fs.filter((f) => !seen.has(fold(f)) && seen.add(fold(f)));
+  };
+
   if (own.length === 0 || own.some((f) => isInfinitive(f.tags))) {
-    return byPerson('present indicative').slice(0, MAX_VERB_VARIANTS);
+    return distinct(byPerson('present indicative')).slice(0, MAX_VERB_VARIANTS);
   }
   const tense = own.map((f) => tenseKey(f.tags)).find((k): k is string => k !== null);
-  const persons = tense === undefined ? [] : byPerson(tense).filter((f) => fold(f) !== fold(target));
+  const persons = tense === undefined ? [] : distinct(byPerson(tense));
   const infinitive = usable.find((f) => isInfinitive(f.tags))?.form;
   return [...persons.slice(0, MAX_VERB_VARIANTS - 1), ...(infinitive ? [infinitive] : [])];
 }

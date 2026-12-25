@@ -173,6 +173,17 @@ describe('matchesMeaning (false positives)', () => {
   it('only stopwords is false', () => {
     expect(matchesMeaning('the a to', conta)).toBe(false);
   });
+  it('a function-word item takes its stopword-only sense typed exactly, and nothing else stopword-only', () => {
+    const e = item('e', ['and'], { pos: 'other' });
+    const please = item('se faz favor', ['please'], { kind: 'phrase', pos: 'other' });
+    expect(matchesMeaning('and', e)).toBe(true);
+    expect(matchesMeaning('And', e)).toBe(true);
+    expect(matchesMeaning('or', e)).toBe(false);
+    expect(matchesMeaning('the', e)).toBe(false);
+    expect(matchesMeaning('', e)).toBe(false);
+    expect(matchesMeaning('please', please)).toBe(true);
+    expect(matchesMeaning('please', conta)).toBe(false);
+  });
   it('sharing only a stopword with the gloss is false', () => {
     expect(matchesMeaning('the train', conta)).toBe(false);
     expect(matchesMeaning('to eat', jogar)).toBe(false);
@@ -218,7 +229,12 @@ describe('matchesMeaning against real pack data', () => {
 
   it('no item\'s own gloss is accepted by another word item (known pairs aside)', () => {
     // Known, accepted overlaps: both are "goal"; "butcher's shop" covers "butcher"; "smoked sausage" covers "sausage".
-    const allowed = new Set(['o golo|a baliza', 'a baliza|o golo', 'o talho|o talhante', 'o chouriço|a salsicha']);
+    // ser and estar are both "to be" (the parenthetical tells them apart, and qualifiers are excluded here).
+    // "how much" / "how many" contain como's "how": coverage allows extra typed words.
+    const allowed = new Set([
+      'o golo|a baliza', 'a baliza|o golo', 'o talho|o talhante', 'o chouriço|a salsicha',
+      'ser|estar', 'estar|ser', 'quanto|como', 'quantos|como',
+    ]);
     const collisions: string[] = [];
     for (const a of ITEMS) {
       for (const b of ITEMS) {

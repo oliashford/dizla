@@ -4482,5 +4482,5135 @@
 "form": "não partam",
 "tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
 }
+],
+"ser": [
+{
+"form": "sou",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "fui",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "sido",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "ser",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "ser",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "seres",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ser",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "sermos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "serdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "serem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "sendo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "sido",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "-",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "-",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "-",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "sou",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "és",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "é",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "somos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "sois",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "são",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "era",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "eras",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "era",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "éramos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "éreis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "eram",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "fui",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "foste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "foi",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fomos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "fostes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "foram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "fora",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "foras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "fora",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fôramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "fôreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "foram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "serei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "serás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "será",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "seremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "sereis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "serão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "seria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "serias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "seria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "seríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "seríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "seriam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "seja",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "sejas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "seja",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "sejamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "sejais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "sejam",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fosse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fosses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fosse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fôssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "fôsseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "fossem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "for",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fores",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "for",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "formos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "fordes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "forem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "sê",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "seja",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "sejamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "sede",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "sejam",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não sejas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não seja",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não sejamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não sejais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não sejam",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"estar": [
+{
+"form": "estou",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "estive",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "estado",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "estar",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "estar",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "estares",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "estar",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "estarmos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "estardes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "estarem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "estando",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "estado",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "-",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "-",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "-",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "estou",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "estás",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "está",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "estamos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "estais",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "estão",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "estava",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "estavas",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "estava",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "estávamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "estáveis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "estavam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "estive",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "estiveste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "esteve",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "estivemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "estivestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "estiveram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "estivera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "estiveras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "estivera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "estivéramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "estivéreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "estiveram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "estarei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "estarás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "estará",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "estaremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "estareis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "estarão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "estaria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "estarias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "estaria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "estaríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "estaríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "estariam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "esteja",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "estejas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "esteja",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "estejamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "estejais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "estejam",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "estivesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "estivesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "estivesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "estivéssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "estivésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "estivessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "estiver",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "estiveres",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "estiver",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "estivermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "estiverdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "estiverem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "está",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "esteja",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "estejamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "estai",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "estejam",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não estejas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não esteja",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não estejamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não estejais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não estejam",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "tar",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "tar",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "tares",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "tar",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "tarmos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "tardes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "tarem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "tando",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "tado",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "-",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "-",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "-",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "tou",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "tás",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "tá",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "tamos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "tais",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "tão",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "tava",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "tavas",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "tava",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "távamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "táveis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "tavam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "tive",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "tiveste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "teve",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "tivemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "tivestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "tiveram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "tivera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "tiveras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "tivera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "tivéramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "tivéreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "tiveram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "tarei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "tarás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "tará",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "taremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "tareis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "tarão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "taria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "tarias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "taria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "taríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "taríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "tariam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "teja",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tejas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "teja",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tejamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "tejais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "tejam",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tivesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tivesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tivesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tivéssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "tivésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "tivessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tiver",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tiveres",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tiver",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tivermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "tiverdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "tiverem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tá",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "teja",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "tejamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "tai",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "tejam",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não tejas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não teja",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não tejamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não tejais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não tejam",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "tar",
+"tags": "[\"alternative\", \"colloquial\"]"
+}
+],
+"ter": [
+{
+"form": "tenho",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "tive",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "tido",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "ter",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "ter",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "teres",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ter",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "termos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "terdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "terem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "tendo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "tido",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "tidos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "tida",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "tidas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "tenho",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "tens",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "tem",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "temos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "tendes",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "têm",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "tinha",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "tinhas",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "tinha",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "tínhamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "tínheis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "tinham",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "tive",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "tiveste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "teve",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "tivemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "tivestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "tiveram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "tivera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "tiveras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "tivera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "tivéramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "tivéreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "tiveram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "terei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "terás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "terá",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "teremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "tereis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "terão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "teria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "terias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "teria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "teríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "teríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "teriam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "tenha",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tenhas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tenha",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tenhamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "tenhais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "tenham",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tivesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tivesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tivesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tivéssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "tivésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "tivessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tiver",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tiveres",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "tiver",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tivermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "tiverdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "tiverem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "tem",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "tenha",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "tenhamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "tende",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "tenham",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não tenhas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não tenha",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não tenhamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não tenhais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não tenham",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "têr",
+"tags": "[\"alternative\", \"obsolete\"]"
+}
+],
+"ir": [
+{
+"form": "vou",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "fui",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "ido",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "ir",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "ir",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "ires",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ir",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "irmos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "irdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "irem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "indo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "ido",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "idos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "ida",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "idas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "vou",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "vais",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "vai",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "vamos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "ides",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "vão",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "ia",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "ias",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ia",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "íamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "íeis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "iam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "fui",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "foste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "foi",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fomos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "fostes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "foram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "fora",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "foras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "fora",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fôramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "fôreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "foram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "irei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "irás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "irá",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "iremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "ireis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "irão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "iria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "irias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "iria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "iríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "iríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "iriam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "vá",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "vás",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "vá",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "vamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "vades",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "vão",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fosse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fosses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fosse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fôssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "fôsseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "fossem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "for",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fores",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "for",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "formos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "fordes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "forem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "vai",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "vá",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "vamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "ide",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "vão",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não vás",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não vá",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não vamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não vades",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não vão",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "hir",
+"tags": "[\"alternative\", \"obsolete\"]"
+},
+{
+"form": "yr",
+"tags": "[\"alternative\", \"obsolete\"]"
+}
+],
+"fazer": [
+{
+"form": "faço",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "fiz",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "feito",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "fazer",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "fazer",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "fazeres",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "fazer",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fazermos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "fazerdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "fazerem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "fazendo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "feito",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "feitos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "feita",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "feitas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "faço",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "fazes",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "faz",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fazemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "fazeis",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "fazem",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "fazia",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "fazias",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "fazia",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fazíamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "fazíeis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "faziam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "fiz",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "fizeste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "fez",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fizemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "fizestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "fizeram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "fizera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "fizeras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "fizera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fizéramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "fizéreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "fizeram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "farei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "farás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "fará",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "faremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "fareis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "farão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "faria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "farias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "faria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "faríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "faríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "fariam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "faça",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "faças",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "faça",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "façamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "façais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "façam",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fizesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fizesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fizesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fizéssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "fizésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "fizessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fizer",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fizeres",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fizer",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fizermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "fizerdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "fizerem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "faz",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "faça",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "façamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "fazei",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "façam",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não faças",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não faça",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não façamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não façais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não façam",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"poder": [
+{
+"form": "posso",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "pude",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "podido",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "poder",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "poder",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "poderes",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "poder",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "podermos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "poderdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "poderem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "podendo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "podido",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "podidos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "podida",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "podidas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "posso",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "podes",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "pode",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "podemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "podeis",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "podem",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "podia",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "podias",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "podia",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "podíamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "podíeis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "podiam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "pude",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "pudeste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "pôde",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "pudemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "pudestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "puderam",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "pudera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "puderas",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "pudera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "pudéramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "pudéreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "puderam",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "poderei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "poderás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "poderá",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "poderemos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "podereis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "poderão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "poderia",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "poderias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "poderia",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "poderíamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "poderíeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "poderiam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "possa",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "possas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "possa",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "possamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "possais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "possam",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "pudesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "pudesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "pudesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "pudéssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "pudésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "pudessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "puder",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "puderes",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "puder",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "pudermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "puderdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "puderem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "pode",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "possa",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "possamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "podei",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "possam",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não possas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não possa",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não possamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não possais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não possam",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"querer": [
+{
+"form": "quero",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "quis",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "querido",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "querer",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "querer",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "quereres",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "querer",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "querermos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "quererdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "quererem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "querendo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "querido",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "queridos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "querida",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "queridas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "quero",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "queres",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "quer",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "queremos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "quereis",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "querem",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "queria",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "querias",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "queria",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "queríamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "queríeis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "queriam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "quis",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "quiseste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "quis",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "quisemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "quisestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "quiseram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "quisera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "quiseras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "quisera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "quiséramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "quiséreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "quiseram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "quererei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "quererás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "quererá",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "quereremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "querereis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "quererão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "quereria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "quererias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "quereria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "quereríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "quereríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "quereriam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "queira",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "queiras",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "queira",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "queiramos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "queirais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "queiram",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "quisesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "quisesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "quisesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "quiséssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "quisésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "quisessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "quiser",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "quiseres",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "quiser",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "quisermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "quiserdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "quiserem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "queira",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "queiramos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "querei",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "queiram",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não queiras",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não queira",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não queiramos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não queirais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não queiram",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"haver": [
+{
+"form": "hei",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "houve",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "havido",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "haver",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "haver",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "haveres",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "haver",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "havermos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "haverdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "haverem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "havendo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "havido",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "havidos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "havida",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "havidas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "hei",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "hás",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "há",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "havemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "hemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "haveis",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "heis",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "hão",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "havia",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "havias",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "havia",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "havíamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "havíeis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "haviam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "houve",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "houveste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "houve",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "houvemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "houvestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "houveram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "houvera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "houveras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "houvera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "houvéramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "houvéreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "houveram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "haverei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "haverás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "haverá",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "haveremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "havereis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "haverão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "haveria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "haverias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "haveria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "haveríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "haveríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "haveriam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "haja",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "hajas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "haja",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "hajamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "hajais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "hajam",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "houvesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "houvesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "houvesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "houvéssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "houvésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "houvessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "houver",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "houveres",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "houver",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "houvermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "houverdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "houverem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "há",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "haja",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "hajamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "havei",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "hajam",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não hajas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não haja",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não hajamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não hajais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não hajam",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "aver",
+"tags": "[\"alternative\", \"obsolete\"]"
+}
+],
+"dizer": [
+{
+"form": "digo",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "disse",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "dito",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "dizer",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "dizer",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "dizeres",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dizer",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "dizermos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "dizerdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "dizerem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "dizendo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "dito",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "ditos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "dita",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "ditas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "digo",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "dizes",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "diz",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "dizemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "dizeis",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "dizem",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "dizia",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "dizias",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dizia",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "dizíamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "dizíeis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "diziam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "disse",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "disseste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "disse",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "dissemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "dissestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "disseram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "dissera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "disseras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dissera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "disséramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "disséreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "disseram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "direi",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "dirás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dirá",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "diremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "direis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "dirão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "diria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "dirias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "diria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "diríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "diríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "diriam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "diga",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "digas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "diga",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "digamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "digais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "digam",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "dissesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "dissesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "dissesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "disséssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "dissésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "dissessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "disser",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "disseres",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "disser",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "dissermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "disserdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "disserem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "diz",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dize",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "diga",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "digamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "dizei",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "digam",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não digas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não diga",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não digamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não digais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não digam",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"saber": [
+{
+"form": "sei",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "soube",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "sabido",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "saber",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "saber",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "saberes",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "saber",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "sabermos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "saberdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "saberem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "sabendo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "sabido",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "sabidos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "sabida",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "sabidas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "sei",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "sabes",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "sabe",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "sabemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "sabeis",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "sabem",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "sabia",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "sabias",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "sabia",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "sabíamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "sabíeis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "sabiam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "soube",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "soubeste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "soube",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "soubemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "soubestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "souberam",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "soubera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "souberas",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "soubera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "soubéramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "soubéreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "souberam",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "saberei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "saberás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "saberá",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "saberemos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "sabereis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "saberão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "saberia",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "saberias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "saberia",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "saberíamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "saberíeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "saberiam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "saiba",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "saibas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "saiba",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "saibamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "saibais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "saibam",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "soubesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "soubesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "soubesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "soubéssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "soubésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "soubessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "souber",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "souberes",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "souber",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "soubermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "souberdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "souberem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "sabe",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "saiba",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "saibamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "sabei",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "saibam",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não saibas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não saiba",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não saibamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não saibais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não saibam",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"ver": [
+{
+"form": "vejo",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "vi",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "visto",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "ver",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "ver",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "veres",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ver",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "vermos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "verdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "verem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "vendo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "visto",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "vistos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "vista",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "vistas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "vejo",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "vês",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "vê",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "vemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "vedes",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "veem",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "vêem",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "via",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "vias",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "via",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "víamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "víeis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "viam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "vi",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "viste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "viu",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "vimos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "vistes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "viram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "vira",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "viras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "vira",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "víramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "víreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "viram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "verei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "verás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "verá",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "veremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "vereis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "verão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "veria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "verias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "veria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "veríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "veríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "veriam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "veja",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "vejas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "veja",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "vejamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "vejais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "vejam",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "visse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "visses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "visse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "víssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "vísseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "vissem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "vir",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "vires",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "vir",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "virmos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "virdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "virem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "vê",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "veja",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "vejamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "vede",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "vejam",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não vejas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não veja",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não vejamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não vejais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não vejam",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"dar": [
+{
+"form": "dou",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "dei",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "dado",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "dar",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "dar",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "dares",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dar",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "darmos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "dardes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "darem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "dando",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "dado",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "dados",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "dada",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "dadas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "dou",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "dás",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dá",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "damos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "dais",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "dão",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "dava",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "davas",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dava",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "dávamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "dáveis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "davam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "dei",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "deste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "deu",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "demos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "destes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "deram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "dera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "deras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "déramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "déreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "deram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "darei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "darás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dará",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "daremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "dareis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "darão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "daria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "darias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "daria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "daríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "daríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "dariam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "dê",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "dês",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "dê",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "demos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "dêmos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "deis",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "deem",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "dêem",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "desse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "desses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "desse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "déssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "désseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "dessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "der",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "deres",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "der",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "dermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "derdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "derem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "dá",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "dê",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "demos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "dêmos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "dai",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "deem",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "dêem",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não dês",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não dê",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não demos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não dêmos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não deis",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não deem",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não dêem",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"vir": [
+{
+"form": "venho",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "vim",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "vindo",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "vir",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "vir",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "vires",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "vir",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "virmos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "virdes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "virem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "vindo",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "vindo",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "vindos",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "vinda",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "vindas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "venho",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "vens",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "vem",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "vimos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "vindes",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "vêm",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "vinha",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "vinhas",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "vinha",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "vínhamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "vínheis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "vinham",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "vim",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "vieste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "veio",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "viemos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "viestes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "vieram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "viera",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "vieras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "viera",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "viéramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "viéreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "vieram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "virei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "virás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "virá",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "viremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "vireis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "virão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "viria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "virias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "viria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "viríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "viríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "viriam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "venha",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "venhas",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "venha",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "venhamos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "venhais",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "venham",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "viesse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "viesses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "viesse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "viéssemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "viésseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "viessem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "vier",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "vieres",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "vier",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "viermos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "vierdes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "vierem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "vem",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "venha",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "venhamos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "vinde",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "venham",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não venhas",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não venha",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não venhamos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não venhais",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não venham",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"ficar": [
+{
+"form": "fico",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "fiquei",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "ficado",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "ficar",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "ficar",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "ficares",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ficar",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "ficarmos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "ficardes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "ficarem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "ficando",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "ficado",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "ficados",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "ficada",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "ficadas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "fico",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "ficas",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "fica",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "ficamos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "ficais",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "ficam",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "ficava",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "ficavas",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ficava",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "ficávamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "ficáveis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "ficavam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "fiquei",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "ficaste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ficou",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "ficámos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "ficastes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "ficaram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "ficara",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "ficaras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ficara",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "ficáramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "ficáreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "ficaram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "ficarei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "ficarás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ficará",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "ficaremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "ficareis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "ficarão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "ficaria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "ficarias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "ficaria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "ficaríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "ficaríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "ficariam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "fique",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fiques",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "fique",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fiquemos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "fiqueis",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "fiquem",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "ficasse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "ficasses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "ficasse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "ficássemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "ficásseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "ficassem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "ficar",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "ficares",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "ficar",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "ficarmos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "ficardes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "ficarem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "fica",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "fique",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "fiquemos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "ficai",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "fiquem",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não fiques",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não fique",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não fiquemos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não fiqueis",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não fiquem",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
+],
+"precisar": [
+{
+"form": "preciso",
+"tags": "[\"first-person\", \"present\", \"singular\"]"
+},
+{
+"form": "precisei",
+"tags": "[\"first-person\", \"preterite\", \"singular\"]"
+},
+{
+"form": "precisado",
+"tags": "[\"participle\", \"past\"]"
+},
+{
+"form": "precisar",
+"tags": "[\"impersonal\", \"infinitive\"]"
+},
+{
+"form": "precisar",
+"tags": "[\"first-person\", \"infinitive\", \"singular\"]"
+},
+{
+"form": "precisares",
+"tags": "[\"infinitive\", \"second-person\", \"singular\"]"
+},
+{
+"form": "precisar",
+"tags": "[\"infinitive\", \"singular\", \"third-person\"]"
+},
+{
+"form": "precisarmos",
+"tags": "[\"first-person\", \"infinitive\", \"plural\"]"
+},
+{
+"form": "precisardes",
+"tags": "[\"infinitive\", \"plural\", \"second-person\"]"
+},
+{
+"form": "precisarem",
+"tags": "[\"infinitive\", \"plural\", \"third-person\"]"
+},
+{
+"form": "precisando",
+"tags": "[\"gerund\"]"
+},
+{
+"form": "precisado",
+"tags": "[\"masculine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "precisados",
+"tags": "[\"masculine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "precisada",
+"tags": "[\"feminine\", \"participle\", \"past\", \"singular\"]"
+},
+{
+"form": "precisadas",
+"tags": "[\"feminine\", \"participle\", \"past\", \"plural\"]"
+},
+{
+"form": "preciso",
+"tags": "[\"first-person\", \"indicative\", \"present\", \"singular\"]"
+},
+{
+"form": "precisas",
+"tags": "[\"indicative\", \"present\", \"second-person\", \"singular\"]"
+},
+{
+"form": "precisa",
+"tags": "[\"indicative\", \"present\", \"singular\", \"third-person\"]"
+},
+{
+"form": "precisamos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"present\"]"
+},
+{
+"form": "precisais",
+"tags": "[\"indicative\", \"plural\", \"present\", \"second-person\"]"
+},
+{
+"form": "precisam",
+"tags": "[\"indicative\", \"plural\", \"present\", \"third-person\"]"
+},
+{
+"form": "precisava",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"singular\"]"
+},
+{
+"form": "precisavas",
+"tags": "[\"imperfect\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "precisava",
+"tags": "[\"imperfect\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "precisávamos",
+"tags": "[\"first-person\", \"imperfect\", \"indicative\", \"plural\"]"
+},
+{
+"form": "precisáveis",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "precisavam",
+"tags": "[\"imperfect\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "precisei",
+"tags": "[\"first-person\", \"indicative\", \"preterite\", \"singular\"]"
+},
+{
+"form": "precisaste",
+"tags": "[\"indicative\", \"preterite\", \"second-person\", \"singular\"]"
+},
+{
+"form": "precisou",
+"tags": "[\"indicative\", \"preterite\", \"singular\", \"third-person\"]"
+},
+{
+"form": "precisámos",
+"tags": "[\"first-person\", \"indicative\", \"plural\", \"preterite\"]"
+},
+{
+"form": "precisastes",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"second-person\"]"
+},
+{
+"form": "precisaram",
+"tags": "[\"indicative\", \"plural\", \"preterite\", \"third-person\"]"
+},
+{
+"form": "precisara",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"singular\"]"
+},
+{
+"form": "precisaras",
+"tags": "[\"indicative\", \"pluperfect\", \"second-person\", \"singular\"]"
+},
+{
+"form": "precisara",
+"tags": "[\"indicative\", \"pluperfect\", \"singular\", \"third-person\"]"
+},
+{
+"form": "precisáramos",
+"tags": "[\"first-person\", \"indicative\", \"pluperfect\", \"plural\"]"
+},
+{
+"form": "precisáreis",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"second-person\"]"
+},
+{
+"form": "precisaram",
+"tags": "[\"indicative\", \"pluperfect\", \"plural\", \"third-person\"]"
+},
+{
+"form": "precisarei",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"singular\"]"
+},
+{
+"form": "precisarás",
+"tags": "[\"future\", \"indicative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "precisará",
+"tags": "[\"future\", \"indicative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "precisaremos",
+"tags": "[\"first-person\", \"future\", \"indicative\", \"plural\"]"
+},
+{
+"form": "precisareis",
+"tags": "[\"future\", \"indicative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "precisarão",
+"tags": "[\"future\", \"indicative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "precisaria",
+"tags": "[\"conditional\", \"first-person\", \"singular\"]"
+},
+{
+"form": "precisarias",
+"tags": "[\"conditional\", \"second-person\", \"singular\"]"
+},
+{
+"form": "precisaria",
+"tags": "[\"conditional\", \"singular\", \"third-person\"]"
+},
+{
+"form": "precisaríamos",
+"tags": "[\"conditional\", \"first-person\", \"plural\"]"
+},
+{
+"form": "precisaríeis",
+"tags": "[\"conditional\", \"plural\", \"second-person\"]"
+},
+{
+"form": "precisariam",
+"tags": "[\"conditional\", \"plural\", \"third-person\"]"
+},
+{
+"form": "precise",
+"tags": "[\"first-person\", \"present\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "precises",
+"tags": "[\"present\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "precise",
+"tags": "[\"present\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "precisemos",
+"tags": "[\"first-person\", \"plural\", \"present\", \"subjunctive\"]"
+},
+{
+"form": "preciseis",
+"tags": "[\"plural\", \"present\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "precisem",
+"tags": "[\"plural\", \"present\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "precisasse",
+"tags": "[\"first-person\", \"imperfect\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "precisasses",
+"tags": "[\"imperfect\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "precisasse",
+"tags": "[\"imperfect\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "precisássemos",
+"tags": "[\"first-person\", \"imperfect\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "precisásseis",
+"tags": "[\"imperfect\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "precisassem",
+"tags": "[\"imperfect\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "precisar",
+"tags": "[\"first-person\", \"future\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "precisares",
+"tags": "[\"future\", \"second-person\", \"singular\", \"subjunctive\"]"
+},
+{
+"form": "precisar",
+"tags": "[\"future\", \"singular\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "precisarmos",
+"tags": "[\"first-person\", \"future\", \"plural\", \"subjunctive\"]"
+},
+{
+"form": "precisardes",
+"tags": "[\"future\", \"plural\", \"second-person\", \"subjunctive\"]"
+},
+{
+"form": "precisarem",
+"tags": "[\"future\", \"plural\", \"subjunctive\", \"third-person\"]"
+},
+{
+"form": "precisa",
+"tags": "[\"imperative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "precise",
+"tags": "[\"imperative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "precisemos",
+"tags": "[\"first-person\", \"imperative\", \"plural\"]"
+},
+{
+"form": "precisai",
+"tags": "[\"imperative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "precisem",
+"tags": "[\"imperative\", \"plural\", \"third-person\"]"
+},
+{
+"form": "não precises",
+"tags": "[\"imperative\", \"negative\", \"second-person\", \"singular\"]"
+},
+{
+"form": "não precise",
+"tags": "[\"imperative\", \"negative\", \"singular\", \"third-person\"]"
+},
+{
+"form": "não precisemos",
+"tags": "[\"first-person\", \"imperative\", \"negative\", \"plural\"]"
+},
+{
+"form": "não preciseis",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"second-person\"]"
+},
+{
+"form": "não precisem",
+"tags": "[\"imperative\", \"negative\", \"plural\", \"third-person\"]"
+}
 ]
 }
