@@ -288,9 +288,12 @@ export function useRound<F>(opts: RoundOptions<F>) {
       }
       try {
         const learner = db ?? (await openLearner());
-        // Each card counts by answers in its own skill (Ruling 34).
+        // Each card counts by answers in its own skill (Ruling 34); in a sentence round, only by
+        // answers with a ladder step (P22: a Say credit, step NULL, is no answer to a card).
         const skillOf = new Map(s.round.itemIds.map((cardId, i) => [cardId, s.skills[i]]));
-        const answers = (await attemptsSince(learner, activityInfo(s.round.activity).skills, s.round.itemIds, s.round.startedAt)).filter(
+        const info = activityInfo(s.round.activity);
+        const stepped = info.sentenceSkill !== undefined;
+        const answers = (await attemptsSince(learner, info.skills, s.round.itemIds, s.round.startedAt, { stepped })).filter(
           (a) => skillOf.get(a.itemId) === a.skill,
         );
         const { known, answered } = tallyRound(s.round.itemIds, answers);

@@ -536,6 +536,33 @@ describe('Say sentences: credit', () => {
     expect(await getKv(db, KV_ROUND)).not.toBeNull();
   });
 
+  it('P22: a credit for an earlier card already answered right leaves the Done tally as it was', async () => {
+    await seedCorrect(CONTA.id, 1);
+    await seedCorrect(FRAME.id, 2);
+    await resumeWith([CONTA.id, FRAME.id]);
+    await screen.findByText('Shops and services · card 1 of 2');
+    const conta = pickSentence(CONTA, 1, await getMine(db), null)!;
+    await card().findByText(conta.en);
+    await tap(conta.pt);
+    await card().findByText('Right');
+    await tap('Next');
+
+    // Card 2's mistake credits card 1's item (a wrong, NULL-step attempt after card 1's right one).
+    await screen.findByText('Shops and services · card 2 of 2');
+    await card().findByText("I'd like the bill, please.");
+    await say('Hold to say it', 'Queria o conta, se faz favor.');
+    await card().findByText('You said "o" here');
+    await tap("I don't know");
+    await waitFor(() => expect(attempts()).toHaveLength(3));
+    expect(attempts().map((a) => [a.item_id, a.correct, a.step])).toEqual([
+      [CONTA.id, 1, 1],
+      [CONTA.id, 0, null],
+      [FRAME.id, 0, 2],
+    ]);
+    await tap('Next');
+    expect(await screen.findByText(/Done: 1 of 2/)).toBeTruthy();
+  });
+
   it('P20: a mistake inside a taught item that is not met yet credits nothing', async () => {
     for (let d = 1; d <= 2; d++) await saveGrade(db, FRAME.id, 'say', { level: 1, due: JAN(d) + 1 }, { at: JAN(d), correct: true, step: 1 });
     await markMet(db, FRAME.id, JAN(1));

@@ -259,17 +259,20 @@ export async function answeredSince(
 /**
  * The answers in `skills` to any of `itemIds` at or after `since`, oldest first: a round's
  * results come from its attempt rows (Ruling 20), so nothing like a score is stored.
+ * `stepped` (sentence rounds, P22): only attempts with a ladder step, so a Say credit for another
+ * item (step NULL) never changes that item's card in the round's tally.
  */
 export async function attemptsSince(
   db: SQLiteDatabase,
   skills: readonly Skill[],
   itemIds: string[],
   since: number,
+  opts: { stepped?: boolean } = {},
 ): Promise<{ itemId: string; skill: Skill; at: number; correct: boolean; helped?: true }[]> {
   if (itemIds.length === 0 || skills.length === 0) return [];
   const rows = await db.getAllAsync<{ item_id: string; skill: Skill; at: number; correct: number; helped: number }>(
     `SELECT item_id, skill, at, correct, helped FROM attempt
-     WHERE at >= ? AND skill IN (${skills.map(() => '?').join(', ')}) AND item_id IN (${itemIds.map(() => '?').join(', ')})
+     WHERE at >= ?${opts.stepped === true ? ' AND step IS NOT NULL' : ''} AND skill IN (${skills.map(() => '?').join(', ')}) AND item_id IN (${itemIds.map(() => '?').join(', ')})
      ORDER BY at, id`,
     since, ...skills, ...itemIds,
   );

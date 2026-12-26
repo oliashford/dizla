@@ -89,6 +89,14 @@ describe('learner db', () => {
     expect(await answeredSince(db, 'say', ['i1', 'i2'], 100)).toEqual(new Set(['i1', 'i2']));
   });
 
+  it('attemptsSince with stepped: only attempts with a ladder step (P22: a Say credit is no answer to a card)', async () => {
+    const db = await learner();
+    await saveGrade(db, 'i1', 'say', { level: 1, due: 1 }, { at: 100, correct: true, step: 1, sentenceId: 's1' });
+    await saveGrade(db, 'i1', 'say', { level: 0, due: 1 }, { at: 110, correct: false, heard: 'x', sentenceId: 's2' }); // a credit
+    expect(await attemptsSince(db, ['say'], ['i1'], 100, { stepped: true })).toEqual([{ itemId: 'i1', skill: 'say', at: 100, correct: true }]);
+    expect(await attemptsSince(db, ['say'], ['i1'], 100)).toHaveLength(2);
+  });
+
   it('attemptsSince: the answers in these skills to these items at or after the start, oldest first', async () => {
     const db = await learner();
     await saveGrade(db, 'i1', 'understand', { level: 1, due: 1 }, { at: 99, correct: true }); // before the round
