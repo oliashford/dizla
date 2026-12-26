@@ -3,6 +3,7 @@ import { item } from '../__fixtures__/item';
 import VERB_FORMS from '../__fixtures__/verb-forms.json';
 import {
   acceptedVariants,
+  capCandidates,
   collapseVariants,
   creditFor,
   firstWordHint,
@@ -192,5 +193,14 @@ describe('firstWordHint (ruling 5)', () => {
   it('the target’s first word, without punctuation', () => {
     expect(firstWordHint('Temos uma pergunta.')).toBe('It starts with "Temos".');
     expect(firstWordHint('Sim, sou eu.')).toBe('It starts with "Sim".');
+  });
+});
+
+describe('capCandidates (P21)', () => {
+  const cands = Array.from({ length: 20 }, (_, i) => ({ text: `c${i}`, slot: 0, kind: 'article' as const }));
+  it('target + variants + candidates are at most 20 scored texts; candidates are trimmed from the end', () => {
+    expect(capCandidates(cands, 0).map((c) => c.text)).toEqual(cands.slice(0, 19).map((c) => c.text));
+    expect(capCandidates(cands, 2).map((c) => c.text)).toEqual(cands.slice(0, 17).map((c) => c.text));
+    expect(capCandidates(cands.slice(0, 5), 2)).toHaveLength(5);
   });
 });

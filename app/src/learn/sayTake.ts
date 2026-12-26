@@ -1,7 +1,7 @@
 import { ITEMS } from '../content/packs';
 import { findHighlight, type Span } from './highlight';
 import { fold } from './search';
-import { words, type SentenceLex } from './sentenceCandidates';
+import { MAX_SENTENCE_CANDIDATES, words, type SentenceLex, type SlotCandidate } from './sentenceCandidates';
 import type { Item } from './types';
 
 // Pure pieces of Say sentences (Task 9): the lexicon for sentenceCandidates, pronoun tolerance
@@ -231,4 +231,13 @@ export function creditFor(target: string, slot: number, card: Item, teaches: str
 export function firstWordHint(target: string): string {
   const first = words(target)[0] ?? '';
   return `It starts with "${first.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')}".`;
+}
+
+/**
+ * P21: the candidates that fit in one score call beside the target and its `nVariants` accepted
+ * variants, at most MAX_SENTENCE_CANDIDATES texts in all (the transcript comes on top), trimmed
+ * from the end of the list (sentenceCandidates puts the focus item's slots first).
+ */
+export function capCandidates(cands: SlotCandidate[], nVariants: number): SlotCandidate[] {
+  return cands.slice(0, Math.max(0, MAX_SENTENCE_CANDIDATES - 1 - nVariants));
 }

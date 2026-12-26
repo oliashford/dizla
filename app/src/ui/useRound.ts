@@ -394,6 +394,21 @@ export function useRound<F>(opts: RoundOptions<F>) {
     [setSession],
   );
 
+  /**
+   * Records a skill state saved outside `save` (Say's credit miss for another item, design call 1)
+   * in the session's states, so a later card of that item is graded from it, not from the state
+   * before. Call it with no save in flight (a save in flight would set the states it started from).
+   * A resumed round reads states from the database, so it sees the saved state anyway.
+   */
+  const patchState = useCallback(
+    (itemId: string, skill: Skill, state: SkillState) => {
+      const s = sessionRef.current;
+      if (s.kind !== 'card') return;
+      setSession({ ...s, states: new Map(s.states).set(itemId, { ...s.states.get(itemId), [skill]: state }) });
+    },
+    [setSession],
+  );
+
   /** Moves on from a card already saved with `save(…, { stay })`, saving nothing. */
   const advance = useCallback(
     async (s: Card<F>) => {
@@ -408,7 +423,7 @@ export function useRound<F>(opts: RoundOptions<F>) {
     [moveOn],
   );
 
-  return { session, tappedCard, cardNow, setFace, save, resave, advance };
+  return { session, tappedCard, cardNow, setFace, save, resave, advance, patchState };
 }
 
 /** Whether this version has a card with this id (for CardHeading). */

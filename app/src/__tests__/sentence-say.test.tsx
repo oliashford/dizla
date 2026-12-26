@@ -477,6 +477,60 @@ describe('Say sentences: credit', () => {
       { item_id: FRAME.id, skill: 'say', correct: 0, helped: 0, heard: wrong, step: 2, sentence_id: sentence.id },
     ]);
   });
+
+  it('I1: when the credited item is a later card of the round, its card is graded from the state the credit produced', async () => {
+    await seedCorrect(FRAME.id, 2);
+    await resumeWith([FRAME.id, CONTA.id]);
+    await screen.findByText('Shops and services · card 1 of 2');
+    const wrong = 'Queria o conta, se faz favor.';
+    await card().findByText("I'd like the bill, please.");
+    await say('Hold to say it', wrong);
+    await card().findByText('You said "o" here');
+    const credit = (await getStates(db)).get(CONTA.id)?.say;
+    expect(credit?.level).toBe(0);
+    await tap("I don't know");
+    await tap('Next');
+
+    // Card 2: a say history now (the credit), so options, not Meet.
+    await screen.findByText('Shops and services · card 2 of 2');
+    const conta = pickSentence(CONTA, 1, await getMine(db), null)!;
+    expect(await card().findByText('Which is how you say it?')).toBeTruthy();
+    await tap(conta.pt);
+    await card().findByText('Right');
+    // Graded from the credit's state (level 0, due tomorrow; Ruling 35: no rise before due), not from no state (level 1).
+    expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 0, due: credit!.due });
+  });
+
+  it('P20: a mistake inside a taught item that is not met yet credits nothing', async () => {
+    for (let d = 1; d <= 2; d++) await saveGrade(db, FRAME.id, 'say', { level: 1, due: JAN(d) + 1 }, { at: JAN(d), correct: true, step: 1 });
+    await markMet(db, FRAME.id, JAN(1));
+    await resumeWith([FRAME.id]);
+    await screen.findByText('Shops and services · card 1 of 1');
+    const sentence = pickSentence(FRAME, 2, await getMine(db), null)!;
+    expect(sentence.pt).toBe('Queria a conta, se faz favor.');
+    await card().findByText(sentence.en);
+    await say('Hold to say it', 'Queria o conta, se faz favor.');
+    await card().findByText('You said "o" here');
+    await tick(0);
+    expect(attempts()).toEqual([]);
+    expect((await getStates(db)).get(CONTA.id)).toBeUndefined();
+  });
+
+  it('P21: a failed credit save is shown, and cleared when the card changes', async () => {
+    await seedCorrect(FRAME.id, 2);
+    await resumeWith([FRAME.id, CONTA.id]);
+    await screen.findByText('Shops and services · card 1 of 2');
+    const learner = jest.requireMock('../db/learner') as { saveGrade: (...a: unknown[]) => Promise<number> };
+    const spy = jest.spyOn(learner, 'saveGrade').mockRejectedValueOnce(new Error('disk full'));
+    await card().findByText("I'd like the bill, please.");
+    await say('Hold to say it', 'Queria o conta, se faz favor.');
+    expect(await card().findByText(/Couldn't save the miss for a-conta/)).toBeTruthy();
+    spy.mockRestore();
+    await tap("I don't know");
+    await tap('Next');
+    await screen.findByText('Shops and services · card 2 of 2');
+    expect(screen.queryByText(/Couldn't save the miss/)).toBeNull();
+  });
 });
 
 describe('Say sentences: step 3 (change it)', () => {

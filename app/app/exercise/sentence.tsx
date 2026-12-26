@@ -22,7 +22,7 @@ import { meaningMatch } from '../../src/learn/listen';
 import { meaningOptions, ptOptions } from '../../src/learn/meaningOptions';
 import { blankless, firstLetterHint, readOptions } from '../../src/learn/read';
 import { pickRound } from '../../src/learn/round';
-import { acceptedVariants, creditFor, firstWordHint, lexFor, pronounFor, pronounQueries, type LemmaForms, type Pronoun } from '../../src/learn/sayTake';
+import { acceptedVariants, capCandidates, creditFor, firstWordHint, lexFor, pronounFor, pronounQueries, type LemmaForms, type Pronoun } from '../../src/learn/sayTake';
 import { grade, gradeHelped } from '../../src/learn/schedule';
 import { fold } from '../../src/learn/search';
 import { sentenceCandidates, words, type SlotCandidate } from '../../src/learn/sentenceCandidates';
@@ -282,7 +282,10 @@ async function sayPrep(item: Item, sentence: Sentence, target: string): Promise<
   }
   const variants = acceptedVariants(target, { pronounOf: (w) => pronouns.get(w) ?? null });
   const taken = new Set(variants.map(fold));
-  const cands = sentenceCandidates({ ...sentence, pt: target }, item, lex).filter((c) => !taken.has(fold(c.text)));
+  const cands = capCandidates(
+    sentenceCandidates({ ...sentence, pt: target }, item, lex).filter((c) => !taken.has(fold(c.text))),
+    variants.length,
+  );
   return { cands, variants };
 }
 
@@ -336,7 +339,7 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
   const headerHeight = useHeaderHeight();
   const info = INFO[mode];
   const isPlayable = playableIn(info);
-  const { session, tappedCard, cardNow, setFace, save, advance } = useRound<Face>({
+  const { session, tappedCard, cardNow, setFace, save, advance, patchState } = useRound<Face>({
     activity: info.id,
     name: info.label,
     params: { topic: params.topic, item: params.item, resume: params.resume, go: params.go },
@@ -361,6 +364,9 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
     setSpeakingState(on);
   }, []);
   const [sayProblem, setSayProblem] = useState<string | null>(null);
+  // A take's or a credit's problem belongs to its card (P21).
+  const cardKey = session.kind === 'card' ? `${session.round.startedAt}:${session.remaining[0]}` : null;
+  useEffect(() => setSayProblem(null), [cardKey]);
 
   // Works out the card's step and sentence when it first shows (and again after a resume).
   const pendingKey = session.kind === 'card' && session.face.kind === 'pending' ? `${session.round.startedAt}:${session.remaining[0]}` : null;
@@ -523,30 +529,50 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
   };
 
   /**
-   * Design call 1: a say miss for each of `ids` (other items the sentence teaches), graded from its
-   * stored state, with the variant heard as the attempt's heard and the last mistake. A failure is
-   * shown, never dropped.
+   * Design call 1: a say miss for each of `ids` (other items the sentence teaches) that is met (in
+   * Mine, P20: an unmet item keeps its Meet), graded from its stored state, with the variant heard
+   * as the attempt's heard and the last mistake. Each saved state goes into the round's states
+   * (patchState, I1), so a later card of that item is graded from it. Returns the ids saved; a
+   * failure is shown, never dropped (the rest are then not saved, and a later mistake retries them).
    */
-  const saveCredit = async (ids: string[], heard: string, step: Step, sentenceId: string, startedAt: number) => {
+  const saveCredit = async (ids: string[], heard: string, step: Step, sentenceId: string, startedAt: number): Promise<string[]> => {
+    const saved: string[] = [];
+    let todo = ids;
     try {
       const db = await openLearner();
-      const states = await getStates(db);
+      const [states, mine] = await Promise.all([getStates(db), getMine(db)]);
+      todo = ids.filter((id) => mine.has(id));
       const now = Math.max(Date.now(), startedAt);
-      for (const id of ids) {
+      for (const id of todo) {
         const state = grade(states.get(id)?.say, false, now);
         state.lastWrong = heard;
         await saveGrade(db, id, 'say', state, { at: now, correct: false, heard, step, sentenceId });
+        patchState(id, 'say', state);
+        saved.push(id);
       }
     } catch (e) {
-      setSayProblem(`Couldn't save the miss for ${ids.join(', ')}: ${dbErrorText(e)}`);
+      setSayProblem(`Couldn't save the miss for ${todo.filter((id) => !saved.includes(id)).join(', ')}: ${dbErrorText(e)}`);
     }
+    return saved;
   };
 
-  /** What a Say take does to the card it was for, if that card is still on screen at the same step. */
-  const applyTake = (cardId: string, startedAt: number, step: Step, heard: Heard) => {
+  /** The card the take was for with its ready face, if it is still on screen at the same step and unanswered (or at steps 0–1). */
+  const takeCard = (cardId: string, startedAt: number, step: Step) => {
     const s = cardNow();
-    if (s === null || s.remaining[0] !== cardId || s.round.startedAt !== startedAt || s.face.kind !== 'ready' || s.face.step !== step) return;
-    const face = s.face;
+    if (s === null || s.remaining[0] !== cardId || s.round.startedAt !== startedAt || s.face.kind !== 'ready' || s.face.step !== step) return null;
+    return { s, face: s.face };
+  };
+
+  /**
+   * What a Say take does to the card it was for, if that card is still on screen at the same step.
+   * A mistake's credit is saved first (and patched into the round's states), then the card's face
+   * is changed and, when answered, saved: so the card's save never starts from states the credit
+   * hasn't reached.
+   */
+  const applyTake = async (cardId: string, startedAt: number, step: Step, heard: Heard) => {
+    const found = takeCard(cardId, startedAt, step);
+    if (found === null) return;
+    const { s, face } = found;
     const item = ITEM_BY_ID.get(cardId);
     const sentence = SENTENCE_BY_ID.get(face.sentenceId);
     if (item === undefined || sentence === undefined) throw new Error(`applyTake: no item ${cardId} or sentence ${face.sentenceId}`);
@@ -561,10 +587,12 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
     }
     const target = sayTarget(sentence, face.step).pt;
     const credit = creditFor(target, heard.slot, item, sentence.teaches).filter((id) => !face.credited.includes(id));
-    const next: Ready = { ...face, heard, credited: [...face.credited, ...credit] };
-    if (!face.missed) setFace(s, { ...next, missed: true, hint: firstWordHint(target) });
-    else reveal(s, { ...next, result: { verdict: 'wrong', answered: heard.heard, marked: null, spelt: null, saved: false } });
-    if (credit.length > 0) void saveCredit(credit, heard.heard, face.step, sentence.id, startedAt);
+    const credited = credit.length > 0 ? await saveCredit(credit, heard.heard, face.step, sentence.id, startedAt) : [];
+    const now = takeCard(cardId, startedAt, step);
+    if (now === null || now.face.result !== null) return;
+    const next: Ready = { ...now.face, heard, credited: [...now.face.credited, ...credited] };
+    if (!now.face.missed) setFace(now.s, { ...next, missed: true, hint: firstWordHint(target) });
+    else reveal(now.s, { ...next, result: { verdict: 'wrong', answered: heard.heard, marked: null, spelt: null, saved: false } });
   };
 
   /**
@@ -593,7 +621,7 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
       },
       done: (heard, problem) => {
         setSayProblem(problem);
-        applyTake(cardId, startedAt, step, heard);
+        void applyTake(cardId, startedAt, step, heard);
       },
     };
   };
