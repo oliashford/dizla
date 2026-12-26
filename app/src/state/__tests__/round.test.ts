@@ -1,5 +1,6 @@
 import { nodeDb } from '../../db/__fixtures__/nodeDb';
 import { getKv, initLearner, KV_ROUND, saveGrade, setKv } from '../../db/learner';
+import { ITEMS as PACK_ITEMS, sentencesFor } from '../../content/packs';
 import { item } from '../../learn/__fixtures__/item';
 import { cardSkills, clearRound, loadRound, startRound, type Round } from '../round';
 
@@ -119,6 +120,20 @@ describe('round state (Ruling 20)', () => {
       note: 'The saved round was cleared: 2 cards of the saved round are not in this version of dizla: gone1, gone2.',
     });
     expect(await getKv(db, KV_ROUND)).toBeNull();
+    warn.mockRestore();
+  });
+
+  it('a sentence round skips, with the same note, an item that has no sentence now (Review Focus 5)', async () => {
+    const db = await learner();
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const withOne = PACK_ITEMS.find((i) => sentencesFor(i.id).length > 0)!.id;
+    const without = PACK_ITEMS.find((i) => sentencesFor(i.id).length === 0)!.id;
+    const round: Round = { activity: 'hear-sentences', topicId: 'coping', itemIds: [without, withOne], startedAt: 0 };
+    await startRound(db, round);
+    expect(await loadRound(db, PACK_ITEMS)).toEqual({
+      resumed: { round, remaining: [withOne], unknown: [without], answered: 0, total: 1 },
+      note: `1 card of the saved round is not in this version of dizla: ${without}. They are skipped.`,
+    });
     warn.mockRestore();
   });
 

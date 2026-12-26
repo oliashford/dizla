@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { ITEMS, resolveTopicId, TOPICS } from '../content/packs';
 import { openLearner } from '../db/learner';
-import { activityInfo, topicLabel } from '../learn/activities';
+import { activityHref, activityInfo, topicLabel } from '../learn/activities';
 import { clearRound, loadRound, type LoadedRound, type ResumedRound } from '../state/round';
 import { dbErrorText } from './errors';
 import { startToken } from '../navigation';
@@ -25,7 +25,7 @@ export function ContinueCard({ resumed, prefix = false }: { resumed: ResumedRoun
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Continue ${what}, ${progress}`}
-      onPress={() => router.navigate({ pathname: `/exercise/${round.activity}`, params: { topic: topicId, resume: '1', go: startToken() } })}
+      onPress={() => router.navigate(activityHref(round.activity, { topic: topicId, resume: '1', go: startToken() }))}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <Text style={styles.what}>{prefix ? `Continue · ${what}` : what}</Text>

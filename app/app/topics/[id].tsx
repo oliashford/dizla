@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ITEMS, TOPICS, practisable } from '../../src/content/packs';
 import { getMine, openLearner } from '../../src/db/learner';
-import { ACTIVITIES } from '../../src/learn/activities';
+import { ACTIVITIES, activityHref } from '../../src/learn/activities';
 import { displayEn, displayPt } from '../../src/learn/display';
 import { metCount, topicItems } from '../../src/learn/topics';
 import { setCurrentTopic } from '../../src/state/currentTopic';
@@ -75,7 +75,7 @@ export default function TopicPage() {
           <Chip
             key={a.id}
             label={a.label}
-            onPress={() => router.navigate({ pathname: `/exercise/${a.id}`, params: { topic: topic.id, go: startToken() } })}
+            onPress={() => router.navigate(activityHref(a.id, { topic: topic.id, go: startToken() }))}
           />
         ))}
       </View>

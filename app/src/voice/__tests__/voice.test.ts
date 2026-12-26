@@ -1,6 +1,6 @@
 import type { VoiceDetail } from '../../../modules/voice-lab/src/VoiceLab.types';
 import VoiceLab from '../../../modules/voice-lab/src/VoiceLabModule';
-import { bestPtVoice, NoVoiceError, pickPtVoice, say, SPEECH_TIMEOUT_MESSAGE, speechTimeoutMs, toSsml } from '../voice';
+import { bestPtVoice, NoVoiceError, pickPtVoice, say, SLOW_RATE, SPEECH_TIMEOUT_MESSAGE, speechTimeoutMs, toSsml } from '../voice';
 
 type Listener = (e: { id: string; interrupted?: boolean; code?: number }) => void;
 
@@ -93,6 +93,15 @@ describe('say', () => {
     await expect(p).rejects.toBeInstanceOf(NoVoiceError);
     await expect(p).rejects.toThrow('No pt-PT voice installed');
     expect(lab.speakSsml).not.toHaveBeenCalled();
+  });
+
+  it('speaks at a given rate (the slow ▶︎), and at SPEECH_RATE when none is given', async () => {
+    lab.getVoiceDetails.mockResolvedValue([voice({ id: 'pt-voice' })]);
+    void say('a ementa', SLOW_RATE);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(lab.speakSsml).toHaveBeenCalledWith(expect.any(String), '<speak>a ementa</speak>', 'pt-voice', SLOW_RATE);
+    expect(SLOW_RATE).toBeLessThan(1);
+    emit('onDone', { id: lab.speakSsml.mock.calls[0][0], interrupted: false });
   });
 
   it('speaks with the chosen voice and resolves when the engine is done', async () => {

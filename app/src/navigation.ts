@@ -9,6 +9,7 @@ export const HIDDEN_ROUTES: readonly string[] = [
   'exercise/listen',
   'exercise/speak',
   'exercise/vocab',
+  'exercise/sentence',
   'backup',
 ];
 

@@ -22,6 +22,8 @@ function message(e: unknown): string {
  * settled: an error it throws is the screen's, logged with console.error, not shown as "Couldn't play it".
  * `onSpeakingChange`: true when speech starts, false when it ends however it ends.
  * `disabled`: ▶︎ is off and plays nothing (Speak, while the mic is on: it would hear the phone).
+ * `rate`: the speech rate (say's default when absent). Below 1 it is the slow ▶︎, labelled
+ * "Hear it slowly" ("▶︎ Slowly") so it can sit beside the normal one.
  */
 export function HearIt({
   text,
@@ -29,13 +31,16 @@ export function HearIt({
   onPlayed,
   onSpeakingChange,
   disabled = false,
+  rate,
 }: {
   text: string;
   autoPlay?: boolean;
   onPlayed?: () => void;
   onSpeakingChange?: (speaking: boolean) => void;
   disabled?: boolean;
+  rate?: number;
 }) {
+  const slow = rate !== undefined && rate < 1;
   const [state, setState] = useState<State>({ kind: 'idle' });
   // Guards a double tap before the disabled state renders.
   const busy = useRef(false);
@@ -65,7 +70,7 @@ export function HearIt({
     onSpeakingRef.current?.(true);
     let playedThrough = false;
     try {
-      const { interrupted } = await say(text);
+      const { interrupted } = await say(text, rate);
       setState({ kind: 'idle' });
       playedThrough = !interrupted;
     } catch (e) {
@@ -99,14 +104,14 @@ export function HearIt({
     <View>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Hear it"
+        accessibilityLabel={slow ? 'Hear it slowly' : 'Hear it'}
         accessibilityState={{ disabled: disabled || state.kind === 'speaking', busy: state.kind === 'speaking' }}
         disabled={disabled || state.kind === 'speaking'}
         // play() handles every outcome itself; the press doesn't wait for the speech to end.
         onPress={() => void play()}
         style={({ pressed }) => [styles.act, disabled && styles.off, pressed && styles.pressed]}
       >
-        <Text style={styles.actText}>▶︎ Hear it</Text>
+        <Text style={styles.actText}>{slow ? '▶︎ Slowly' : '▶︎ Hear it'}</Text>
       </Pressable>
       {state.kind === 'noVoice' && <NoVoice detail="Install the Portuguese (Portugal) voice, then tap ▶︎ again." />}
       {state.kind === 'error' && <Text style={styles.error}>{state.message}</Text>}

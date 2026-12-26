@@ -3,6 +3,8 @@ import VoiceLab from '../../modules/voice-lab/src/VoiceLabModule';
 
 /** Speech rate passed to the engine (1.0 = the voice's normal speed). */
 export const SPEECH_RATE = 1.0;
+/** The slow ▶︎ on sentences (provisional: tune on the phone). */
+export const SLOW_RATE = 0.7;
 
 /** No installed, offline pt-PT voice. The UI offers "Install voice" (VoiceLab.openInstallVoiceData). */
 export class NoVoiceError extends Error {
@@ -64,9 +66,9 @@ export const SPEECH_TIMEOUT_MESSAGE = "Speech didn't finish (engine gave no resp
  * Speaks `text` with the best pt-PT voice. Resolves when the engine is done, with `interrupted`
  * true when the speech was cut off (stopSpeech, or a newer one) rather than played to the end; rejects with NoVoiceError when there is no voice, with the engine's
  * error code when speaking fails, and after speechTimeoutMs(text) with no done/error event
- * (it then stops the engine). Never hangs.
+ * (it then stops the engine). Never hangs. `rate`: the engine's speech rate (default SPEECH_RATE).
  */
-export async function say(text: string): Promise<{ interrupted: boolean }> {
+export async function say(text: string, rate: number = SPEECH_RATE): Promise<{ interrupted: boolean }> {
   const voiceId = await bestPtVoice();
   if (voiceId === null) throw new NoVoiceError();
   await configureAudioOnce();
@@ -95,7 +97,7 @@ export async function say(text: string): Promise<{ interrupted: boolean }> {
         console.warn(`[dizla] stopping speech after a timeout failed: ${e instanceof Error ? e.message : String(e)}`),
       );
     }, speechTimeoutMs(text));
-    VoiceLab.speakSsml(id, toSsml(text), voiceId, SPEECH_RATE).catch((e: unknown) => finish(e));
+    VoiceLab.speakSsml(id, toSsml(text), voiceId, rate).catch((e: unknown) => finish(e));
   });
 }
 

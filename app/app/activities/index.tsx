@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { TOPICS } from '../../src/content/packs';
 import { openLearner } from '../../src/db/learner';
-import { ACTIVITIES } from '../../src/learn/activities';
+import { ACTIVITIES, activityHref } from '../../src/learn/activities';
 import { getCurrentTopic, setCurrentTopic } from '../../src/state/currentTopic';
 import { Chip } from '../../src/ui/Chip';
 import { ContinueSlot, useSavedRound } from '../../src/ui/ContinueCard';
@@ -87,7 +87,7 @@ export default function Activities() {
         <Pressable
           key={a.id}
           accessibilityRole="button"
-          onPress={() => router.navigate({ pathname: `/exercise/${a.id}`, params: { topic: data.topic, go: startToken() } })}
+          onPress={() => router.navigate(activityHref(a.id, { topic: data.topic, go: startToken() }))}
           style={({ pressed }) => [styles.act, pressed && styles.pressed]}
         >
           <Text style={styles.actLabel}>{a.label}</Text>

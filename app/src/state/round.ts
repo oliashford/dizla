@@ -48,7 +48,9 @@ function skippedText(ids: string[]): string {
 function checkRound(value: unknown): Round {
   if (typeof value !== 'object' || value === null) throw new Error('not an object');
   const r = value as Record<string, unknown>;
-  if (!ACTIVITIES.some((a) => a.id === r.activity)) throw new Error(`activity must be listen/speak/vocab, got ${JSON.stringify(r.activity)}`);
+  if (!ACTIVITIES.some((a) => a.id === r.activity)) {
+    throw new Error(`activity must be ${ACTIVITIES.map((a) => a.id).join('/')}, got ${JSON.stringify(r.activity)}`);
+  }
   if (typeof r.topicId !== 'string' || r.topicId === '') throw new Error('topicId must be a non-empty string');
   if (!Array.isArray(r.itemIds) || !r.itemIds.every((id) => typeof id === 'string' && id !== '')) {
     throw new Error('itemIds must be a list of item ids');
@@ -95,7 +97,8 @@ export async function startRound(db: SQLiteDatabase, round: Round): Promise<void
 /**
  * The saved round and its playable cards still to play, in order; resumed is null if none is
  * saved. A round with nothing playable remaining is cleared. Cards whose ids `items` lacks are
- * skipped and reported (note + console.warn), never silently dropped; if they were all that was
+ * skipped and reported (note + console.warn), never silently dropped (so are items the activity
+ * can't play: a sentence activity's item with no sentence, ActivityInfo.eligible); if they were all that was
  * left, the round is cleared and the note says so. An unreadable saved round throws (it is left
  * in place, not silently dropped; clearRound discards it).
  */
@@ -108,7 +111,9 @@ export async function loadRound(db: SQLiteDatabase, items: readonly Item[]): Pro
   } catch (e) {
     throw new Error(`The saved round in learner.db is unreadable (${e instanceof Error ? e.message : String(e)})`);
   }
-  const known = new Set(items.map((i) => i.id));
+  // A sentence activity can't play an item with no sentence now: it is skipped like a missing one.
+  const { eligible } = activityInfo(round.activity);
+  const known = new Set(items.filter((i) => eligible === undefined || eligible(i)).map((i) => i.id));
   const unknown = round.itemIds.filter((id) => !known.has(id));
   // A card is answered by an attempt in its own skill since the start (Rulings 20, 34).
   const skills = cardSkills(round);

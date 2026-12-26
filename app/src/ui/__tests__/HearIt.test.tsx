@@ -82,4 +82,12 @@ describe('HearIt', () => {
     await flush();
     expect(VoiceLab.speakSsml).not.toHaveBeenCalled();
   });
+
+  it('rate: speaks at that rate, labelled "Hear it slowly"', async () => {
+    await renderRouter({ index: () => <HearIt text="a conta" rate={0.7} /> });
+    await act(async () => fireEvent.press(screen.getByLabelText('Hear it slowly')));
+    await flush();
+    expect(VoiceLab.speakSsml).toHaveBeenCalledWith(expect.any(String), '<speak>a conta</speak>', 'pt-voice', 0.7);
+    expect(screen.getByText('▶︎ Slowly')).toBeTruthy();
+  });
 });
