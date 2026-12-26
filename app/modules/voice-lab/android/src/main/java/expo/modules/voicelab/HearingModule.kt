@@ -71,16 +71,17 @@ class HearingModule : Module() {
    * The last take's encoder output, so transcribe() then score() on one take encodes once.
    * Keyed on the uri plus the file's length and lastModified, so a re-recorded file at the same
    * uri is encoded again. Speak records every take to the same file (speak-take.wav), so the
-   * samples must also be equal (a few hundred KB compared, far cheaper than an encode): a new
-   * take that happened to match length and mtime is never served the old encoding. One take at
-   * a time. Only touched on `worker` (a single thread), and cleared whenever the model is
-   * loaded, reloaded or closed.
+   * samples' SHA-256 must also be equal (far cheaper than an encode): a new take that happened to
+   * match length and mtime is never served the old encoding. Only the hash is kept, never the
+   * samples, so the learner's voice isn't held in memory after the take's file is deleted
+   * (ruling P23). One take at a time. Only touched on `worker` (a single thread), and cleared
+   * whenever the model is loaded, reloaded or closed.
    */
   private class EncodedTake(
     val uri: String,
     val length: Long,
     val lastModified: Long,
-    val samples: FloatArray,
+    val samplesHash: ByteArray,
     val enc: Parakeet.Encoded,
   )
   private var lastTake: EncodedTake? = null
@@ -89,16 +90,24 @@ class HearingModule : Module() {
   private fun takeFile(uri: String): File =
     File(Uri.parse(uri).path ?: throw CodedException("BadPath", uri, null))
 
+  /** SHA-256 of `samples` as little-endian float32 bytes (EncodedTake's stale check, P23). */
+  private fun samplesHash(samples: FloatArray): ByteArray {
+    val bytes = ByteBuffer.allocate(samples.size * 4).order(ByteOrder.LITTLE_ENDIAN)
+    bytes.asFloatBuffer().put(samples)
+    return MessageDigest.getInstance("SHA-256").digest(bytes.array())
+  }
+
   /** Encoder output for the take at `uri` (on `worker` only): from the cache when the file is unchanged. */
   private fun encodeTake(m: Parakeet, uri: String, file: File, samples: FloatArray): Parakeet.Encoded {
     val length = file.length()
     val lastModified = file.lastModified()
+    val hash = samplesHash(samples)
     lastTake?.let {
-      if (it.uri == uri && it.length == length && it.lastModified == lastModified && it.samples.contentEquals(samples)) return it.enc
+      if (it.uri == uri && it.length == length && it.lastModified == lastModified && it.samplesHash.contentEquals(hash)) return it.enc
     }
     lastTake = null
     val enc = m.encode(samples)
-    lastTake = EncodedTake(uri, length, lastModified, samples, enc)
+    lastTake = EncodedTake(uri, length, lastModified, hash, enc)
     return enc
   }
 
