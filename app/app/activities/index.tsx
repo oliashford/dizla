@@ -1,10 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Fragment, useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { TOPICS } from '../../src/content/packs';
 import { openLearner } from '../../src/db/learner';
-import { ACTIVITIES, activityHref } from '../../src/learn/activities';
+import { ACTIVITY_SECTIONS, activityHref } from '../../src/learn/activities';
 import { getCurrentTopic, setCurrentTopic } from '../../src/state/currentTopic';
 import { Chip } from '../../src/ui/Chip';
 import { ContinueSlot, useSavedRound } from '../../src/ui/ContinueCard';
@@ -17,7 +17,8 @@ const TOPIC_CHIPS = [...TOPICS, { id: 'mixed', name: 'Mixed' }];
 
 /**
  * Activities: Continue (if a round is saved), the topic chips plus Mixed (the app-wide current
- * topic), then Listen / Speak / Vocab, each opening that exercise for the current topic.
+ * topic), then the Sentences activities above the Words ones, each opening that exercise for the
+ * current topic.
  */
 export default function Activities() {
   const [data, setData] = useState<Data>({ kind: 'loading' });
@@ -83,16 +84,21 @@ export default function Activities() {
       </View>
       {saveError !== null && <Text style={styles.error}>{saveError}</Text>}
 
-      {ACTIVITIES.map((a) => (
-        <Pressable
-          key={a.id}
-          accessibilityRole="button"
-          onPress={() => router.navigate(activityHref(a.id, { topic: data.topic, go: startToken() }))}
-          style={({ pressed }) => [styles.act, pressed && styles.pressed]}
-        >
-          <Text style={styles.actLabel}>{a.label}</Text>
-          <Text style={styles.muted}>{a.blurb}</Text>
-        </Pressable>
+      {ACTIVITY_SECTIONS.map((section) => (
+        <Fragment key={section.title}>
+          <Text style={[styles.muted, styles.heading]}>{section.title}</Text>
+          {section.activities.map((act) => (
+            <Pressable
+              key={act.id}
+              accessibilityRole="button"
+              onPress={() => router.navigate(activityHref(act.id, { topic: data.topic, go: startToken() }))}
+              style={({ pressed }) => [styles.act, pressed && styles.pressed]}
+            >
+              <Text style={styles.actLabel}>{act.label}</Text>
+              <Text style={styles.muted}>{act.blurb}</Text>
+            </Pressable>
+          ))}
+        </Fragment>
       ))}
     </ScrollView>
   );

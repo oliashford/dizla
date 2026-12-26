@@ -59,6 +59,17 @@ export function nothingToPractise(key: string, topicId: string, metAny: boolean)
       };
 }
 
+/** A sentence activity opened on a topic where no item has a sentence to carry a card. */
+export function noSentences(key: string): Message {
+  return {
+    kind: 'message',
+    key,
+    text: 'No sentences for this topic yet',
+    hint: 'Try Mixed or another topic in Activities.',
+    actions: [toActivities],
+  };
+}
+
 /**
  * A one-card round asked for an item that is never practised on its own: a frame (`practisable`),
  * whose blank text-to-speech would read out.

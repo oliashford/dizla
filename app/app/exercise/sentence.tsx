@@ -6,7 +6,7 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 
 import { hearing } from '../../modules/voice-lab/src/HearingModule';
 import { ROUND_SIZE } from '../../src/config';
-import { ITEMS, SENTENCES, type Change, type Sentence } from '../../src/content/packs';
+import { ITEMS, SENTENCES, practisable, type Change, type Sentence } from '../../src/content/packs';
 import { formsOf, openDictionary, verbReadings } from '../../src/db/dictionary';
 import { getMine, getStates, histories, openLearner, saveGrade } from '../../src/db/learner';
 import { judgeSentence, type SentenceJudgement } from '../../src/hearing/judgeSentence';
@@ -26,6 +26,7 @@ import { acceptedVariants, capCandidates, creditFor, firstWordHint, lexFor, pron
 import { grade, gradeHelped } from '../../src/learn/schedule';
 import { fold } from '../../src/learn/search';
 import { sentenceCandidates, words, type SlotCandidate } from '../../src/learn/sentenceCandidates';
+import { topicItems } from '../../src/learn/topics';
 import type { Item, ItemStates, SkillState } from '../../src/learn/types';
 import type { Round } from '../../src/state/round';
 import { dbErrorText } from '../../src/ui/errors';
@@ -35,6 +36,7 @@ import {
   DoneScreen,
   exerciseStyles as styles,
   MessageScreen,
+  noSentences,
   nothingToPractise,
   Problem,
   toActivities,
@@ -164,7 +166,11 @@ const dealFor =
     const topicId = p.topic as string;
     const mine = await getMine(db);
     const items = pickRound({ skill, topicId, items: ITEMS, states, mine, now, size: ROUND_SIZE, eligible: info.eligible });
-    if (items.length === 0) return nothingToPractise(key, topicId, ITEMS.some((i) => mine.has(i.id)));
+    if (items.length === 0) {
+      // A topic with nothing playable at all is not one that is merely all practised.
+      if (topicId !== 'mixed' && !topicItems(ITEMS, topicId).some((i) => practisable(i) && playableIn(info)(i.id))) return noSentences(key);
+      return nothingToPractise(key, topicId, ITEMS.some((i) => mine.has(i.id)));
+    }
     return { activity: info.id, topicId, itemIds: items.map((i) => i.id), startedAt: now };
   };
 

@@ -1,10 +1,10 @@
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
-import { useCallback, useLayoutEffect, useState } from 'react';
+import { Fragment, useCallback, useLayoutEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { ITEMS, TOPICS, practisable } from '../../src/content/packs';
 import { getMine, openLearner } from '../../src/db/learner';
-import { ACTIVITIES, activityHref } from '../../src/learn/activities';
+import { ACTIVITY_SECTIONS, activityHref } from '../../src/learn/activities';
 import { displayEn, displayPt } from '../../src/learn/display';
 import { metCount, topicItems } from '../../src/learn/topics';
 import { setCurrentTopic } from '../../src/state/currentTopic';
@@ -15,7 +15,7 @@ import { startToken } from '../../src/navigation';
 type Data = { kind: 'loading' } | { kind: 'ready'; mine: Set<string> } | { kind: 'error'; message: string };
 
 /**
- * A topic: its Listen / Speak / Vocab chips, then every one of its words, the met ones marked ✓.
+ * A topic: its activity chips (Sentences, then Words), then every one of its words, the met ones marked ✓.
  * Frames are listed but never dealt, so they take no ✓ and don't count in "N of M met".
  * It is the topic's reference list: opening a word shows its entry but does not add it to Mine.
  * Opening the page makes this the current topic (shared with Activities).
@@ -70,16 +70,20 @@ export default function TopicPage() {
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.muted}>Practise this topic</Text>
-      <View style={styles.chips}>
-        {ACTIVITIES.map((a) => (
-          <Chip
-            key={a.id}
-            label={a.label}
-            onPress={() => router.navigate(activityHref(a.id, { topic: topic.id, go: startToken() }))}
-          />
-        ))}
-      </View>
-
+      {ACTIVITY_SECTIONS.map((section) => (
+        <Fragment key={section.title}>
+          <Text style={[styles.muted, styles.section]}>{section.title}</Text>
+          <View style={styles.chips}>
+            {section.activities.map((a) => (
+              <Chip
+                key={a.id}
+                label={a.label}
+                onPress={() => router.navigate(activityHref(a.id, { topic: topic.id, go: startToken() }))}
+              />
+            ))}
+          </View>
+        </Fragment>
+      ))}
       {topicError !== null && <Text style={styles.error}>{topicError}</Text>}
       {data.kind === 'error' && <Text style={styles.error}>{data.message}</Text>}
       {data.kind === 'ready' && (
@@ -120,6 +124,7 @@ const styles = StyleSheet.create({
   content: { padding: 14 },
   muted: { color: '#777', fontSize: 13 },
   heading: { marginTop: 14, marginBottom: 2 },
+  section: { marginTop: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 6 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: '#eee' },
   pressed: { backgroundColor: '#f3faf6' },

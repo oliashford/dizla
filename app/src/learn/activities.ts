@@ -37,6 +37,15 @@ export const ACTIVITIES: readonly ActivityInfo[] = [
   { id: 'read-sentences', label: 'Read sentences', blurb: 'Read a sentence, say what it means', skills: ['understand'], sentenceSkill: 'understand', eligible: hasSentence },
 ];
 
+/**
+ * ACTIVITIES as Activities and the topic page list them: the sentence activities above the word
+ * drills.
+ */
+export const ACTIVITY_SECTIONS: readonly { title: string; activities: readonly ActivityInfo[] }[] = [
+  { title: 'Sentences', activities: ACTIVITIES.filter((a) => a.sentenceSkill !== undefined) },
+  { title: 'Words', activities: ACTIVITIES.filter((a) => a.sentenceSkill === undefined) },
+];
+
 export function activityInfo(id: Activity): ActivityInfo {
   const info = ACTIVITIES.find((a) => a.id === id);
   if (info === undefined) throw new Error(`unknown activity "${String(id)}"`);

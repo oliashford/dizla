@@ -11,8 +11,9 @@ import Word from '../../app/word/[id]';
 import Vocab from '../../app/exercise/vocab';
 import Listen from '../../app/exercise/listen';
 import Speak from '../../app/exercise/speak';
+import Sentence from '../../app/exercise/sentence';
 import Backup from '../../app/backup';
-import { ITEMS, TOPICS, loadPacks, practisable } from '../content/packs';
+import { ITEMS, TOPICS, loadPacks, practisable, sentencesFor } from '../content/packs';
 import { discardBackup, exportLearner, pickBackup, restoreBackup, RestoreError, shareSafetyCopy } from '../data/backup';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
 import { getKv, getMine, initLearner, KV_CURRENT_TOPIC, KV_ROUND, markMet, openLearner, saveGrade, setKv } from '../db/learner';
@@ -61,6 +62,7 @@ const routes = {
   'exercise/vocab': Vocab,
   'exercise/listen': Listen,
   'exercise/speak': Speak,
+  'exercise/sentence': Sentence,
   backup: Backup,
 };
 
@@ -71,6 +73,18 @@ const SHOPS = inTopic('shops-services');
 const SHOPS_DEALT = dealtIn('shops-services');
 const SHOPS_FRAMES = SHOPS.filter((i) => !practisable(i));
 const NEIGHBOURS = inTopic('neighbours');
+/** Dealt shops-services items with a sentence: what the sentence activities can play. */
+const SHOPS_SENTENCED = SHOPS_DEALT.filter((i) => sentencesFor(i.id).length > 0);
+
+const SECTION_AND_ROWS = /^(Sentences|Words|Hear sentences|Say sentences|Read sentences|Listen|Speak|Vocab)$/;
+/** The two section headings and the activity rows or chips, top to bottom. */
+const sectionsInScreenOrder = () => screen.getAllByText(SECTION_AND_ROWS).map((n) => n.props.children);
+const SECTIONED = ['Sentences', 'Hear sentences', 'Say sentences', 'Read sentences', 'Words', 'Listen', 'Speak', 'Vocab'];
+const SENTENCE_ROUTES = [
+  ['Hear sentences', 'hear'],
+  ['Say sentences', 'say'],
+  ['Read sentences', 'understand'],
+] as const;
 
 /** Every dealt shops-services item in Mine, and neither of its skills due for days. */
 async function allShopsPractised() {
@@ -221,6 +235,20 @@ describe('Topic page', () => {
     expect(await screen.findByText(/^Speak needs the microphone/)).toBeTruthy();
   });
 
+  it('shows the Sentences chips above the Words chips', async () => {
+    await renderRouter(routes, { initialUrl: '/topics/shops-services' });
+    await screen.findByText(/^Words · /);
+    expect(sectionsInScreenOrder()).toEqual(SECTIONED);
+  });
+
+  it.each(SENTENCE_ROUTES)('its %s chip opens the sentence exercise for this topic', async (label, skill) => {
+    await renderRouter(routes, { initialUrl: '/topics/shops-services' });
+    await screen.findByText(/^Words · /);
+    await act(async () => fireEvent.press(screen.getByText(label)));
+    expect(screen).toHavePathname('/exercise/sentence');
+    expect(screen).toHaveSearchParams({ skill, topic: 'shops-services', go: expect.any(String) });
+  });
+
   it('still lists the words when saving the current topic fails', async () => {
     await markMet(db, NEIGHBOURS[0].id, 1);
     db.raw.exec('DROP TABLE kv');
@@ -283,6 +311,69 @@ describe('Activities', () => {
     expect(await getKv(db, KV_ROUND)).toBeNull();
     expect(screen.queryByText('Discard saved round')).toBeNull();
     expect(screen.queryByText(/unreadable/)).toBeNull();
+  });
+});
+
+describe('Activities sections', () => {
+  const openActivities = async (topic: string) => {
+    await setKv(db, KV_CURRENT_TOPIC, topic);
+    await renderRouter(routes, { initialUrl: '/activities' });
+    await screen.findByLabelText('Topic: Mixed');
+  };
+
+  it('shows a Sentences section above a Words section', async () => {
+    await openActivities('shops-services');
+    expect(sectionsInScreenOrder()).toEqual(SECTIONED);
+  });
+
+  it.each(SENTENCE_ROUTES)('%s opens the sentence exercise for the current topic', async (label, skill) => {
+    await openActivities('shops-services');
+    await act(async () => fireEvent.press(screen.getByText(label)));
+    expect(screen).toHavePathname('/exercise/sentence');
+    expect(screen).toHaveSearchParams({ skill, topic: 'shops-services', go: expect.any(String) });
+  });
+
+  it.each([
+    ['Listen', 'listen'],
+    ['Speak', 'speak'],
+    ['Vocab', 'vocab'],
+  ])('%s opens its word exercise for the current topic', async (label, id) => {
+    await openActivities('shops-services');
+    await act(async () => fireEvent.press(screen.getByText(label)));
+    expect(screen).toHavePathname(`/exercise/${id}`);
+    expect(screen).toHaveSearchParams({ topic: 'shops-services', go: expect.any(String) });
+  });
+
+  it('Continue shows a saved sentence round with its label and resumes it', async () => {
+    const ids = SHOPS_SENTENCED.slice(0, 2).map((i) => i.id);
+    await startRound(db, { activity: 'read-sentences', topicId: 'shops-services', itemIds: ids, startedAt: 10 });
+    await renderRouter(routes, { initialUrl: '/activities' });
+    await act(async () =>
+      fireEvent.press(await screen.findByLabelText('Continue Read sentences · Shops and services, 0 of 2')),
+    );
+    expect(screen).toHavePathname('/exercise/sentence');
+    expect(screen).toHaveSearchParams({ skill: 'understand', topic: 'shops-services', resume: '1', go: expect.any(String) });
+  });
+
+  it('a topic with no sentences says so, worded for sentences', async () => {
+    expect(NEIGHBOURS.some((i) => sentencesFor(i.id).length > 0)).toBe(false);
+    await openActivities('neighbours');
+    await act(async () => fireEvent.press(screen.getByText('Read sentences')));
+    expect(await screen.findByText('No sentences for this topic yet')).toBeTruthy();
+    expect(screen.queryByText(/^Nothing to practise/)).toBeNull();
+    expect(screen.getByText('Back to Activities')).toBeTruthy();
+  });
+
+  it('a topic with sentences but none due or new does not claim it has none', async () => {
+    const later = Date.now() + 5 * 24 * 60 * 60 * 1000;
+    for (const item of SHOPS_SENTENCED) {
+      await markMet(db, item.id, 1);
+      await saveGrade(db, item.id, 'understand', { level: 2, due: later }, { at: 1, correct: true });
+    }
+    await openActivities('shops-services');
+    await act(async () => fireEvent.press(screen.getByText('Read sentences')));
+    expect(await screen.findByText(/^Nothing to practise in Shops and services right now/)).toBeTruthy();
+    expect(screen.queryByText('No sentences for this topic yet')).toBeNull();
   });
 });
 
