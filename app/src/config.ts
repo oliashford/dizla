@@ -37,3 +37,54 @@ export const OPEN_MARGIN = 4;
  * '[dizla] speak' log (dissimilarity) with OPEN_MARGIN.
  */
 export const OPEN_DISSIMILAR = 0.5;
+
+/**
+ * Sentence Speak floor, log P per BPE token: a sentence take is called at all (correct or a
+ * mistake) only if the winning version scores above this many times its own token count
+ * (ScoreResult.tokens). Per token, not per word: sentence versions differ in length.
+ * PROVISIONAL: from docs/superpowers/research/2026-12-25-speech-tech-sentences.md §1; tune from
+ * the '[dizla] speak-sentence' log (scores, tokens).
+ */
+export const SENTENCE_FLOOR_PER_TOKEN = -3;
+
+/**
+ * Sentence Speak margin, log P: the winning version (the target, or a same-length wrong version)
+ * must beat the runner-up by at least this much; below it the take is "not sure".
+ * PROVISIONAL: from docs/superpowers/research/2026-12-25-speech-tech-sentences.md §1; tune from
+ * the '[dizla] speak-sentence' log (margins).
+ */
+export const SENTENCE_MARGIN = 1.0;
+
+/**
+ * Margin a dropped-word version needs to be called a mistake. Larger than SENTENCE_MARGIN: a
+ * shorter version scores better for free, and can itself be fine pt-PT ("Tem ementa em inglês?"
+ * for "Tem a ementa em inglês?").
+ * PROVISIONAL: from docs/superpowers/research/2026-12-25-speech-tech-sentences.md §1; tune from
+ * the '[dizla] speak-sentence' log (margins).
+ */
+export const DROPPED_MARGIN = 6;
+
+/**
+ * Sentence open-competitor margin, log P (as OPEN_MARGIN for words): "other" needs the free
+ * transcript to beat the best version by more than this.
+ * PROVISIONAL: from docs/superpowers/research/2026-12-25-speech-tech-sentences.md §1; tune from
+ * the '[dizla] speak-sentence' log (openGap) with SENTENCE_OPEN_DISSIMILAR.
+ */
+export const SENTENCE_OPEN_MARGIN = 4;
+
+/**
+ * Sentence open-competitor similarity (as OPEN_DISSIMILAR, but by words, 0–1): "other" also needs
+ * the transcript to be at least this word-unlike the closest version (wordDissimilarity), so one
+ * wrong word in a long sentence is never "something else".
+ * PROVISIONAL: from docs/superpowers/research/2026-12-25-speech-tech-sentences.md §1; tune from
+ * the '[dizla] speak-sentence' log with SENTENCE_OPEN_MARGIN.
+ */
+export const SENTENCE_OPEN_DISSIMILAR = 0.5;
+
+/**
+ * A target word whose alignment score (ScoreResult.targetWords) is under this, log P, is shown as
+ * weak on a sentence take.
+ * PROVISIONAL: from docs/superpowers/research/2026-12-25-speech-tech-sentences.md §1; tune from
+ * the '[dizla] speak-sentence' log (targetWords).
+ */
+export const WEAK_WORD = -5;

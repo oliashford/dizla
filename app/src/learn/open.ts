@@ -52,6 +52,31 @@ export function dissimilarity(transcript: string, candidates: string[]): number 
   return best;
 }
 
+/**
+ * How unlike two texts are by words: word-level edit distance (each word compared as squash())
+ * / the longer word count. Words are plain()'s, so punctuation-only pieces don't count. 0 = the
+ * same words; 1 = nothing in common; two texts with no words are 0.
+ */
+export function wordDissimilarity(a: string, b: string): number {
+  const split = (t: string) => {
+    const p = plain(t);
+    return p === '' ? [] : p.split(' ').map(squash);
+  };
+  const x = split(a);
+  const y = split(b);
+  const len = Math.max(x.length, y.length);
+  if (len === 0) return 0;
+  let prev = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= y.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x[i - 1] === y[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[y.length] / len;
+}
+
 /** True when the transcript has no words at all (silence, a breath, only punctuation). */
 export function heardNothing(transcript: string): boolean {
   return plain(transcript) === '';
