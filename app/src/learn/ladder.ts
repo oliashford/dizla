@@ -51,3 +51,24 @@ export function pickSentence(
     .sort((a, b) => a.extra - b.extra || a.band - b.band || a.unmet - b.unmet || a.repeat - b.repeat || a.index - b.index);
   return ranked[0]?.s ?? null;
 }
+
+/**
+ * Say's sentence for `item` at `step` (ruling P18). At step 3 it picks a sentence with a `change`
+ * first: of the item's sentences that have one and at most 1 unmet item (as pickSentence counts
+ * them), pickSentence's choice. With none, and at steps 0–2, pickSentence's normal choice. Hear and
+ * Read use pickSentence.
+ */
+export function pickSaySentence(
+  item: Item,
+  step: Step,
+  mine: Set<string>,
+  last: string | null,
+  sentences: Sentence[] = sentencesFor(item.id),
+): Sentence | null {
+  if (step === 3) {
+    const unmet = (s: Sentence) => s.teaches.filter((id) => id !== item.id && !mine.has(id)).length;
+    const changes = sentences.filter((s) => s.change !== undefined && unmet(s) <= 1);
+    if (changes.length > 0) return pickSentence(item, step, mine, last, changes);
+  }
+  return pickSentence(item, step, mine, last, sentences);
+}

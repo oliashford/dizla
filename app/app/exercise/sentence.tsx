@@ -17,7 +17,7 @@ import { activityInfo, sentenceActivity, type ActivityInfo } from '../../src/lea
 import { dictationHint, markDictation, type DictationResult } from '../../src/learn/dictation';
 import { displayEn } from '../../src/learn/display';
 import { findHighlight, type Span } from '../../src/learn/highlight';
-import { ladderStep, pickSentence, type Step } from '../../src/learn/ladder';
+import { ladderStep, pickSaySentence, pickSentence, type Step } from '../../src/learn/ladder';
 import { meaningMatch } from '../../src/learn/listen';
 import { meaningOptions, ptOptions } from '../../src/learn/meaningOptions';
 import { blankless, firstLetterHint, readOptions } from '../../src/learn/read';
@@ -324,7 +324,8 @@ async function sayPrep(item: Item, sentence: Sentence, target: string): Promise<
  *   A mistake whose word belongs to another item the sentence teaches gives that item a say miss
  *   too (design call 1; creditFor), once per card. Weak words of a correct take are listed, never
  *   a mistake, never saved.
- * - Step 3: when the carrying sentence has a change, the sentence and its cue, "Say it changed":
+ * - Step 3: the carrying sentence is one with a change when there is one (pickSaySentence, P18).
+ *   When it has a change, the sentence and its cue, "Say it changed":
  *   the target is the change, saved with the carrying sentence's id. Otherwise step 2's behaviour
  *   with the (long) step-3 sentence.
  *
@@ -378,7 +379,7 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
         const [h, mine] = await Promise.all([histories(db, skill, [id]), getMine(db)]);
         const history = h.get(id);
         const step = ladderStep(s.states.get(id)?.[skill], history);
-        const sentence = pickSentence(item, step, mine, history?.lastSentence ?? null);
+        const sentence = (mode === 'say' ? pickSaySentence : pickSentence)(item, step, mine, history?.lastSentence ?? null);
         if (sentence !== null && mode === 'read' && findHighlight(sentence.pt, item) === null && __DEV__) {
           console.warn(`[dizla] read-highlight: "${item.pt}" not found in "${sentence.pt}"; shown without a highlight`, { item: item.id, sentence: sentence.id });
         }

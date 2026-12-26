@@ -1,6 +1,6 @@
 import { ITEMS, sentencesFor, type Sentence } from '../../content/packs';
 import type { History } from '../../db/learner';
-import { ladderStep, pickSentence } from '../ladder';
+import { ladderStep, pickSaySentence, pickSentence } from '../ladder';
 import { item } from '../__fixtures__/item';
 
 const h = (over: Partial<History>): History => ({ attempts: 0, correct: 0, recallDays: 0, lastSentence: null, ...over });
@@ -80,5 +80,35 @@ describe('pickSentence (Review Focus 1)', () => {
     const taught = ITEMS.find((i) => sentencesFor(i.id).length > 0)!;
     const got = pickSentence(taught, 1, new Set(), null);
     expect(sentencesFor(taught.id).map((x) => x.id)).toContain(got?.id);
+  });
+});
+
+describe('pickSaySentence (ruling P18)', () => {
+  const card = item({ id: 'c', pt: 'c' });
+  const s = (id: string, band: 'short' | 'long', teaches: string[], change = false): Sentence => ({
+    id, pt: `pt ${id}`, en: `en ${id}`, teaches: ['c', ...teaches], topicId: 't', band,
+    ...(change ? { change: { cue: 'for nós', pt: `changed ${id}`, en: `changed en ${id}` } } : {}),
+  });
+
+  it('step 3: a short sentence with a change beats a long one without', () => {
+    const list = [s('long', 'long', []), s('short-change', 'short', [], true)];
+    expect(pickSentence(card, 3, new Set(), null, list)?.id).toBe('long');
+    expect(pickSaySentence(card, 3, new Set(), null, list)?.id).toBe('short-change');
+  });
+
+  it('change sentences with at most 1 unmet item only, in pickSentence order', () => {
+    const list = [s('long', 'long', []), s('two-unmet', 'short', ['x', 'y'], true), s('one-unmet', 'short', ['x'], true), s('met', 'short', ['m'], true)];
+    expect(pickSaySentence(card, 3, new Set(['m']), null, list)?.id).toBe('met');
+    expect(pickSaySentence(card, 3, new Set(), null, [s('long', 'long', []), s('two-unmet', 'short', ['x', 'y'], true), s('one-unmet', 'short', ['x'], true)])?.id).toBe('one-unmet');
+  });
+
+  it('no usable change sentence: pickSentence’s normal step-3 choice', () => {
+    const list = [s('short', 'short', []), s('long', 'long', []), s('two-unmet', 'short', ['x', 'y'], true)];
+    expect(pickSaySentence(card, 3, new Set(), null, list)?.id).toBe('long');
+  });
+
+  it('steps 0–2 are pickSentence’s choice', () => {
+    const list = [s('short', 'short', []), s('short-change', 'short', [], true)];
+    for (const step of [0, 1, 2] as const) expect(pickSaySentence(card, step, new Set(), null, list)?.id).toBe(pickSentence(card, step, new Set(), null, list)?.id);
   });
 });

@@ -13,7 +13,7 @@ import Speak from '../../app/exercise/speak';
 import Vocab from '../../app/exercise/vocab';
 import SentenceScreen from '../../app/exercise/sentence';
 import Backup from '../../app/backup';
-import { ITEMS, type Sentence } from '../content/packs';
+import { ITEMS, sentencesFor, type Sentence } from '../content/packs';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
 import { openDictionary } from '../db/dictionary';
 import { getMine, getStates, initLearner, markMet, openLearner, saveGrade } from '../db/learner';
@@ -419,7 +419,13 @@ describe('Say sentences: step 2 (say it from the English)', () => {
     await tap("I don't know");
     expect(await card().findByText('Not quite')).toBeTruthy();
     expect(card().getByLabelText(sentence.pt)).toBeTruthy();
-    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 0, helped: 0, heard: null, step: 2, sentence_id: sentence.id }]);
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 0, helped: 0, heard: null, step: 2, sentence_id: sentence.id }]);    // P19: graded wrong (level 0), with no last mistake, and Next moves on.
+    const say = (await getStates(db)).get(CONTA.id)?.say;
+    expect(say?.level).toBe(0);
+    expect(say?.lastWrong).toBeUndefined();
+    expect(card().queryByLabelText('Hold to say it')).toBeNull();
+    await tap('Next');
+    expect(await screen.findByText(/Done: 0 of 1/)).toBeTruthy();
   });
 
   it('pronoun tolerance: adding the matching subject pronoun is right', async () => {
@@ -474,9 +480,17 @@ describe('Say sentences: credit', () => {
 });
 
 describe('Say sentences: step 3 (change it)', () => {
-  /** An item whose step-3 sentence (everything met) has a change, and one whose has none. */
-  const withChange = ITEMS.map((i) => ({ i, s: pickSentence(i, 3, ALL, null) })).find((x) => x.s?.change !== undefined)!;
-  const withoutChange = ITEMS.map((i) => ({ i, s: pickSentence(i, 3, ALL, null) })).find((x) => x.s !== null && x.s.change === undefined)!;
+  /**
+   * P18: an item with a short change sentence and a long sentence, whose normal step-3 pick is the
+   * long one (so Say must prefer the change); and an item with no change sentence at all.
+   */
+  const withChange = ITEMS.map((i) => ({ i, all: sentencesFor(i.id) }))
+    .filter(({ all }) => all.some((x) => x.change !== undefined && x.band === 'short') && all.some((x) => x.band === 'long'))
+    .map(({ i, all }) => ({ i, s: all.find((x) => x.change !== undefined)! }))
+    .find(({ i }) => pickSentence(i, 3, ALL, null)?.change === undefined)!;
+  const withoutChange = ITEMS.map((i) => ({ i, s: pickSentence(i, 3, ALL, null) })).find(
+    (x) => x.s !== null && sentencesFor(x.i.id).every((y) => y.change === undefined),
+  )!;
 
   async function atStep3(item: Item) {
     for (let d = 1; d <= 2; d++) {
@@ -488,6 +502,12 @@ describe('Say sentences: step 3 (change it)', () => {
     await resumeWith([item.id], item.topicIds[0]);
     await screen.findByText(/card 1 of 1/);
   }
+
+  it('P18: the normal step-3 pick would be a long sentence without a change', () => {
+    expect(withChange).toBeTruthy();
+    expect(pickSentence(withChange.i, 3, ALL, null)?.band).toBe('long');
+    expect(withChange.s.band).toBe('short');
+  });
 
   it('the carrying sentence with a change: shown with its cue and "Say it changed"; the target is change.pt, saved with the carrying id', async () => {
     const { i: item, s } = withChange;
@@ -502,6 +522,18 @@ describe('Say sentences: step 3 (change it)', () => {
     expect(card().getByLabelText(change.pt)).toBeTruthy();
     expect(mockHearing.scored[0][0]).toBe(change.pt);
     expect(attempts()).toEqual([{ item_id: item.id, skill: 'say', correct: 1, helped: 0, heard: change.pt, step: 3, sentence_id: sentence.id }]);
+  });
+
+  it("I don't know at step 3 (change it) shows the changed sentence and grades the card wrong", async () => {
+    const { i: item, s } = withChange;
+    const sentence = s!;
+    await atStep3(item);
+    await card().findByText('Say it changed');
+    await tap("I don't know");
+    expect(await card().findByText('Not quite')).toBeTruthy();
+    expect(card().getByLabelText(sentence.change!.pt)).toBeTruthy();
+    expect(attempts()).toEqual([{ item_id: item.id, skill: 'say', correct: 0, helped: 0, heard: null, step: 3, sentence_id: sentence.id }]);
+    expect((await getStates(db)).get(item.id)?.say?.level).toBe(0);
   });
 
   it('no change: step 2 behaviour with the step-3 sentence', async () => {
