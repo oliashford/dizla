@@ -113,6 +113,38 @@ describe('pickRound (mixed)', () => {
   });
 });
 
+describe('pickRound eligible', () => {
+  const items: Item[] = [t(1), t(2), t(3), t(4)];
+  const notOdd = (i: Item) => i.id !== 'i1' && i.id !== 'i3';
+
+  it('filters a topic round', () => {
+    const round = pickRound({ skill: 'hear', topicId: 'food', items, states: new Map(), mine: new Set(), now, size: 10, eligible: notOdd });
+    expect(round.map((i) => i.id)).toEqual(['i2', 'i4']);
+  });
+
+  it('filters a mixed round', () => {
+    const mine = new Set(items.map((i) => i.id));
+    const round = pickRound({ skill: 'hear', topicId: 'mixed', items, states: new Map(), mine, now, size: 10, eligible: notOdd });
+    expect(round.map((i) => i.id)).toEqual(['i2', 'i4']);
+  });
+
+  it('filters the topic fill', () => {
+    const s = states(items.map((i): [string, ItemStates] => [i.id, { say: { level: 1, due: now + DAY_MS } }]));
+    const round = pickRound({ skill: 'say', topicId: 'food', items, states: s, mine: new Set(), now, size: 10, fillUpTo: 2, eligible: notOdd });
+    expect(round.map((i) => i.id)).toEqual(['i2', 'i4']);
+  });
+
+  it('an ineligible due or new item does not block the fill', () => {
+    const s = states([
+      ['i1', { say: { level: 1, due: now - 1 } }], // due, but ineligible
+      ['i2', { say: { level: 1, due: now + DAY_MS } }],
+      ['i4', { say: { level: 1, due: now + DAY_MS } }],
+    ]); // i3 is new, but ineligible
+    const round = pickRound({ skill: 'say', topicId: 'food', items, states: s, mine: new Set(), now, size: 10, fillUpTo: 2, eligible: notOdd });
+    expect(round.map((i) => i.id)).toEqual(['i2', 'i4']);
+  });
+});
+
 describe('resumeRound (Review Focus 4)', () => {
   const saved = { skill: 'hear' as const, topicId: 'food', itemIds: ['i1', 'i2', 'i3', 'i4'] };
 

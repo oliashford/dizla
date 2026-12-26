@@ -12,15 +12,16 @@ export const KV_ROUND = 'round';
 
 /**
  * learner.db's PRAGMA user_version. A backup must be at or below it to be restored.
- * 1: the first schema. 2: attempt.helped (Ruling 43).
+ * 1: the first schema. 2: attempt.helped (Ruling 43). 3: attempt.step and attempt.sentence_id
+ * (the sentence ladder).
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 /** Every learner table and its columns: what a restored backup must have (src/data/backup.ts). */
 export const LEARNER_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   mine: ['item_id', 'met_at'],
   skill: ['item_id', 'skill', 'level', 'due', 'last_wrong'],
-  attempt: ['id', 'item_id', 'skill', 'at', 'correct', 'heard', 'helped'],
+  attempt: ['id', 'item_id', 'skill', 'at', 'correct', 'heard', 'helped', 'step', 'sentence_id'],
   kv: ['key', 'value'],
 };
 
@@ -30,6 +31,8 @@ export const LEARNER_COLUMNS: Readonly<Record<string, readonly string[]>> = {
  */
 export const COLUMN_ADDED_IN: Readonly<Record<string, number>> = {
   'attempt.helped': 2,
+  'attempt.step': 3,
+  'attempt.sentence_id': 3,
 };
 
 const SCHEMA = `
@@ -52,7 +55,9 @@ CREATE TABLE IF NOT EXISTS attempt (
   at INTEGER NOT NULL,
   correct INTEGER NOT NULL CHECK (correct IN (0, 1)),
   heard TEXT,
-  helped INTEGER NOT NULL DEFAULT 0 CHECK (helped IN (0, 1))
+  helped INTEGER NOT NULL DEFAULT 0 CHECK (helped IN (0, 1)),
+  step INTEGER NULL CHECK (step IN (0, 1, 2, 3)),
+  sentence_id TEXT NULL
 );
 CREATE INDEX IF NOT EXISTS attempt_item ON attempt (item_id, skill);
 CREATE TABLE IF NOT EXISTS kv (
@@ -63,8 +68,9 @@ CREATE TABLE IF NOT EXISTS kv (
 
 /**
  * Creates the tables if missing and brings an older database up to SCHEMA_VERSION, keeping its
- * rows (v1 -> v2: attempt.helped, 0 for every earlier attempt). Fails loudly on a database from a
- * newer schema.
+ * rows (v1 -> v2: attempt.helped, 0 for every earlier attempt; v2 -> v3: attempt.step and
+ * attempt.sentence_id, NULL for every earlier attempt). Fails loudly on a database from a newer
+ * schema.
  */
 export async function initLearner(db: SQLiteDatabase): Promise<void> {
   const row = await db.getFirstAsync<{ user_version: number }>('PRAGMA user_version');
@@ -79,9 +85,17 @@ export async function initLearner(db: SQLiteDatabase): Promise<void> {
   await db.withExclusiveTransactionAsync(async (txn) => {
     await txn.execAsync(SCHEMA);
     // A v1 attempt table predates helped (CREATE TABLE IF NOT EXISTS left it as it was).
-    const helped = await txn.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM pragma_table_info('attempt') WHERE name = 'helped'`);
-    if ((helped?.n ?? 0) === 0) {
+    const hasColumn = async (name: string) =>
+      ((await txn.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM pragma_table_info('attempt') WHERE name = ?`, name))?.n ?? 0) > 0;
+    if (!(await hasColumn('helped'))) {
       await txn.execAsync('ALTER TABLE attempt ADD COLUMN helped INTEGER NOT NULL DEFAULT 0 CHECK (helped IN (0, 1))');
+    }
+    // A v1 or v2 attempt table predates step and sentence_id.
+    if (!(await hasColumn('step'))) {
+      await txn.execAsync('ALTER TABLE attempt ADD COLUMN step INTEGER NULL CHECK (step IN (0, 1, 2, 3))');
+    }
+    if (!(await hasColumn('sentence_id'))) {
+      await txn.execAsync('ALTER TABLE attempt ADD COLUMN sentence_id TEXT NULL');
     }
     await txn.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   });
@@ -155,6 +169,10 @@ export type Attempt = {
    * Absent: false.
    */
   helped?: boolean;
+  /** The ladder step the card was on (src/learn/ladder.ts). Absent: NULL (a word drill, or before v3). */
+  step?: 0 | 1 | 2 | 3;
+  /** The sentence that carried the card. Absent: NULL. */
+  sentenceId?: string;
 };
 
 const UPSERT_SKILL = `INSERT INTO skill (item_id, skill, level, due, last_wrong) VALUES (?, ?, ?, ?, ?)
@@ -178,8 +196,9 @@ export async function saveGrade(
   await db.withExclusiveTransactionAsync(async (txn) => {
     await txn.runAsync(UPSERT_SKILL, itemId, skill, state.level, state.due, state.lastWrong ?? null);
     const r = await txn.runAsync(
-      'INSERT INTO attempt (item_id, skill, at, correct, heard, helped) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO attempt (item_id, skill, at, correct, heard, helped, step, sentence_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       itemId, skill, attempt.at, attempt.correct ? 1 : 0, attempt.heard ?? null, attempt.helped === true ? 1 : 0,
+      attempt.step ?? null, attempt.sentenceId ?? null,
     );
     id = r.lastInsertRowId;
   });
@@ -188,7 +207,8 @@ export async function saveGrade(
 
 /**
  * Replaces a saved answer (Listen's I was right / I was wrong after the answer was saved): the
- * skill's state and attempt row `attemptId` (its correct, heard and helped; `at` as given), in
+ * skill's state and attempt row `attemptId` (its correct, heard, helped, step and sentence; `at`
+ * as given), in
  * one transaction, so a changed mind never adds a second row. Throws, changing nothing, if that
  * row isn't this item's attempt in this skill.
  */
@@ -205,8 +225,9 @@ export async function updateGrade(
   }
   await db.withExclusiveTransactionAsync(async (txn) => {
     const r = await txn.runAsync(
-      'UPDATE attempt SET at = ?, correct = ?, heard = ?, helped = ? WHERE id = ? AND item_id = ? AND skill = ?',
-      attempt.at, attempt.correct ? 1 : 0, attempt.heard ?? null, attempt.helped === true ? 1 : 0, attemptId, itemId, skill,
+      'UPDATE attempt SET at = ?, correct = ?, heard = ?, helped = ?, step = ?, sentence_id = ? WHERE id = ? AND item_id = ? AND skill = ?',
+      attempt.at, attempt.correct ? 1 : 0, attempt.heard ?? null, attempt.helped === true ? 1 : 0,
+      attempt.step ?? null, attempt.sentenceId ?? null, attemptId, itemId, skill,
     );
     if (r.changes !== 1) throw new Error(`updateGrade: no attempt ${attemptId} for ${itemId} in ${skill} to change`);
     await txn.runAsync(UPSERT_SKILL, itemId, skill, state.level, state.due, state.lastWrong ?? null);
@@ -246,6 +267,52 @@ export async function attemptsSince(
   );
   // `helped` only when set, so a plain answer reads as before.
   return rows.map((r) => ({ itemId: r.item_id, skill: r.skill, at: r.at, correct: r.correct === 1, ...(r.helped === 1 ? { helped: true as const } : {}) }));
+}
+
+/** An item's answers in one skill, as the ladder reads them (src/learn/ladder.ts). */
+export type History = {
+  /** Every attempt in the skill. */
+  attempts: number;
+  /** Correct and not helped, at any step (and pre-v3 answers, step NULL). */
+  correct: number;
+  /** Distinct local calendar days with a correct, unhelped answer at step 2 (recall) or step NULL. */
+  recallDays: number;
+  /** sentence_id of the latest attempt (by time, then by row), or null (including when it had none). */
+  lastSentence: string | null;
+};
+
+/**
+ * The History in `skill` of each of `itemIds`, in one query. An item with no attempt in the skill
+ * is absent from the map. Days are the device's local calendar days.
+ */
+export async function histories(db: SQLiteDatabase, skill: Skill, itemIds: string[]): Promise<Map<string, History>> {
+  const out = new Map<string, History>();
+  if (itemIds.length === 0) return out;
+  const rows = await db.getAllAsync<{ item_id: string; at: number; correct: number; helped: number; step: number | null; sentence_id: string | null }>(
+    `SELECT item_id, at, correct, helped, step, sentence_id FROM attempt
+     WHERE skill = ? AND item_id IN (${itemIds.map(() => '?').join(', ')})
+     ORDER BY at, id`,
+    skill, ...itemIds,
+  );
+  const days = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const h = out.get(r.item_id) ?? { attempts: 0, correct: 0, recallDays: 0, lastSentence: null };
+    h.attempts += 1;
+    // Rows come oldest first, so the last one seen is the latest.
+    h.lastSentence = r.sentence_id;
+    if (r.correct === 1 && r.helped !== 1) {
+      h.correct += 1;
+      if (r.step === null || r.step === 2) {
+        const d = new Date(r.at);
+        const set = days.get(r.item_id) ?? new Set<string>();
+        set.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
+        days.set(r.item_id, set);
+        h.recallDays = set.size;
+      }
+    }
+    out.set(r.item_id, h);
+  }
+  return out;
 }
 
 /** The latest attempt of an item in a skill (by time, then by row), or null if it has none. */

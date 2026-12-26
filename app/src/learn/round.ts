@@ -18,6 +18,8 @@ export type PickRoundOptions = {
    * at a level ≤ this in `skill`, lowest level first, then earliest due, then pack order.
    */
   fillUpTo?: Level;
+  /** When given, only items passing it are dealt (topic, mixed and fill alike). */
+  eligible?: (item: Item) => boolean;
 };
 
 /**
@@ -28,10 +30,12 @@ export type PickRoundOptions = {
  * - Mixed round: only items in Mine. Due in `skill` first (earliest due first), then the rest
  *   by level in `skill`, lowest first (no state = level 0; ties: earliest due, then pack order).
  * - Topic fill (`fillUpTo`): see PickRoundOptions.
+ * - `eligible`: items failing it are left out before any of the above, so an ineligible due or
+ *   new item doesn't hold back the fill.
  * Returns [] when nothing qualifies.
  */
 export function pickRound(opts: PickRoundOptions): Item[] {
-  const { skill, topicId, items, states, mine, now, size, fillUpTo } = opts;
+  const { skill, topicId, items, states, mine, now, size, fillUpTo, eligible } = opts;
   if (!Number.isInteger(size) || size < 0) throw new Error(`pickRound: size must be a non-negative integer, got ${size}`);
   const stateOf = (item: Item) => states.get(item.id)?.[skill];
   const isDue = (item: Item) => {
@@ -39,9 +43,10 @@ export function pickRound(opts: PickRoundOptions): Item[] {
     return s !== undefined && s.due <= now;
   };
   const byDue = (a: Item, b: Item) => stateOf(a)!.due - stateOf(b)!.due;
+  const dealable = (item: Item) => practisable(item) && (eligible === undefined || eligible(item));
 
   if (topicId === 'mixed') {
-    const pool = items.filter((i) => mine.has(i.id) && practisable(i));
+    const pool = items.filter((i) => mine.has(i.id) && dealable(i));
     const due = pool.filter(isDue).sort(byDue);
     const rest = pool
       .filter((i) => !isDue(i))
@@ -51,7 +56,7 @@ export function pickRound(opts: PickRoundOptions): Item[] {
     return [...due, ...rest].slice(0, size);
   }
 
-  const pool = topicItems(items, topicId).filter(practisable);
+  const pool = topicItems(items, topicId).filter(dealable);
   const due = pool.filter(isDue).sort(byDue);
   const fresh = pool.filter((i) => stateOf(i) === undefined);
   if (due.length > 0 || fresh.length > 0 || fillUpTo === undefined) return [...due, ...fresh].slice(0, size);

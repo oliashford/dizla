@@ -1,6 +1,7 @@
 import { nodeDb } from '../__fixtures__/nodeDb';
-import { answeredSince, attemptsSince, getKv, getMine, getStates, initLearner, KV_ROUND, lastAttempt, markMet, saveGrade, SCHEMA_VERSION, setKv, updateGrade } from '../learner';
+import { answeredSince, attemptsSince, getKv, getMine, getStates, histories, initLearner, KV_ROUND, lastAttempt, markMet, saveGrade, SCHEMA_VERSION, setKv, updateGrade } from '../learner';
 import { V1_SCHEMA } from '../__fixtures__/v1Schema';
+import { V2_SCHEMA } from '../__fixtures__/v2Schema';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
 
@@ -101,16 +102,16 @@ describe('learner db', () => {
     expect(await getKv(db, KV_ROUND)).toBe('{"a":2}');
   });
 
-  it('a fresh database is at schema version 2, with attempt.helped defaulting to 0', async () => {
+  it('a fresh database is at schema version 3, with attempt.helped defaulting to 0', async () => {
     const db = await learner();
-    expect(SCHEMA_VERSION).toBe(2);
-    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+    expect(SCHEMA_VERSION).toBe(3);
+    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 3 });
     const cols = db.raw.prepare(`SELECT name, dflt_value, "notnull" FROM pragma_table_info('attempt') WHERE name = 'helped'`).all();
     expect(cols).toEqual([{ name: 'helped', dflt_value: '0', notnull: 1 }]);
     expect(() => db.raw.exec(`INSERT INTO attempt (item_id, skill, at, correct, helped) VALUES ('i1', 'hear', 1, 0, 2)`)).toThrow(/CHECK/);
   });
 
-  it('migrates a v1 database to v2, keeping every row (old attempts are not helped)', async () => {
+  it('migrates a v1 database to v3, keeping every row (old attempts are not helped, no step or sentence)', async () => {
     const db = nodeDb();
     db.raw.exec(V1_SCHEMA);
     db.raw.exec(`INSERT INTO mine VALUES ('i1', 5);
@@ -118,15 +119,62 @@ describe('learner db', () => {
       INSERT INTO attempt (item_id, skill, at, correct, heard) VALUES ('i1', 'hear', 10, 0, 'train');
       INSERT INTO kv VALUES ('k', 'v');`);
     await initLearner(db);
-    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
-    expect(db.raw.prepare('SELECT item_id, skill, at, correct, heard, helped FROM attempt').all()).toEqual([
-      { item_id: 'i1', skill: 'hear', at: 10, correct: 0, heard: 'train', helped: 0 },
+    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 3 });
+    expect(db.raw.prepare('SELECT item_id, skill, at, correct, heard, helped, step, sentence_id FROM attempt').all()).toEqual([
+      { item_id: 'i1', skill: 'hear', at: 10, correct: 0, heard: 'train', helped: 0, step: null, sentence_id: null },
     ]);
     expect(await getStates(db)).toEqual(new Map([['i1', { hear: { level: 2, due: 100, lastWrong: 'train' } }]]));
     expect(await getMine(db)).toEqual(new Set(['i1']));
     expect(await getKv(db, 'k')).toBe('v');
     await initLearner(db); // idempotent
-    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 2 });
+    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 3 });
+  });
+
+  it('migrates a v2 database with attempts to v3, keeping every row with NULL step and sentence (Review Focus 2)', async () => {
+    const db = nodeDb();
+    db.raw.exec(V2_SCHEMA);
+    db.raw.exec(`INSERT INTO mine VALUES ('i1', 5);
+      INSERT INTO skill VALUES ('i1', 'say', 1, 100, NULL);
+      INSERT INTO attempt (item_id, skill, at, correct, heard, helped) VALUES ('i1', 'say', 10, 1, 'eu', 0);
+      INSERT INTO attempt (item_id, skill, at, correct, heard, helped) VALUES ('i1', 'say', 20, 0, NULL, 1);
+      INSERT INTO kv VALUES ('k', 'v');`);
+    await initLearner(db);
+    expect(db.raw.prepare('PRAGMA user_version').get()).toEqual({ user_version: 3 });
+    expect(db.raw.prepare('SELECT id, item_id, skill, at, correct, heard, helped, step, sentence_id FROM attempt ORDER BY id').all()).toEqual([
+      { id: 1, item_id: 'i1', skill: 'say', at: 10, correct: 1, heard: 'eu', helped: 0, step: null, sentence_id: null },
+      { id: 2, item_id: 'i1', skill: 'say', at: 20, correct: 0, heard: null, helped: 1, step: null, sentence_id: null },
+    ]);
+    expect(await getStates(db)).toEqual(new Map([['i1', { say: { level: 1, due: 100 } }]]));
+    expect(await getMine(db)).toEqual(new Set(['i1']));
+    expect(await getKv(db, 'k')).toBe('v');
+    const id = await saveGrade(db, 'i1', 'say', { level: 2, due: 200 }, { at: 30, correct: true, step: 1, sentenceId: 's-x' });
+    expect(db.raw.prepare('SELECT step, sentence_id FROM attempt WHERE id = ?').get(id)).toEqual({ step: 1, sentence_id: 's-x' });
+    expect(() => db.raw.exec(`INSERT INTO attempt (item_id, skill, at, correct, step) VALUES ('i1', 'hear', 1, 0, 4)`)).toThrow(/CHECK/);
+  });
+
+  it('leaves an already-v3 database untouched', async () => {
+    const db = await learner();
+    await saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: 10, correct: true, step: 2, sentenceId: 's-a' });
+    const before = db.raw.prepare(`SELECT sql FROM sqlite_master ORDER BY name`).all();
+    await initLearner(db);
+    expect(db.raw.prepare(`SELECT sql FROM sqlite_master ORDER BY name`).all()).toEqual(before);
+    expect(db.raw.prepare('SELECT step, sentence_id FROM attempt').all()).toEqual([{ step: 2, sentence_id: 's-a' }]);
+  });
+
+  it('saveGrade and updateGrade write step and sentence; absent means NULL', async () => {
+    const db = await learner();
+    const a = await saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: 10, correct: true, step: 0, sentenceId: 's-a' });
+    const b = await saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: 20, correct: true });
+    expect(db.raw.prepare('SELECT step, sentence_id FROM attempt ORDER BY id').all()).toEqual([
+      { step: 0, sentence_id: 's-a' },
+      { step: null, sentence_id: null },
+    ]);
+    await updateGrade(db, b, 'i1', 'hear', { level: 2, due: 1 }, { at: 20, correct: false, step: 3, sentenceId: 's-b' });
+    await updateGrade(db, a, 'i1', 'hear', { level: 2, due: 1 }, { at: 10, correct: false });
+    expect(db.raw.prepare('SELECT step, sentence_id FROM attempt ORDER BY id').all()).toEqual([
+      { step: null, sentence_id: null },
+      { step: 3, sentence_id: 's-b' },
+    ]);
   });
 
   it('saveGrade records helped when asked, 0 otherwise; a helped answer is never also correct', async () => {
@@ -161,5 +209,63 @@ describe('learner db', () => {
     expect(await lastAttempt(db, 'i1', 'hear')).toEqual({ at: 10, correct: false, helped: true });
     await saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: 20, correct: true });
     expect(await lastAttempt(db, 'i1', 'hear')).toEqual({ at: 20, correct: true, helped: false });
+  });
+
+  describe('histories', () => {
+    // Local calendar times, so the day boundaries hold in any TZ the tests run in.
+    const at = (d: number, h: number) => new Date(2026, 11, d, h).getTime();
+    const ok = (db: Awaited<ReturnType<typeof learner>>, id: string, when: number, step?: 0 | 1 | 2 | 3, extra: { helped?: boolean; correct?: boolean; sentenceId?: string } = {}) =>
+      saveGrade(db, id, 'say', { level: 1, due: 1 }, {
+        at: when, correct: extra.correct ?? extra.helped !== true, ...(extra.helped ? { helped: true } : {}),
+        ...(step === undefined ? {} : { step }), ...(extra.sentenceId === undefined ? {} : { sentenceId: extra.sentenceId }),
+      });
+
+    it('two correct step-1 answers: correct 2, recallDays 0; a helped answer does not count', async () => {
+      const db = await learner();
+      await ok(db, 'i1', at(1, 9), 1);
+      await ok(db, 'i1', at(2, 9), 1);
+      await ok(db, 'i1', at(3, 9), 1, { helped: true });
+      await ok(db, 'i1', at(3, 10), 2, { helped: true });
+      expect((await histories(db, 'say', ['i1'])).get('i1')).toEqual({ attempts: 4, correct: 2, recallDays: 0, lastSentence: null });
+    });
+
+    it('step-2 recall days: two on the same local day count once, on two days twice', async () => {
+      const db = await learner();
+      await ok(db, 'same', at(5, 0), 2);
+      await ok(db, 'same', at(5, 23), 2);
+      await ok(db, 'two', at(5, 23), 2);
+      await ok(db, 'two', at(6, 0), 2);
+      await ok(db, 'two', at(7, 9), 2, { correct: false });
+      const h = await histories(db, 'say', ['same', 'two']);
+      expect(h.get('same')).toEqual({ attempts: 2, correct: 2, recallDays: 1, lastSentence: null });
+      expect(h.get('two')).toEqual({ attempts: 3, correct: 2, recallDays: 2, lastSentence: null });
+    });
+
+    it('NULL-step (pre-v3) correct answers count toward correct and recall days; step 3 does not make a recall day', async () => {
+      const db = await learner();
+      await ok(db, 'i1', at(1, 9));
+      await ok(db, 'i1', at(2, 9));
+      await ok(db, 'i2', at(1, 9), 3);
+      await ok(db, 'i2', at(2, 9), 0);
+      const h = await histories(db, 'say', ['i1', 'i2']);
+      expect(h.get('i1')).toEqual({ attempts: 2, correct: 2, recallDays: 2, lastSentence: null });
+      expect(h.get('i2')).toEqual({ attempts: 2, correct: 2, recallDays: 0, lastSentence: null });
+    });
+
+    it('only this skill and these items; lastSentence is the latest attempt by (at, id), even if NULL', async () => {
+      const db = await learner();
+      await ok(db, 'i1', at(1, 9), 1, { sentenceId: 's-a' });
+      await ok(db, 'i1', at(1, 9), 1, { sentenceId: 's-b' }); // same at, later id
+      await ok(db, 'i2', at(1, 9), 1, { sentenceId: 's-c' });
+      await ok(db, 'i2', at(2, 9), 1); // latest has no sentence
+      await ok(db, 'i3', at(1, 9), 1, { sentenceId: 's-d' }); // not asked for
+      await saveGrade(db, 'i1', 'hear', { level: 1, due: 1 }, { at: at(3, 9), correct: true, sentenceId: 's-z' }); // other skill
+      const h = await histories(db, 'say', ['i1', 'i2', 'i4']);
+      expect([...h.keys()].sort()).toEqual(['i1', 'i2']);
+      expect(h.get('i1')?.lastSentence).toBe('s-b');
+      expect(h.get('i1')?.attempts).toBe(2);
+      expect(h.get('i2')?.lastSentence).toBeNull();
+      expect(await histories(db, 'say', [])).toEqual(new Map());
+    });
   });
 });

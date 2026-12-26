@@ -1,0 +1,48 @@
+import { sentencesFor, type Sentence } from '../content/packs';
+import type { History } from '../db/learner';
+import type { Item, SkillState } from './types';
+
+/** A card's rung on the ladder, per skill: Meet (0), options (1), recall (2), use (3). */
+export type Step = 0 | 1 | 2 | 3;
+
+/** Correct, unhelped answers in a skill before its options stop showing (design call 2). */
+const OPTIONS_UNTIL_CORRECT = 2;
+/** Local days with a correct recall before the card moves to use. */
+const USE_AFTER_RECALL_DAYS = 2;
+
+/**
+ * Which step an item is on in a skill, from its stored state there and its History there.
+ * - 0 (Meet): never answered in the skill.
+ * - 1 (options): fewer than 2 correct, unhelped answers. A miss never brings options back,
+ *   since `correct` only grows.
+ * - 3 (use): correct recalls on 2 or more local days.
+ * - 2 (recall): otherwise.
+ */
+export function ladderStep(state: SkillState | undefined, h: History | undefined): Step {
+  if (state === undefined && (h === undefined || h.attempts === 0)) return 0;
+  const correct = h?.correct ?? 0;
+  if (correct < OPTIONS_UNTIL_CORRECT) return 1;
+  if ((h?.recallDays ?? 0) >= USE_AFTER_RECALL_DAYS) return 3;
+  return 2;
+}
+
+/**
+ * The sentence that carries `item` at `step`, or null only when the item has no sentence.
+ * - Band: short at steps 0–2, long at step 3; the other band when the preferred one is empty.
+ * - Then: fewest `teaches` items not in Mine (the card's own item not counted), then not `last`
+ *   (the sentence used last time), then the order of `sentences` (pack order by default).
+ */
+export function pickSentence(
+  item: Item,
+  step: Step,
+  mine: Set<string>,
+  last: string | null,
+  sentences: Sentence[] = sentencesFor(item.id),
+): Sentence | null {
+  const preferred = step === 3 ? 'long' : 'short';
+  const unmet = (s: Sentence) => s.teaches.filter((id) => id !== item.id && !mine.has(id)).length;
+  const ranked = sentences
+    .map((s, index) => ({ s, index, band: s.band === preferred ? 0 : 1, unmet: unmet(s), repeat: s.id === last ? 1 : 0 }))
+    .sort((a, b) => a.band - b.band || a.unmet - b.unmet || a.repeat - b.repeat || a.index - b.index);
+  return ranked[0]?.s ?? null;
+}

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { nodeDb } from '../../db/__fixtures__/nodeDb';
 import { initLearner, markMet, SCHEMA_VERSION } from '../../db/learner';
 import { V1_SCHEMA } from '../../db/__fixtures__/v1Schema';
+import { V2_SCHEMA } from '../../db/__fixtures__/v2Schema';
 import { backupFileName, checkBackup, describeDatabase, readSqliteHeader } from '../backup';
 
 jest.mock('expo-sqlite', () => ({ openDatabaseAsync: jest.fn() }));
@@ -102,6 +103,22 @@ describe('backup validation', () => {
     });
     expect(readSqliteHeader(bytes()).userVersion).toBe(1);
     await expect(validate(bytes(), db)).resolves.toBeUndefined();
+  });
+
+  it('accepts a v2 backup, which has no attempt.step or attempt.sentence_id yet (added on restore)', async () => {
+    const { db, bytes } = await fileDb(async (d) => {
+      d.raw.exec(V2_SCHEMA);
+    });
+    expect(readSqliteHeader(bytes()).userVersion).toBe(2);
+    await expect(validate(bytes(), db)).resolves.toBeUndefined();
+  });
+
+  it('rejects a v3 backup without attempt.step and attempt.sentence_id', async () => {
+    const { db, bytes } = await fileDb(async (d) => {
+      d.raw.exec(V2_SCHEMA);
+      d.raw.exec('PRAGMA user_version = 3');
+    });
+    await expect(validate(bytes(), db)).rejects.toThrow("This file isn't a dizla backup (missing columns: attempt.sentence_id, attempt.step).");
   });
 
   it('rejects a v2 backup without attempt.helped', async () => {
