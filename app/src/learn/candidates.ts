@@ -18,7 +18,7 @@ type NounGender = 'm' | 'f';
  * Articles and article contractions, as [masc sg, fem sg, masc pl, fem pl]. Swapping within a
  * row is a gender mistake a learner really makes: "da autocarro", "aos fatias", "um mesa".
  */
-const ARTICLE_ROWS: readonly (readonly [string, string, string, string])[] = [
+export const ARTICLE_ROWS: readonly (readonly [string, string, string, string])[] = [
   ['o', 'a', 'os', 'as'],
   ['um', 'uma', 'uns', 'umas'],
   ['do', 'da', 'dos', 'das'], // de + o
@@ -43,7 +43,7 @@ function articleWord(a: Article, gender: NounGender, plural: boolean): string {
 const other = (g: NounGender): NounGender => (g === 'm' ? 'f' : 'm');
 
 /** Keeps a capitalised first letter capitalised ("A conta" -> "O conta"). */
-function sameCase(original: string, replacement: string): string {
+export function sameCase(original: string, replacement: string): string {
   return original[0] !== original[0].toLowerCase() ? replacement[0].toUpperCase() + replacement.slice(1) : replacement;
 }
 
