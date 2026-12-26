@@ -137,6 +137,20 @@ describe('round state (Ruling 20)', () => {
     warn.mockRestore();
   });
 
+  it('P22: a sentence round counts a card answered only by an attempt with a step; a word round by any attempt', async () => {
+    const db = await learner();
+    const [a, b] = PACK_ITEMS.filter((i) => sentencesFor(i.id).length > 0).map((i) => i.id);
+    const say: Round = { activity: 'say-sentences', topicId: 'coping', itemIds: [a, b], startedAt: 100 };
+    await startRound(db, say);
+    await saveGrade(db, a, 'say', { level: 0, due: 1 }, { at: 110, correct: false, step: 2, sentenceId: 's1' });
+    // Card a's mistake credits b (step NULL): b is still to play, and the round is not cleared.
+    await saveGrade(db, b, 'say', { level: 0, due: 1 }, { at: 111, correct: false, heard: 'x', sentenceId: 's1' });
+    expect(await loadRound(db, PACK_ITEMS)).toEqual(offered(say, [b]));
+    const speak: Round = { activity: 'speak', topicId: 'coping', itemIds: [b, 'c'], startedAt: 100 };
+    await startRound(db, speak);
+    expect(await loadRound(db, [...PACK_ITEMS, ...ITEMS])).toEqual(offered(speak, ['c']));
+  });
+
   it('refuses to start a malformed round', async () => {
     const db = await learner();
     await expect(startRound(db, { ...LISTEN, itemIds: [] })).rejects.toThrow(/no cards/);

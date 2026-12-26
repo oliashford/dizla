@@ -71,6 +71,16 @@ const playableIn = (info: ActivityInfo) => (id: string) => {
   return item !== undefined && (info.eligible === undefined || info.eligible(item));
 };
 
+/**
+ * A known topic (not Mixed) where no practisable item has a sentence the activity can play: the
+ * activity has nothing to deal there, ever, so it says so before any gate (mic, model, voice).
+ */
+const noSentencesIn = (info: ActivityInfo, topicId: string | undefined): boolean =>
+  topicId !== undefined &&
+  topicId !== 'mixed' &&
+  badTopic('', topicId) === null &&
+  !topicItems(ITEMS, topicId).some((i) => practisable(i) && playableIn(info)(i.id));
+
 /** How the card's answer came out: right first time, right on the retry (helped), or wrong twice. */
 type Verdict = 'right' | 'helped' | 'wrong';
 
@@ -168,7 +178,7 @@ const dealFor =
     const items = pickRound({ skill, topicId, items: ITEMS, states, mine, now, size: ROUND_SIZE, eligible: info.eligible });
     if (items.length === 0) {
       // A topic with nothing playable at all is not one that is merely all practised.
-      if (topicId !== 'mixed' && !topicItems(ITEMS, topicId).some((i) => practisable(i) && playableIn(info)(i.id))) return noSentences(key);
+      if (noSentencesIn(info, topicId)) return noSentences(key);
       return nothingToPractise(key, topicId, ITEMS.some((i) => mine.has(i.id)));
     }
     return { activity: info.id, topicId, itemIds: items.map((i) => i.id), startedAt: now };
@@ -199,6 +209,8 @@ export default function SentenceExercise() {
       />
     );
   }
+  // Nothing to play in this topic: said at once, not after the mic, model or voice gates.
+  if (noSentencesIn(info, params.topic)) return <MessageScreen message={noSentences('')} />;
   // Keyed: switching activity starts a fresh round hook.
   if (info.id === 'say-sentences') return <SayGate key={info.id} params={params} />;
   return <SentenceRound key={info.id} mode={info.id === 'hear-sentences' ? 'hear' : 'read'} params={params} />;
@@ -537,11 +549,12 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
   /**
    * Design call 1: a say miss for each of `ids` (other items the sentence teaches) that is met (in
    * Mine, P20: an unmet item keeps its Meet), graded from its stored state, with the variant heard
-   * as the attempt's heard and the last mistake. Each saved state goes into the round's states
+   * as the attempt's heard and the last mistake. The attempt has no step (P22: so resume never
+   * counts it as that item's card answered) but keeps the sentence. Each saved state goes into the round's states
    * (patchState, I1), so a later card of that item is graded from it. Returns the ids saved; a
    * failure is shown, never dropped (the rest are then not saved, and a later mistake retries them).
    */
-  const saveCredit = async (ids: string[], heard: string, step: Step, sentenceId: string, startedAt: number): Promise<string[]> => {
+  const saveCredit = async (ids: string[], heard: string, sentenceId: string, startedAt: number): Promise<string[]> => {
     const saved: string[] = [];
     let todo = ids;
     try {
@@ -552,7 +565,7 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
       for (const id of todo) {
         const state = grade(states.get(id)?.say, false, now);
         state.lastWrong = heard;
-        await saveGrade(db, id, 'say', state, { at: now, correct: false, heard, step, sentenceId });
+        await saveGrade(db, id, 'say', state, { at: now, correct: false, heard, sentenceId });
         patchState(id, 'say', state);
         saved.push(id);
       }
@@ -593,7 +606,7 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
     }
     const target = sayTarget(sentence, face.step).pt;
     const credit = creditFor(target, heard.slot, item, sentence.teaches).filter((id) => !face.credited.includes(id));
-    const credited = credit.length > 0 ? await saveCredit(credit, heard.heard, face.step, sentence.id, startedAt) : [];
+    const credited = credit.length > 0 ? await saveCredit(credit, heard.heard, sentence.id, startedAt) : [];
     const now = takeCard(cardId, startedAt, step);
     if (now === null || now.face.result !== null) return;
     const next: Ready = { ...now.face, heard, credited: [...now.face.credited, ...credited] };

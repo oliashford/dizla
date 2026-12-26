@@ -1,4 +1,4 @@
-import { act, fireEvent, renderRouter, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, testRouter, waitFor, within } from 'expo-router/testing-library';
 import { Platform } from 'react-native';
 
 import RootLayout from '../../app/_layout';
@@ -16,7 +16,7 @@ import Backup from '../../app/backup';
 import { ITEMS, sentencesFor, type Sentence } from '../content/packs';
 import { nodeDb } from '../db/__fixtures__/nodeDb';
 import { openDictionary } from '../db/dictionary';
-import { getMine, getStates, initLearner, markMet, openLearner, saveGrade } from '../db/learner';
+import { getKv, getMine, getStates, initLearner, KV_ROUND, markMet, openLearner, saveGrade } from '../db/learner';
 import { OTHER_NOTE, UNSURE_NOTE } from '../hearing/take';
 import { pickSentence, type Step } from '../learn/ladder';
 import { ptOptions } from '../learn/meaningOptions';
@@ -127,9 +127,10 @@ const mockHearingModule = {
   }),
   addListener: jest.fn(() => ({ remove: () => {} })),
 };
+const mockHearingCall = jest.fn(() => mockHearingModule);
 jest.mock('../../modules/voice-lab/src/HearingModule', () => ({
   ...jest.requireActual('../../modules/voice-lab/src/HearingModule'),
-  hearing: () => mockHearingModule,
+  hearing: () => mockHearingCall(),
 }));
 
 const mockListeners: { event: string; fn: (e: object) => void }[] = [];
@@ -287,6 +288,20 @@ describe('Say sentences: gates', () => {
     expect(await screen.findByText('Say sentences needs the speech recogniser, which runs on Android only in this version of dizla.')).toBeTruthy();
     expect(screen.queryByText('Say it after me')).toBeNull();
     expect(mockHearingModule.modelStatus).not.toHaveBeenCalled();
+  });
+});
+
+describe('Say sentences: a topic with no sentences', () => {
+  it('Neighbours shows "No sentences for this topic yet" at once: no mic request, no hearing(), no model check', async () => {
+    const audio = jest.requireMock('expo-audio');
+    await renderRouter(routes, { initialUrl: '/exercise/sentence?skill=say&topic=neighbours' });
+    expect(await screen.findByText('No sentences for this topic yet')).toBeTruthy();
+    await tick();
+    expect(audio.requestRecordingPermissionsAsync).not.toHaveBeenCalled();
+    expect(audio.getRecordingPermissionsAsync).not.toHaveBeenCalled();
+    expect(mockHearingCall).not.toHaveBeenCalled();
+    expect(mockHearingModule.modelStatus).not.toHaveBeenCalled();
+    expect(await getKv(db, KV_ROUND)).toBeNull();
   });
 });
 
@@ -468,12 +483,13 @@ describe('Say sentences: credit', () => {
     await card().findByText(sentence.en);
     await say('Hold to say it', wrong);
     expect(await card().findByText('You said "o" here')).toBeTruthy();
-    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 0, helped: 0, heard: wrong, step: 2, sentence_id: sentence.id }]);
+    // P22: a credit is saved with no step (it answers no card of the round), with the sentence heard.
+    expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'say', correct: 0, helped: 0, heard: wrong, step: null, sentence_id: sentence.id }]);
     // The same item is credited once per card.
     await say('Hold to say it', wrong);
     expect(await card().findByText('Not quite')).toBeTruthy();
     expect(attempts()).toEqual([
-      { item_id: CONTA.id, skill: 'say', correct: 0, helped: 0, heard: wrong, step: 2, sentence_id: sentence.id },
+      { item_id: CONTA.id, skill: 'say', correct: 0, helped: 0, heard: wrong, step: null, sentence_id: sentence.id },
       { item_id: FRAME.id, skill: 'say', correct: 0, helped: 0, heard: wrong, step: 2, sentence_id: sentence.id },
     ]);
   });
@@ -499,6 +515,25 @@ describe('Say sentences: credit', () => {
     await card().findByText('Right');
     // Graded from the credit's state (level 0, due tomorrow; Ruling 35: no rise before due), not from no state (level 1).
     expect((await getStates(db)).get(CONTA.id)?.say).toEqual({ level: 0, due: credit!.due });
+  });
+
+  it('P22: a credit for a later card does not answer it: leave and Continue, that card is still there and the round is kept', async () => {
+    await seedCorrect(FRAME.id, 2);
+    await resumeWith([FRAME.id, CONTA.id]);
+    await screen.findByText('Shops and services · card 1 of 2');
+    await card().findByText("I'd like the bill, please.");
+    await say('Hold to say it', 'Queria o conta, se faz favor.');
+    await card().findByText('You said "o" here');
+    await tap("I don't know");
+    await waitFor(() => expect(attempts()).toHaveLength(2));
+    expect(attempts().map((a) => [a.item_id, a.step])).toEqual([
+      [CONTA.id, null],
+      [FRAME.id, 2],
+    ]);
+    await testRouter.navigate('/activities');
+    await testRouter.navigate('/exercise/sentence?skill=say&topic=shops-services&resume=1');
+    expect(await screen.findByText('Shops and services · card 2 of 2')).toBeTruthy();
+    expect(await getKv(db, KV_ROUND)).not.toBeNull();
   });
 
   it('P20: a mistake inside a taught item that is not met yet credits nothing', async () => {

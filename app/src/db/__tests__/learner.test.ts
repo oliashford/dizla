@@ -80,6 +80,15 @@ describe('learner db', () => {
     expect(await answeredSince(db, 'hear', [], 0)).toEqual(new Set());
   });
 
+  it('answeredSince with stepped: only attempts with a ladder step count (P22: a Say credit, step NULL, answers no card)', async () => {
+    const db = await learner();
+    await saveGrade(db, 'i1', 'say', { level: 1, due: 1 }, { at: 100, correct: true, step: 2, sentenceId: 's1' });
+    await saveGrade(db, 'i2', 'say', { level: 0, due: 1 }, { at: 110, correct: false, heard: 'x', sentenceId: 's1' }); // a credit
+    expect(await answeredSince(db, 'say', ['i1', 'i2'], 100, { stepped: true })).toEqual(new Set(['i1']));
+    // Without it (word drills), any attempt counts.
+    expect(await answeredSince(db, 'say', ['i1', 'i2'], 100)).toEqual(new Set(['i1', 'i2']));
+  });
+
   it('attemptsSince: the answers in these skills to these items at or after the start, oldest first', async () => {
     const db = await learner();
     await saveGrade(db, 'i1', 'understand', { level: 1, due: 1 }, { at: 99, correct: true }); // before the round
@@ -250,6 +259,15 @@ describe('learner db', () => {
       const h = await histories(db, 'say', ['i1', 'i2']);
       expect(h.get('i1')).toEqual({ attempts: 2, correct: 2, recallDays: 0, lastSentence: null });
       expect(h.get('i2')).toEqual({ attempts: 2, correct: 2, recallDays: 0, lastSentence: null });
+    });
+
+    it('P22: a NULL-step wrong answer (a Say credit) counts as an attempt but moves neither correct nor recall days', async () => {
+      const db = await learner();
+      await ok(db, 'i1', at(1, 9), 2);
+      await ok(db, 'i1', at(2, 9), undefined, { correct: false, sentenceId: 's-x' });
+      expect((await histories(db, 'say', ['i1'])).get('i1')).toEqual({ attempts: 2, correct: 1, recallDays: 1, lastSentence: 's-x' });
+      await ok(db, 'i2', at(1, 9), undefined, { correct: false });
+      expect((await histories(db, 'say', ['i2'])).get('i2')).toEqual({ attempts: 1, correct: 0, recallDays: 0, lastSentence: null });
     });
 
     it('only this skill and these items; lastSentence is the latest attempt by (at, id), even if NULL', async () => {

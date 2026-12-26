@@ -112,15 +112,17 @@ export async function loadRound(db: SQLiteDatabase, items: readonly Item[]): Pro
     throw new Error(`The saved round in learner.db is unreadable (${e instanceof Error ? e.message : String(e)})`);
   }
   // A sentence activity can't play an item with no sentence now: it is skipped like a missing one.
-  const { eligible } = activityInfo(round.activity);
+  const { eligible, sentenceSkill } = activityInfo(round.activity);
   const known = new Set(items.filter((i) => eligible === undefined || eligible(i)).map((i) => i.id));
   const unknown = round.itemIds.filter((id) => !known.has(id));
-  // A card is answered by an attempt in its own skill since the start (Rulings 20, 34).
+  // A card is answered by an attempt in its own skill since the start (Rulings 20, 34); in a
+  // sentence round, only by one with a ladder step (P22: a Say credit, step NULL, answers no card).
   const skills = cardSkills(round);
+  const stepped = sentenceSkill !== undefined;
   const answered = new Set<string>();
   for (const skill of new Set(skills)) {
     const ids = round.itemIds.filter((_, i) => skills[i] === skill);
-    for (const id of await answeredSince(db, skill, ids, round.startedAt)) answered.add(id);
+    for (const id of await answeredSince(db, skill, ids, round.startedAt, { stepped })) answered.add(id);
   }
   const remaining = resumeRound(round, answered).filter((id) => known.has(id));
   if (unknown.length > 0) console.warn(`[dizla] ${skippedText(unknown)}`);

@@ -131,6 +131,16 @@ async function seedCorrect(id: string, n: number, opts: { step?: 1 | 2; sentence
   await markMet(db, id, JAN(1));
 }
 
+describe('Hear sentences: a topic with no sentences', () => {
+  it('Neighbours shows "No sentences for this topic yet" at once, without checking for the pt-PT voice', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/sentence?skill=hear&topic=neighbours' });
+    expect(await screen.findByText('No sentences for this topic yet')).toBeTruthy();
+    await tick();
+    expect(VoiceLab.getVoiceDetails).not.toHaveBeenCalled();
+    expect(await savedRound()).toBeNull();
+  });
+});
+
 describe('Hear sentences: dealing', () => {
   it('deals only items with a sentence, saved as a hear-sentences round; Activities lists it', async () => {
     await renderRouter(routes, { initialUrl: '/activities' });

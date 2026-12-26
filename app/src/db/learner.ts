@@ -238,11 +238,19 @@ export async function updateGrade(
  * Which of `itemIds` have an attempt in `skill` at or after `since` (Ruling 20: a round's answered
  * cards come from attempt rows, never from a separate counter, so a card is counted once however
  * often it was saved or the app was killed). Task 7 keeps the round's start time in kv.
+ * `stepped` (sentence rounds, P22): only attempts with a ladder step count, so a Say credit for
+ * another item (saved with step NULL) never answers that item's card.
  */
-export async function answeredSince(db: SQLiteDatabase, skill: Skill, itemIds: string[], since: number): Promise<Set<string>> {
+export async function answeredSince(
+  db: SQLiteDatabase,
+  skill: Skill,
+  itemIds: string[],
+  since: number,
+  opts: { stepped?: boolean } = {},
+): Promise<Set<string>> {
   if (itemIds.length === 0) return new Set();
   const rows = await db.getAllAsync<{ item_id: string }>(
-    `SELECT DISTINCT item_id FROM attempt WHERE skill = ? AND at >= ? AND item_id IN (${itemIds.map(() => '?').join(', ')})`,
+    `SELECT DISTINCT item_id FROM attempt WHERE skill = ? AND at >= ?${opts.stepped === true ? ' AND step IS NOT NULL' : ''} AND item_id IN (${itemIds.map(() => '?').join(', ')})`,
     skill, since, ...itemIds,
   );
   return new Set(rows.map((r) => r.item_id));
