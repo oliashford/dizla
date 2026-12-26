@@ -92,7 +92,11 @@ function toItem(pack: Pack, p: PackItem): Item {
     if (type === 'frame' && p.pt.split('___').length !== 2) throw new Error(`${where}: a frame must contain ___ exactly once`);
     return { ...base, kind: 'phrase', pos: 'other', gender: null };
   }
-  if (type === 'verb') return { ...base, kind: 'word', pos: 'verb', gender: null };
+  if (type === 'verb') {
+    const verb: Item = { ...base, kind: 'word', pos: 'verb', gender: null };
+    if (p.forms !== undefined) verb.forms = p.forms.map((f) => f.pt);
+    return verb;
+  }
   if (!WORD_POS.includes(p.pos as Pos)) {
     throw new Error(`${where}: a word needs pos noun/adj/other (verbs are kind "verb"), got ${JSON.stringify(p.pos)}`);
   }

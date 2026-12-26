@@ -338,11 +338,8 @@ describe('Hear sentences: resume (Review Focus 5)', () => {
   });
 });
 
-describe('Say and Read sentences: not built yet', () => {
-  it.each([
-    ['say', 'Say sentences'],
-    ['understand', 'Read sentences'],
-  ])('skill=%s shows "Coming next"', async (skill, label) => {
+describe('Say sentences: not built yet', () => {
+  it.each([['say', 'Say sentences']])('skill=%s shows "Coming next"', async (skill, label) => {
     await renderRouter(routes, { initialUrl: `/exercise/sentence?skill=${skill}&topic=shops-services` });
     expect(await screen.findByText(`${label}: coming next.`)).toBeTruthy();
     expect(await getKv(db, KV_ROUND)).toBeNull();

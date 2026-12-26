@@ -43,6 +43,19 @@ describe('itemsFromPacks (Rulings 1 and 11)', () => {
     expect(items[0].id).toBe('a-conta-por-favor');
   });
 
+  it('a verb keeps its listed forms (the pt of each), for finding it in a sentence; other items have none', () => {
+    const [ter, jogar, mas] = itemsFromPacks([
+      pack('v', [
+        { pt: 'ter', en: 'to have', kind: 'verb', forms: [{ pt: 'tenho', en: 'I have' }, { pt: 'tem', en: 'has' }] },
+        { pt: 'jogar', en: 'to play', kind: 'verb' },
+        { pt: 'mas', en: 'but', kind: 'word', pos: 'other' },
+      ]),
+    ]);
+    expect(ter.forms).toEqual(['tenho', 'tem']);
+    expect(jogar.forms).toBeUndefined();
+    expect(mas.forms).toBeUndefined();
+  });
+
   it('verb items get pos verb and gender null', () => {
     const [jogar] = itemsFromPacks([pack('f', [{ pt: 'jogar', en: 'to play', kind: 'verb' }])]);
     expect(jogar).toMatchObject({ id: 'jogar', type: 'verb', kind: 'word', pos: 'verb', gender: null });

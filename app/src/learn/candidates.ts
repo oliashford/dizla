@@ -277,8 +277,13 @@ function meaningsOverlap(a: Item, b: Item): boolean {
  * one of these is never right (Ruling 48).
  */
 export function wrongAnswers(item: Item, items: readonly Item[] = ITEMS): string[] {
+  return wrongAnswerItems(item, items).map(sayable);
+}
+
+/** The items whose sayings wrongAnswers lists, in the same order (Read's options take their English). */
+export function wrongAnswerItems(item: Item, items: readonly Item[] = ITEMS): Item[] {
   const target = squash(sayable(item));
-  return items.filter((o) => practisable(o) && o.id !== item.id && squash(sayable(o)) !== target && !meaningsOverlap(item, o)).map(sayable);
+  return items.filter((o) => practisable(o) && o.id !== item.id && squash(sayable(o)) !== target && !meaningsOverlap(item, o));
 }
 
 /**

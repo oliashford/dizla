@@ -19,6 +19,8 @@ export type Item = {
   pos: Pos;
   gender: Gender;
   topicIds: string[];
+  /** A verb's forms as its pack lists them (pt only), when it lists any: how it is found in a sentence. */
+  forms?: string[];
 };
 
 export type Level = 0 | 1 | 2 | 3 | 4;
