@@ -211,6 +211,32 @@ describe('sentences', () => {
     expect(() => loadPacks([pack('s', [], { dialogues: [dlg] })])).toThrow(/pack "s" dialogue "d1" line 2.*"Queria ___\.".*blank/);
   });
 
+  it('loads a change (cue, pt, en) and leaves it off a sentence without one', () => {
+    const change = { cue: 'for nós', pt: 'Queremos um café, se faz favor.', en: "We'd like a coffee, please." };
+    const { sentences } = loadPacks([
+      pack('s', items, {
+        sentences: [
+          { pt: 'Quero um café, se faz favor.', en: "I'd like a coffee, please.", teaches: ['o café'], change },
+          { pt: 'O café está bom.', en: 'The coffee is good.', teaches: ['o café'] },
+        ],
+      }),
+    ]);
+    expect(sentences[0].change).toEqual(change);
+    expect('change' in sentences[1]).toBe(false);
+  });
+
+  it('a change that is not an object, lacks a field, or has a blank throws, naming pack and sentence', () => {
+    const load = (change: unknown) => () =>
+      loadPacks([pack('s', items, { sentences: [{ pt: 'O café está bom.', en: 'x', teaches: ['o café'], change } as never] })]);
+    expect(load('for nós')).toThrow(/pack "s".*sentence "O café está bom\.".*change/);
+    expect(load(null)).toThrow(/pack "s".*sentence "O café está bom\.".*change/);
+    expect(load(['for nós'])).toThrow(/pack "s".*sentence "O café está bom\.".*change/);
+    expect(load({ pt: 'Os cafés estão bons.', en: 'x' })).toThrow(/pack "s".*sentence "O café está bom\.".*change.*cue/);
+    expect(load({ cue: 'for eles', pt: 'Os cafés estão ___.', en: 'x' })).toThrow(
+      /pack "s".*sentence "O café está bom\.".*change "Os cafés estão ___\.".*blank/,
+    );
+  });
+
   it('sentences and dialogues must be lists, naming the pack', () => {
     const bad = (more: object) => () => loadPacks([pack('s', items, more as Partial<Pack>)]);
     expect(bad({ sentences: 'Queria um café.' })).toThrow('pack "s": sentences must be a list');

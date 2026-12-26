@@ -14,7 +14,8 @@ Pack format (v2; see docs/superpowers/plans/2026-12-25-content-model-pilot.md):
                {"pt": "Queria ___, se faz favor.", "en": "I'd like ___, please.", "kind": "frame"},
                {"pt": "ter", "en": "to have", "kind": "verb", "forms": [{"pt": "tenho", "en": "I have"}]},
                {"pt": "a conta", "en": "the bill", "kind": "word", "pos": "noun"}],
-     "sentences": [{"pt": "...", "en": "...", "teaches": ["pode repetir?"]}],
+     "sentences": [{"pt": "...", "en": "...", "teaches": ["pode repetir?"],
+                    "change": {"cue": "for nós", "pt": "...", "en": "..."}}],
      "dialogues": [{"id": "cafe-1", "title": "...", "level": "A1", "nativeChecked": false,
                     "lines": [{"who": "A", "pt": "...", "en": "..."}, ...]}]}
 
@@ -27,7 +28,10 @@ Gates checked here:
   pos only on words (noun|adj|other); forms only on verbs; a frame has "___"
   exactly once; sentences have a non-empty teaches list; sentences and
   dialogue lines have no "_" (see check_sentence); dialogues only in
-  scenarios, 2-10 lines, who A|B, nativeChecked a boolean.
+  scenarios, 2-10 lines, who A|B, nativeChecked a boolean. A sentence's
+  optional change ("change it": the learner says the sentence changed as
+  cue says) has exactly cue, pt and en, each non-empty and trimmed, and a pt
+  whose word tokens differ from the sentence's.
 - dictionary: words: the lemma is pt with a leading article (o/a/os/as/um/uma)
   stripped. It must exist in the dictionary with the item's pos.
   Nouns (Ruling 11): the WRITTEN article is the gender source (o/os/um -> m,
@@ -60,7 +64,10 @@ Gates checked here:
 - frame: a taught frame is a whole sentence of the sentence's pt (or a run
   of whole sentences); its ___ stands for one or more words, ignoring case
   and punctuation but not accents (é is not e).
-Warnings (never errors): WARN words, and an item taught by fewer than
+A change's pt passes the shape ("_"), dictionary, brazilian, band and known
+gates exactly as its sentence does, with the same known words; not teaches or
+frame (a change teaches nothing of its own).
+Warnings (never errors): WARN words (in change pts too), and an item taught by fewer than
 MIN_SENTENCES sentences (this pack's, or a later pack's in the run).
 """
 import json
@@ -82,7 +89,8 @@ LEVELS = ("A1", "A2")
 BLANK = "___"
 PACK_KEYS = {"id", "name", "group", "order", "level", "items", "sentences", "dialogues"}
 ITEM_KEYS = {"pt", "en", "kind", "pos", "forms"}
-SENTENCE_KEYS = {"pt", "en", "teaches"}
+SENTENCE_KEYS = {"pt", "en", "teaches", "change"}
+CHANGE_KEYS = {"cue", "pt", "en"}
 DIALOGUE_KEYS = {"id", "title", "level", "nativeChecked", "lines"}
 LINE_KEYS = {"who", "pt", "en"}
 WHO = ("A", "B")
@@ -427,6 +435,10 @@ def _texts(pack: dict) -> list[str]:
         entries = pack.get(key)
         if isinstance(entries, list):
             found += [e["pt"] for e in entries if isinstance(e, dict) and isinstance(e.get("pt"), str)]
+    sentences = pack.get("sentences")
+    if isinstance(sentences, list):
+        changes = [s.get("change") for s in sentences if isinstance(s, dict)]
+        found += [c["pt"] for c in changes if isinstance(c, dict) and isinstance(c.get("pt"), str)]
     dialogues = pack.get("dialogues")
     if isinstance(dialogues, list):
         for d in dialogues:
@@ -620,7 +632,26 @@ def _sentence_errors(pack: dict, db: sqlite3.Connection, context: Sequence[dict]
                 errors.append((n, f"shape: {where}: 'teaches' must be a non-empty list of item pts"))
                 teaches = None
         errors += [(n, e) for e in _check_line(s, where, SENTENCE_KEYS, pack, db, context, lexicon, teaches)]
+        if isinstance(s, dict) and "change" in s:
+            errors += [(n, e) for e in _change_errors(s, f"{where} change", pack, db, context, lexicon)]
     return errors
+
+
+def _change_errors(s: dict, where: str, pack: dict, db: sqlite3.Connection,
+                   context: Sequence[dict], lexicon: set[str]) -> list[str]:
+    """A sentence's change: {cue, pt, en}, its pt different from the sentence's and passing its gates."""
+    change = s["change"]
+    if not isinstance(change, dict):
+        return [f"shape: {where}: 'change' must be an object with cue, pt and en"]
+    errors = []
+    if not _text(change.get("cue")):
+        errors.append(f"shape: {where}: empty, untrimmed or missing 'cue'")
+    pt = change.get("pt")
+    if _text(pt) and isinstance(s.get("pt"), str) and tokens(pt) == tokens(s["pt"]):
+        errors.append(f"shape: {where}: '{pt}' is the same as the sentence '{s['pt']}' (a change must change words)")
+    # pt and en, unknown keys, then every gate check_sentence runs (band and known
+    # with the sentence's own lexicon); teaches=None: a change teaches nothing.
+    return errors + _check_line(change, where, CHANGE_KEYS, pack, db, context, lexicon)
 
 
 def _dialogue_errors(pack: dict, db: sqlite3.Connection, context: Sequence[dict], lexicon: set[str]) -> Located:

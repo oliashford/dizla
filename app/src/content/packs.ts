@@ -15,7 +15,9 @@ export type { ItemType } from '../learn/types';
  * because JSON imports are; loadPacks checks their shape and throws naming the pack.
  */
 export type PackItem = { pt: string; en: string; kind: string; pos?: string; forms?: { pt: string; en: string }[] };
-export type PackSentence = { pt: string; en: string; teaches: string[] };
+/** "Change it": `cue` is a short English instruction ("for nós", "negative"); `pt` is the changed sentence, `en` its English. */
+export type Change = { cue: string; pt: string; en: string };
+export type PackSentence = { pt: string; en: string; teaches: string[]; change?: Change };
 export type PackDialogue = { id: string; title: string; level: string; nativeChecked: boolean | string; lines: { who: string; pt: string; en: string }[] };
 export type Pack = {
   id: string;
@@ -32,7 +34,7 @@ export type Level = 'A1' | 'A2';
 export type Topic = { id: string; name: string; group: 'core' | 'scenario'; order?: number; level: Level };
 
 /** A checked example sentence. `teaches` holds item ids; `id` is 's-' + slug(pt). */
-export type Sentence = { id: string; pt: string; en: string; teaches: string[]; topicId: string; band: 'short' | 'long' };
+export type Sentence = { id: string; pt: string; en: string; teaches: string[]; topicId: string; band: 'short' | 'long'; change?: Change };
 
 export type Dialogue = {
   id: string;
@@ -148,6 +150,15 @@ function toDialogue(pack: Pack, d: PackDialogue): Dialogue {
   return { id: d.id, topicId: pack.id, title: d.title, level: d.level as Level, nativeChecked: d.nativeChecked, lines };
 }
 
+/** A sentence's "change it" pair, checked for shape (the validator checks its language and that it differs). */
+function toChange(where: string, c: unknown): Change {
+  if (typeof c !== 'object' || c === null || Array.isArray(c)) throw new Error(`${where}: change must be an object {cue, pt, en}`);
+  const { cue, pt, en } = c as Record<string, unknown>;
+  if (!text(cue) || !text(pt) || !text(en)) throw new Error(`${where}: change needs non-empty cue, pt and en strings`);
+  if (pt.includes('_')) throw new Error(`${where}: change "${pt}" contains a blank ("_"); a change is shown whole`);
+  return { cue, pt, en };
+}
+
 /** Most English meanings an item keeps (display shows up to 3). */
 const MAX_EN = 3;
 
@@ -166,7 +177,9 @@ export type Loaded = { topics: Topic[]; items: Item[]; sentences: Sentence[]; di
  *   between packs is an authoring error. Two different pts mapping to one id throw.
  * - Sentences: `teaches` pts -> item ids (matched folded; an unknown pt throws). Id 's-' + slug(pt),
  *   unique across packs. Band from the token count; outside 3–15 throws. A "_" (a blank) throws:
- *   sentences and dialogue lines are shown whole, and TOKEN would not count it.
+ *   sentences and dialogue lines are shown whole, and TOKEN would not count it. An optional `change`
+ *   ("change it": {cue, pt, en}) is kept when present, and must be an object of non-empty strings
+ *   whose pt has no "_".
  * - Dialogues: scenarios only, 2–10 lines, who A/B.
  */
 export function loadPacks(packs: Pack[]): Loaded {
@@ -225,7 +238,9 @@ export function loadPacks(packs: Pack[]): Loaded {
       const clash = sentenceIds.get(id);
       if (clash !== undefined) throw new Error(`${where}: id ${id} is already used by a sentence in pack "${clash}"`);
       sentenceIds.set(id, pack.id);
-      sentences.push({ id, pt: s.pt, en: s.en, teaches, topicId: pack.id, band: b });
+      const sentence: Sentence = { id, pt: s.pt, en: s.en, teaches, topicId: pack.id, band: b };
+      if (s.change !== undefined) sentence.change = toChange(where, s.change);
+      sentences.push(sentence);
     }
     for (const d of pack.dialogues ?? []) {
       const dialogue = toDialogue(pack, d);

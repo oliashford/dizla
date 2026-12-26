@@ -679,3 +679,60 @@ def test_blank_in_a_shown_sentence_or_line_is_a_shape_error(db):
     d["lines"][1]["pt"] = "Queria ___."
     errors = validate(scenario(items=[word("o pão")], dialogues=[d]), db)
     assert any(e.startswith("shape:") and "pack 'scene'" in e and "Queria ___." in e for e in errors), errors
+
+
+# --- change it (Task 6) -------------------------------------------------------
+
+def changed(pt="Tenho o pão.", change=None, teaches=("o pão",)):
+    s = sentence(pt, teaches=teaches)
+    s["change"] = {"cue": "for nós", "pt": "Temos o pão.", "en": "We have the bread."} if change is None else change
+    return s
+
+
+def with_change(*sentences):
+    return core(items=[word("o pão"), verb("ter")], sentences=sentences)
+
+
+def test_change_ok(db):
+    assert validate(with_change(changed()), db) == []
+
+
+def test_change_shape(db):
+    good = {"cue": "for nós", "pt": "Temos o pão.", "en": "We have the bread."}
+    for change, needle in (("Temos o pão.", "change"),
+                           ({k: v for k, v in good.items() if k != "cue"}, "cue"),
+                           ({**good, "cue": " "}, "cue"),
+                           ({**good, "en": ""}, "en"),
+                           ({k: v for k, v in good.items() if k != "pt"}, "pt"),
+                           ({**good, "x": 1}, "unknown keys")):
+        errors = validate(with_change(changed(change=change)), db)
+        assert any(e.startswith("shape: sentence 0 change") and needle in e for e in errors), (change, errors)
+
+
+def test_change_must_differ_from_pt(db):
+    for pt in ("Tenho o pão.", "tenho o pão!"):
+        errors = validate(with_change(changed(change={"cue": "for nós", "pt": pt, "en": "x"})), db)
+        assert has(errors, "shape", "same as"), (pt, errors)
+
+
+def test_change_runs_every_sentence_gate(db):
+    for pt, gate, needle in (("Temos o ___.", "shape", "_"),
+                             ("Temos um trem.", "dictionary", "trem"),
+                             ("Estamos comendo pão.", "brazilian", "gerund"),
+                             ("Temos pão.", "band", "2 words"),
+                             ("Temos uma mesa e um euro.", "known", "mesa")):
+        errors = validate(with_change(changed(change={"cue": "for nós", "pt": pt, "en": "x"})), db)
+        assert any(e.startswith(f"{gate}: sentence 0 change") and needle in e for e in errors), (pt, errors)
+
+
+def test_change_known_uses_the_same_context(db):
+    mesa = core(id="m", order=1, items=[word("a mesa")])
+    p = u2(changed(change={"cue": "for nós", "pt": "Temos uma mesa e um euro.", "en": "x"}))
+    assert has(validate(p, db, [U1]), "known", "mesa")
+    assert validate(p, db, [mesa]) == []
+
+
+def test_change_voce_warns(db):
+    p = core(items=[word("o pão"), verb("comer")],
+             sentences=[changed("Como pão.", {"cue": "for você", "pt": "Você come pão.", "en": "x"})])
+    assert any("você" in w for w in warnings(p))
