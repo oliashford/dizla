@@ -165,7 +165,7 @@ describe('sentenceCandidates (rulings)', () => {
     const pairs: [string, string][] = [
       ['Eu estou aqui.', 'Eu sou aqui.'],
       ['Tu és alto.', 'Tu estás alto.'],
-      ['Ela é boa.', 'Ela está boa.'],
+      ['Ela é alta.', 'Ela está alta.'],
       ['Nós somos amigos.', 'Nós estamos amigos.'],
       ['Eles são altos.', 'Eles estão altos.'],
       ['Quero estar aqui.', 'Quero ser aqui.'],
@@ -258,6 +258,92 @@ describe('sentenceCandidates (order and cap, Review Focus 4)', () => {
     const focus = item({ id: 'ter', pt: 'ter', kind: 'word', pos: 'verb', gender: null });
     const vlex: Lex = { verbForms: table({ tenho: ['tem', 'ter'] }), adjForms: () => [] };
     const cs = sentenceCandidates(sentence('Ela vai para casa e tenho fome.'), focus, vlex);
-    expect(cs.slice(0, 2).map((c) => c.slot)).toEqual([5, 5]);
+    // focus found via 'ter' in the list; 'ter' itself is not offered for the conjugated 'tenho'
+    expect(cs.map((c) => c.slot)[0]).toBe(5);
+    expect(cs.filter((c) => c.slot === 5).map((c) => c.text)).toEqual(['Ela vai para casa e tem fome.']);
+  });
+});
+
+describe('sentenceCandidates (fix round 1)', () => {
+  const kinds = (cs: SlotCandidate[], kind: string) => cs.filter((c) => c.kind === kind);
+
+  it('I1: no ser/estar swap right after "onde"', () => {
+    const cs = sentenceCandidates(sentence('Desculpe, onde é a casa de banho?'), ELSEWHERE, NO_LEX);
+    expect(kinds(cs, 'ser-estar')).toEqual([]);
+    const cs2 = sentenceCandidates(sentence('Onde está o pão?'), ELSEWHERE, NO_LEX);
+    expect(kinds(cs2, 'ser-estar')).toEqual([]);
+  });
+
+  it('I1: no ser/estar swap before "que" (cleft "é que")', () => {
+    const cs = sentenceCandidates(sentence('Como é que se diz?'), ELSEWHERE, NO_LEX);
+    expect(kinds(cs, 'ser-estar')).toEqual([]);
+  });
+
+  it('I1: no ser/estar swap before bom, boa or bem', () => {
+    for (const pt of ['É bom assim.', 'Está boa a sopa.', 'Está bem, obrigado.']) {
+      expect(kinds(sentenceCandidates(sentence(pt), ELSEWHERE, NO_LEX), 'ser-estar')).toEqual([]);
+    }
+    // elsewhere it still swaps
+    expect(kinds(sentenceCandidates(sentence('Eu estou cansado.'), ELSEWHERE, NO_LEX), 'ser-estar')).toHaveLength(1);
+  });
+
+  it('I1: never drops "o" before "que"', () => {
+    const cs = sentenceCandidates(sentence('O que deseja?'), ELSEWHERE, NO_LEX);
+    expect(texts(cs)).not.toContain('Que deseja?');
+    expect(kinds(cs, 'dropped')).toEqual([]);
+  });
+
+  it('I1: never drops an indefinite article; definite drops stay', () => {
+    for (const pt of ['Queria um café, se faz favor.', 'Quero uma sopa.', 'Tenho uns amigos.', 'Vi umas casas.']) {
+      expect(kinds(sentenceCandidates(sentence(pt), ELSEWHERE, NO_LEX), 'dropped')).toEqual([]);
+    }
+    expect(find(sentenceCandidates(sentence('Quero o pão.'), ELSEWHERE, NO_LEX), 'Quero pão.')?.kind).toBe('dropped');
+    expect(find(sentenceCandidates(sentence('Quero a sopa.'), ELSEWHERE, NO_LEX), 'Quero sopa.')?.kind).toBe('dropped');
+  });
+
+  const TWELVE = ['tens', 'tem', 'temos', 'têm', 'tive', 'teve', 'tivemos', 'tinha', 'terei', 'teria', 'tenha', 'ter'];
+  const pt = 'Desculpe, não tenho tempo, tenho de ir.';
+  const lex12: Lex = { verbForms: table({ tenho: TWELVE }), adjForms: table({ não: ['a', 'b', 'c', 'd', 'e', 'f'] }) };
+
+  it('I2: at most 4 lex verb forms per slot, in lex order, never the infinitive for a conjugated word', () => {
+    const cs = sentenceCandidates(sentence(pt), ELSEWHERE, lex12);
+    const slot2 = cs.filter((c) => c.slot === 2 && c.kind === 'verb');
+    expect(slot2.map((c) => words(c.text)[2])).toEqual(['tens', 'tem', 'temos', 'tive']); // têm folds to tem
+    expect(cs.some((c) => words(c.text).includes('ter'))).toBe(false);
+    expectWellFormed(pt, cs);
+  });
+
+  it('I2: at most 4 lex adjective forms per slot', () => {
+    const cs = sentenceCandidates(sentence(pt), ELSEWHERE, lex12);
+    expect(cs.filter((c) => c.kind === 'agreement' && c.slot === 1)).toHaveLength(4);
+  });
+
+  it('I2: the second "tenho" also gets candidates', () => {
+    const cs = sentenceCandidates(sentence(pt), ELSEWHERE, lex12);
+    expect(cs.filter((c) => c.slot === 4 && c.kind === 'verb').length).toBeGreaterThan(0);
+  });
+
+  it('I2: verb focus is still found through the full list (infinitive last of 12)', () => {
+    const ter = item({ id: 'ter', pt: 'ter', kind: 'word', pos: 'verb', gender: null });
+    const cs = sentenceCandidates(sentence(pt), ter, lex12);
+    expect(cs.slice(0, 4).every((c) => c.slot === 2)).toBe(true);
+    expect(cs.filter((c) => c.slot === 4).length).toBeGreaterThan(0);
+    expect(cs.findIndex((c) => c.slot === 4)).toBeLessThan(cs.findIndex((c) => c.slot === 1 || c.slot === 6));
+  });
+
+  it('I2: an infinitive in the sentence may still get conjugated forms', () => {
+    const cs = sentenceCandidates(sentence('Quero ter tempo.'), ELSEWHERE, { verbForms: table({ ter: ['tenho', 'tem'] }), adjForms: () => [] });
+    expect(texts(cs)).toEqual(expect.arrayContaining(['Quero tenho tempo.', 'Quero tem tempo.']));
+  });
+
+  it('P5: a frame item matches by its literal words around the blank', () => {
+    const frame = item({ id: 'queria-se-faz-favor', pt: 'Queria ___, se faz favor.', kind: 'phrase', pos: 'other', gender: null });
+    const cs = sentenceCandidates(sentence('Ela queria um café para casa, se faz favor.'), frame, {
+      verbForms: table({ queria: ['quero'], faz: ['fazes'], para: [] }),
+      adjForms: () => [],
+    });
+    // focus slots 1 (queria), 6 (se), 7 (faz), 8 (favor.) come first
+    expect(cs.slice(0, 2).map((c) => c.slot)).toEqual([1, 7]);
+    expect(cs[2].slot).toBe(2);
   });
 });

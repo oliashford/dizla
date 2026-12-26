@@ -56,8 +56,24 @@ const CLITICS = new Set(['me', 'te', 'se', 'nos', 'vos', 'o', 'a', 'os', 'as', '
 /** Bare articles (never contractions). */
 const ARTICLES = new Set(['o', 'a', 'os', 'as', 'um', 'uma', 'uns', 'umas']);
 
-/** Words a "dropped" version may leave out: an article or one of these prepositions. */
-const DROPPABLE = new Set([...ARTICLES, 'de', 'em', 'com']);
+/**
+ * Words a "dropped" version may leave out: a definite article or one of these prepositions.
+ * Never an indefinite article: "Queria café, se faz favor." is fine pt-PT (ruling P3).
+ */
+const DROPPABLE = new Set(['o', 'a', 'os', 'as', 'de', 'em', 'com']);
+
+/** ser/estar is not swapped before these: "é que" (cleft) and "é bom" / "está bom" are both right (ruling P3). */
+const SER_ESTAR_KEEP_BEFORE = new Set(['que', 'bom', 'boa', 'bem']);
+
+/** Most forms emitted per slot from each of `lex.verbForms` and `lex.adjForms` (ruling P4). */
+const MAX_LEX_FORMS_PER_SLOT = 4;
+
+/**
+ * Whether a lexicon form looks like an infinitive (-ar, -er, -ir, -or, -ôr). Heuristic: `lex`
+ * doesn't tag forms. It also catches the future subjunctive and personal infinitive of the same
+ * spelling ("tiver", "falar"), which are then never offered for a conjugated word either.
+ */
+const looksInfinitive = (w: string) => /[aeioô]r$/.test(w);
 
 /** A word as [leading punctuation, the word itself (letters and hyphens), trailing punctuation]. */
 type Token = { pre: string; core: string; post: string };
@@ -85,14 +101,33 @@ const key = (w: string) => token(w)?.core.toLowerCase() ?? '';
 function focusSlots(ws: string[], focus: Item, lex: SentenceLex): number[] {
   const keys = ws.map(key);
   const target = words(focus.pt).map(key);
-  const run = (needle: string[]): number => {
+  const run = (needle: string[], from = 0): number => {
     if (needle.length === 0) return -1;
-    for (let i = 0; i + needle.length <= keys.length; i++) {
+    for (let i = from; i + needle.length <= keys.length; i++) {
       if (needle.every((n, j) => keys[i + j] === n)) return i;
     }
     return -1;
   };
   const range = (from: number, n: number) => Array.from({ length: n }, (_, j) => from + j);
+
+  // A frame ("Queria ___, se faz favor."): its literal runs around the blank(s), in order, the
+  // blank standing for at least one word.
+  if (target.includes('')) {
+    const runs: string[][] = [[]];
+    for (const k of target) {
+      if (k === '') runs.push([]);
+      else runs[runs.length - 1].push(k);
+    }
+    const out: number[] = [];
+    let from = 0;
+    for (const r of runs.filter((x) => x.length > 0)) {
+      const i = run(r, from);
+      if (i < 0) return [];
+      out.push(...range(i, r.length));
+      from = i + r.length + 1;
+    }
+    return out;
+  }
 
   const at = run(target);
   if (at >= 0) return range(at, target.length);
@@ -112,7 +147,11 @@ function focusSlots(ws: string[], focus: Item, lex: SentenceLex): number[] {
   return [];
 }
 
-/** Every wrong version that changes word `i`, in kind order: fixed swaps, clitic, drop, then the lexicon's forms. */
+/**
+ * Every wrong version that changes word `i`, in kind order: fixed swaps, clitic, drop, then the
+ * lexicon's forms (adjective, then verb), each in `lex`'s own order and capped per slot, so the
+ * caller should put the most likely forms first.
+ */
 function slotVariants(ws: string[], i: number, lex: SentenceLex, keepWhole: boolean): SlotCandidate[] {
   const t = token(ws[i]);
   if (t === null) return [];
@@ -127,7 +166,10 @@ function slotVariants(ws: string[], i: number, lex: SentenceLex, keepWhole: bool
   const article = ARTICLE_PARTNER.get(lower);
   if (article !== undefined) swap(article, 'article');
   const serEstar = SER_ESTAR.get(lower);
-  if (serEstar !== undefined) swap(serEstar, 'ser-estar');
+  const prev = i > 0 ? key(ws[i - 1]) : '';
+  const next = i + 1 < ws.length ? key(ws[i + 1]) : '';
+  // "onde é" and "onde está" are both right, as are "é que", "é bom" / "está bom" (ruling P3).
+  if (serEstar !== undefined && prev !== 'onde' && !SER_ESTAR_KEEP_BEFORE.has(next)) swap(serEstar, 'ser-estar');
   const porPara = POR_PARA.get(lower);
   if (porPara !== undefined) swap(porPara, 'por-para');
 
@@ -141,7 +183,9 @@ function slotVariants(ws: string[], i: number, lex: SentenceLex, keepWhole: bool
   }
 
   // A word's punctuation would go with it, so only a bare word is dropped. A first word passes its capital on.
-  if (DROPPABLE.has(lower) && t.pre === '' && t.post === '' && ws.length > 1 && !keepWhole) {
+  // "O que deseja?" -> "Que deseja?" is right, so "o" before "que" stays (ruling P3).
+  const oQue = lower === 'o' && next === 'que';
+  if (DROPPABLE.has(lower) && !oQue && t.pre === '' && t.post === '' && ws.length > 1 && !keepWhole) {
     const rest = ws.filter((_, j) => j !== i);
     if (i === 0) {
       const n = token(rest[0]);
@@ -150,8 +194,23 @@ function slotVariants(ws: string[], i: number, lex: SentenceLex, keepWhole: bool
     out.push({ text: rest.join(' '), slot: i, kind: 'dropped' });
   }
 
-  for (const f of lex.adjForms(lower)) swap(f, 'agreement');
-  for (const f of lex.verbForms(lower)) swap(f, 'verb');
+  // The lexicon's forms, in the order `lex` gives them, at most MAX_LEX_FORMS_PER_SLOT distinct
+  // (folded) new ones each; a conjugated word never gets the infinitive (ruling P4).
+  const lexForms = (forms: string[], kind: SlotKind, skip: (f: string) => boolean) => {
+    const seen = new Set([fold(lower)]);
+    let n = 0;
+    for (const f of forms) {
+      if (n >= MAX_LEX_FORMS_PER_SLOT) break;
+      const k = fold(f);
+      if (f.trim() === '' || /\s/.test(f.trim()) || seen.has(k) || skip(f)) continue;
+      seen.add(k);
+      swap(f, kind);
+      n++;
+    }
+  };
+  lexForms(lex.adjForms(lower), 'agreement', () => false);
+  const conjugated = !looksInfinitive(lower);
+  lexForms(lex.verbForms(lower), 'verb', (f) => conjugated && looksInfinitive(f.toLowerCase()));
   return out;
 }
 
@@ -161,8 +220,13 @@ function slotVariants(ws: string[], i: number, lex: SentenceLex, keepWhole: bool
  * was wrong. Pure.
  * - Swaps: article/contraction gender (o<->a, do<->da, ao<->à…), ser<->estar (fixed table),
  *   para<->por, proclisis for a hyphenated verb+clitic ("Dá-me" -> "Me dá"), the lexicon's other
- *   adjective forms (agreement) and other verb forms (verb), and a dropped article or de/em/com.
- *   A one-word focus item is never dropped.
+ *   adjective forms (agreement) and other verb forms (verb), and a dropped definite article or
+ *   de/em/com. A one-word focus item is never dropped.
+ * - Correct pt-PT is never offered as wrong (ruling P3): no ser/estar swap after "onde" or before
+ *   que/bom/boa/bem; no drop of an indefinite article or of "o" before "que".
+ * - `lex` forms: at most 4 per slot from each list, in the order `lex` gives them (put the likeliest
+ *   first); a conjugated word never gets an infinitive-looking form. The full `verbForms` list is
+ *   still used to find a verb focus.
  * - Each word keeps its punctuation and capital; text is whitespace-normalised.
  * - Order: the focus item's slots first (see focusSlots), then left to right; within a slot, the
  *   kind order of slotVariants. No duplicates and never the original (compared folded, as
