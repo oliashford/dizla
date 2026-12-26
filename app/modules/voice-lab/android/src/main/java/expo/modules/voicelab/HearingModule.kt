@@ -66,6 +66,50 @@ class HearingModule : Module() {
   // One thread for load + decode so calls never overlap; downloads get their own thread.
   private val worker = Executors.newSingleThreadExecutor()
   private var model: Parakeet? = null
+
+  /**
+   * The last take's encoder output, so transcribe() then score() on one take encodes once.
+   * Keyed on the uri plus the file's length and lastModified, so a re-recorded file at the same
+   * uri is encoded again. Speak records every take to the same file (speak-take.wav), so the
+   * samples must also be equal (a few hundred KB compared, far cheaper than an encode): a new
+   * take that happened to match length and mtime is never served the old encoding. One take at
+   * a time. Only touched on `worker` (a single thread), and cleared whenever the model is
+   * loaded, reloaded or closed.
+   */
+  private class EncodedTake(
+    val uri: String,
+    val length: Long,
+    val lastModified: Long,
+    val samples: FloatArray,
+    val enc: Parakeet.Encoded,
+  )
+  private var lastTake: EncodedTake? = null
+
+  /** A take's file from its uri. */
+  private fun takeFile(uri: String): File =
+    File(Uri.parse(uri).path ?: throw CodedException("BadPath", uri, null))
+
+  /** Encoder output for the take at `uri` (on `worker` only): from the cache when the file is unchanged. */
+  private fun encodeTake(m: Parakeet, uri: String, file: File, samples: FloatArray): Parakeet.Encoded {
+    val length = file.length()
+    val lastModified = file.lastModified()
+    lastTake?.let {
+      if (it.uri == uri && it.length == length && it.lastModified == lastModified && it.samples.contentEquals(samples)) return it.enc
+    }
+    lastTake = null
+    val enc = m.encode(samples)
+    lastTake = EncodedTake(uri, length, lastModified, samples, enc)
+    return enc
+  }
+
+  /** The take at `uri`: its file, and its samples (PCM16 mono, which must be at the model's rate). */
+  private fun readTake(uri: String): Triple<File, FloatArray, Int> {
+    val file = takeFile(uri)
+    val (samples, rate) = readWav(file)
+    if (rate != ParakeetFeatures.SR) throw CodedException("BadWav", "need ${ParakeetFeatures.SR} Hz, got $rate", null)
+    return Triple(file, samples, rate)
+  }
+
   @Volatile private var downloading = false
 
   private fun modelDir(): File {
@@ -220,7 +264,7 @@ class HearingModule : Module() {
     Events("onDownloadProgress")
 
     OnDestroy {
-      worker.execute { model?.close(); model = null }
+      worker.execute { lastTake = null; model?.close(); model = null }
       worker.shutdown()
     }
 
@@ -263,10 +307,13 @@ class HearingModule : Module() {
           val missing = missingFiles(dir)
           // Size + hash marker must match for every file before any ONNX session is created.
           if (missing.isNotEmpty()) throw CodedException("ModelMissing", "Missing, incomplete or unverified: $missing", null)
+          lastTake = null
           model?.close()
           model = null
+          val ctx = appContext.reactContext ?: throw CodedException("NoContext", "React context unavailable", null)
+          val jointLp = ctx.assets.open("joint_lp.onnx").use { it.readBytes() }
           val t0 = SystemClock.elapsedRealtime()
-          model = Parakeet(dir, numThreads)
+          model = Parakeet(dir, numThreads, jointLp)
           val (rss, hwm) = memoryMb()
           promise.resolve(mapOf("loadMs" to (SystemClock.elapsedRealtime() - t0).toDouble(), "rssMb" to rss, "peakRssMb" to hwm))
         } catch (e: CodedException) {
@@ -281,10 +328,9 @@ class HearingModule : Module() {
       worker.execute {
         try {
           val m = model ?: throw CodedException("NotLoaded", "Call load() first", null)
-          val (samples, rate) = readWav(File(Uri.parse(uri).path ?: throw CodedException("BadPath", uri, null)))
-          if (rate != ParakeetFeatures.SR) throw CodedException("BadWav", "need ${ParakeetFeatures.SR} Hz, got $rate", null)
+          val (file, samples, rate) = readTake(uri)
           val t0 = SystemClock.elapsedRealtime()
-          val text = m.greedy(m.encode(samples))
+          val text = m.greedy(encodeTake(m, uri, file, samples))
           val decodeMs = (SystemClock.elapsedRealtime() - t0).toDouble()
           val (rss, hwm) = memoryMb()
           promise.resolve(mapOf(
@@ -301,23 +347,28 @@ class HearingModule : Module() {
         }
       }
     }
-    // Candidate scoring: log P(sentence | audio) for each candidate, from one encoder pass.
+    // Candidate scoring: log P(sentence | audio) for each candidate, from one encoder pass (shared
+    // with a transcribe() of the same take). Also each candidate's token count, and the per-word
+    // scores of candidates[0]'s best alignment.
     AsyncFunction("score") { uri: String, candidates: List<String>, promise: Promise ->
       worker.execute {
         try {
           val m = model ?: throw CodedException("NotLoaded", "Call load() first", null)
           if (candidates.isEmpty()) throw CodedException("NoCandidates", "candidates is empty", null)
-          val (samples, rate) = readWav(File(Uri.parse(uri).path ?: throw CodedException("BadPath", uri, null)))
-          if (rate != ParakeetFeatures.SR) throw CodedException("BadWav", "need ${ParakeetFeatures.SR} Hz, got $rate", null)
+          val (file, samples, rate) = readTake(uri)
           val t0 = SystemClock.elapsedRealtime()
-          val enc = m.encode(samples)
+          val enc = encodeTake(m, uri, file, samples)
           val encodeMs = (SystemClock.elapsedRealtime() - t0).toDouble()
           val t1 = SystemClock.elapsedRealtime()
-          val scores = candidates.map { m.logProb(enc, it) }
+          val target = m.logProbWithWords(enc, candidates[0])
+          val scores = listOf(target.logProb) + candidates.drop(1).map { m.logProb(enc, it) }
           val scoreMs = (SystemClock.elapsedRealtime() - t1).toDouble()
+          val tokens = listOf(target.tokens) + candidates.drop(1).map { m.tokenizer.encode(it).size }
           val (rss, hwm) = memoryMb()
           promise.resolve(mapOf(
             "scores" to scores,
+            "tokens" to tokens,
+            "targetWords" to target.words.map { mapOf("text" to it.text, "score" to it.score) },
             "encodeMs" to encodeMs,
             "scoreMs" to scoreMs,
             "audioSec" to samples.size.toDouble() / rate,
@@ -332,14 +383,23 @@ class HearingModule : Module() {
       }
     }
 
-    // Parity check against spikes/hearing-eval/onnx_scorer.py: feature stats and token ids.
+    // Parity check against spikes/hearing-eval/onnx_scorer.py: feature stats and token ids. Also,
+    // on the device, logProb via joint_lp.onnx (`fast`) against the old Kotlin normaliser
+    // (`exact`) for every text, and the per-word scores of texts[0].
     AsyncFunction("parity") { uri: String, texts: List<String>, promise: Promise ->
       worker.execute {
         try {
           val m = model ?: throw CodedException("NotLoaded", "Call load() first", null)
-          val (samples, _) = readWav(File(Uri.parse(uri).path ?: throw CodedException("BadPath", uri, null)))
+          if (texts.isEmpty()) throw CodedException("NoTexts", "texts is empty", null)
+          val (file, samples, _) = readTake(uri)
           val (feats, t) = ParakeetFeatures.compute(samples)
+          val enc = encodeTake(m, uri, file, samples)
+          val (fast, exact) = m.parityScores(enc, texts)
+          val target = m.logProbWithWords(enc, texts[0])
           promise.resolve(mapOf(
+            "fast" to fast,
+            "exact" to exact,
+            "targetWords" to target.words.map { mapOf("text" to it.text, "score" to it.score) },
             "frames" to t,
             "featSum" to feats.sumOf { it.toDouble() },
             "featAbsSum" to feats.sumOf { kotlin.math.abs(it.toDouble()) },

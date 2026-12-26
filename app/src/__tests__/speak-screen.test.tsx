@@ -130,11 +130,28 @@ const mockHearingModule = {
     if (mockHearing.next.length > nCands) throw new Error(`test: ${mockHearing.next.length} scores for ${texts.join(' | ')}`);
     const cands = [...mockHearing.next, ...Array<number>(nCands - mockHearing.next.length).fill(-200)];
     const scores = isTranscript ? [...cands, mockHearing.transcriptScore] : cands;
-    return { scores, encodeMs: 1, scoreMs: 1, audioSec: 1, rssMb: 1, peakRssMb: 1 };
+    return mockScoreResult(scores, texts);
   }),
   addListener: jest.fn(() => ({ remove: () => {} })),
 };
-jest.mock('../../modules/voice-lab/src/HearingModule', () => ({ hearing: () => mockHearingModule }));
+/** What score() returns for `scores` over `texts`: one token per word, and the target's words at -1. */
+function mockScoreResult(scores: number[], texts: string[]) {
+  const words = (t: string) => t.split(/\s+/).filter(Boolean);
+  return {
+    scores,
+    tokens: texts.map((t) => Math.max(1, words(t).length)),
+    targetWords: words(texts[0]).map((text) => ({ text, score: -1 })),
+    encodeMs: 1,
+    scoreMs: 1,
+    audioSec: 1,
+    rssMb: 1,
+    peakRssMb: 1,
+  };
+}
+jest.mock('../../modules/voice-lab/src/HearingModule', () => ({
+  ...jest.requireActual('../../modules/voice-lab/src/HearingModule'),
+  hearing: () => mockHearingModule,
+}));
 
 /** The TTS engine as a fake: speech finishes as soon as it starts. */
 const mockListeners: { event: string; fn: (e: object) => void }[] = [];
@@ -481,7 +498,7 @@ describe('Speak card', () => {
     await resumeWith([CONTA.id]);
     await screen.findByText('Shops and services · card 1 of 1');
     await take([NaN, -1]);
-    expect(await card().findByText(/^Couldn't score your take: verdict: score 0 \("a conta"\) is not a finite number: NaN/)).toBeTruthy();
+    expect(await card().findByText(/^Couldn't score your take: ScoreResult: score 0 is not a finite number \(NaN\)/)).toBeTruthy();
     expect(attemptCount()).toBe(0);
     expect(mockFiles.size).toBe(0);
     // Not a miss: the next mistake is still the first.
@@ -521,7 +538,7 @@ describe('Speak card', () => {
     mockHearingModule.score.mockImplementationOnce(async (_uri: string, cands: string[]) => {
       expect(cands[0]).toBe('pedir');
       expect(cands.length).toBeGreaterThan(1);
-      return { scores: cands.map((_, i) => (i === 0 ? -0.5 : -9)), encodeMs: 1, scoreMs: 1, audioSec: 1, rssMb: 1, peakRssMb: 1 };
+      return mockScoreResult(cands.map((_, i) => (i === 0 ? -0.5 : -9)), cands);
     });
     await take(RIGHT, 1.2, 'pedir');
     expect(await card().findByText('Right')).toBeTruthy();
@@ -1222,9 +1239,9 @@ describe('Fix round 1', () => {
     await card().findByText('Not quite, try again');
     let finishScore: () => void = () => {};
     mockHearingModule.score.mockImplementationOnce(
-      (_uri: string, _cands: string[]) =>
+      (_uri: string, cands: string[]) =>
         new Promise((resolve) => {
-          finishScore = () => resolve({ scores: WRONG, encodeMs: 1, scoreMs: 1, audioSec: 1, rssMb: 1, peakRssMb: 1 });
+          finishScore = () => resolve(mockScoreResult(WRONG, cands));
         }),
     );
     await tick();

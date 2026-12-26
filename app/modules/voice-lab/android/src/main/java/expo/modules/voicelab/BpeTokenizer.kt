@@ -48,6 +48,9 @@ class BpeTokenizer(vocabFile: File) {
     return IntArray(symbols.size) { idOf[symbols[it]] ?: 0 } // 0 = <unk>
   }
 
+  /** The piece text of token `id` (with its "▁" word marker, if any). */
+  fun piece(id: Int): String = pieces[id]
+
   fun decode(ids: List<Int>): String =
     ids.joinToString("") { pieces[it] }.replace('▁', ' ').trim()
 }

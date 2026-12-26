@@ -4,7 +4,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { hearing } from '../../modules/voice-lab/src/HearingModule';
+import { checkScoreResult, hearing } from '../../modules/voice-lab/src/HearingModule';
 import { ROUND_SIZE } from '../../src/config';
 import { ITEMS, practisable } from '../../src/content/packs';
 import { formsOf, lookupLemma, openDictionary } from '../../src/db/dictionary';
@@ -266,8 +266,7 @@ async function judge(item: Item, uri: string): Promise<Call> {
       return call;
     }
     const texts = withTranscript(cands, transcript);
-    const { scores: all } = await hearing().score(uri, texts);
-    if (all.length !== texts.length) throw new Error(`score() gave ${all.length} scores for ${texts.length} texts`);
+    const { scores: all } = checkScoreResult(await hearing().score(uri, texts), texts.length);
     const scores = all.slice(0, cands.length);
     const transcriptScore = texts.length > cands.length ? all[cands.length] : null;
     const sorted = [...scores].sort((a, b) => b - a);

@@ -19,6 +19,28 @@ The graph is opset 17, IR version 8, 1,174 bytes, with no weights. It is built w
 `onnx.helper` and serialised deterministically, so a rebuild gives a byte-identical file
 (the test checks this).
 
+## word_scores.py: per-word scores from the Viterbi alignment
+
+`word_scores.py` is the reference for `Parakeet.kt` `logProbWithWords` (the `targetWords` that
+`score` returns for `candidates[0]`). Over the same `lp`, it finds the best single path with
+back-pointers (same transitions as the forward recursion, max instead of log-add; a state's
+best is replaced only by a strictly greater score), then sums each token step's emission plus
+duration log-prob into its word. Blank steps are not counted. A word starts at a piece
+beginning with `▁`. The Kotlin code must keep the same loop order, tie rule and word split.
+
+`test_word_scores.py` checks it on Oli's learner-error takes p16–p19, scoring the take's
+`correctForm` against audio that says the error: the weakest word is the error slot every
+time (Mac, 2026-12-26):
+
+| take | weakest word | score | next weakest |
+|---|---|---|---|
+| p16 | a | −12.67 | jantar −5.87 |
+| p17 | O | −5.48 | é −1.13 |
+| p18 | fui | −9.30 | Ontem −4.72 |
+| p19 | estou | −11.80 | hoje. −3.94 |
+
+These match the research numbers (`docs/superpowers/research/2026-12-25-speech-tech-sentences.md` §2B).
+
 ## Setup
 
 The tools use the spike venv. `onnx` and `pytest` were added to it for this:
