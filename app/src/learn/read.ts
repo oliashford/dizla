@@ -27,10 +27,11 @@ function hash(s: string): number {
  * wrongAnswers (wrongAnswerItems: never one sharing its English), taken in pack order from the
  * round's topic (`topicId`; 'mixed' uses the item's first topic), then the item's own topics,
  * then any. No English twice, none the item's typed meaning would accept (meaningMatch). Shown
- * blankless. The right one's place depends on the item id (stable on re-render and resume).
+ * blankless. The right one's place depends on the item and `sentenceId` (stable on re-render
+ * and resume, but not the same place in every sentence of the item).
  * Throws when the content has too few.
  */
-export function readOptions(item: Item, topicId: string, items: readonly Item[] = ITEMS): string[] {
+export function readOptions(item: Item, topicId: string, sentenceId: string, items: readonly Item[] = ITEMS): string[] {
   const right = item.en[0];
   const seen = new Set(item.en.map(enKey));
   const picked: string[] = [];
@@ -49,7 +50,7 @@ export function readOptions(item: Item, topicId: string, items: readonly Item[] 
   if (picked.length < DISTRACTORS) {
     throw new Error(`readOptions: only ${picked.length} wrong meaning(s) for "${item.pt}" (${item.id}); ${DISTRACTORS} are needed`);
   }
-  const at = hash(item.id) % (DISTRACTORS + 1);
+  const at = hash(`${item.id}|${sentenceId}`) % (DISTRACTORS + 1);
   return [...picked.slice(0, at), right, ...picked.slice(at)].map(blankless);
 }
 

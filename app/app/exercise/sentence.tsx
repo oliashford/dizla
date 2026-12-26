@@ -405,7 +405,7 @@ function SentenceRound({ mode, params }: { mode: Mode; params: Params }) {
               <SentenceCard pt={sentence.pt} showText highlight={found.span} hint={face.hint} hearKey={hearKey} />
               <Text style={styles.hint}>{`What does "${found.shown}" mean here?`}</Text>
               {face.step === 1 ? (
-                <MeaningOptions item={item} topicId={round.topicId} face={face} onPick={(en) => pickMeaning(item, en)} />
+                <MeaningOptions item={item} sentenceId={sentence.id} topicId={round.topicId} face={face} onPick={(en) => pickMeaning(item, en)} />
               ) : (
                 <MeaningInput face={face} onType={type} onCheck={() => checkMeaning(item)} />
               )}
@@ -474,10 +474,10 @@ function Options({ sentence, item, topicId, face, onPick }: { sentence: Sentence
 }
 
 /** Read step 1: the item's meaning and 3 others (readOptions); a wrong pick is struck and off. */
-function MeaningOptions({ item, topicId, face, onPick }: { item: Item; topicId: string; face: Ready; onPick: (en: string) => void }) {
+function MeaningOptions({ item, sentenceId, topicId, face, onPick }: { item: Item; sentenceId: string; topicId: string; face: Ready; onPick: (en: string) => void }) {
   return (
     <>
-      {readOptions(item, topicId).map((en) => {
+      {readOptions(item, topicId, sentenceId).map((en) => {
         const off = face.wrongPicks.includes(en);
         return (
           <Pressable

@@ -18,7 +18,7 @@ describe('readOptions (Read step 1)', () => {
   ];
 
   it('the item’s first gloss plus 3 first glosses of its wrongAnswers, the round’s topic first', () => {
-    const options = readOptions(target, 'shops', pool);
+    const options = readOptions(target, 'shops', 's-x', pool);
     expect(options).toHaveLength(4);
     expect(options).toContain('the bill');
     expect([...options].sort()).toEqual(['the bill', 'the dish', 'the menu', 'the table']);
@@ -30,33 +30,33 @@ describe('readOptions (Read step 1)', () => {
   it('tops up from the item’s own topics, then any; mixed uses the item’s own topic', () => {
     const t = noun('a-conta', 'the bill', ['shops']);
     const items = [t, noun('o-comboio', 'the train', ['travel']), noun('a-mesa', 'the table', ['shops']), noun('o-golo', 'the goal', ['football']), noun('o-bilhete', 'the ticket', ['travel'])];
-    expect([...readOptions(t, 'travel', items)].sort()).toEqual(['the bill', 'the table', 'the ticket', 'the train']);
-    expect(readOptions(t, 'mixed', items)).toContain('the table');
+    expect([...readOptions(t, 'travel', 's-x', items)].sort()).toEqual(['the bill', 'the table', 'the ticket', 'the train']);
+    expect(readOptions(t, 'mixed', 's-x', items)).toContain('the table');
   });
 
   it('never an item sharing the target’s meaning, nor the same English twice', () => {
     const golo = noun('o-golo', 'the goal (scored)');
     const items = [golo, noun('a-baliza', 'the goal (posts and net)'), noun('a-mesa', 'the table'), noun('a-mesa-2', 'The table.'), noun('o-prato', 'the dish'), noun('a-sopa', 'the soup')];
-    const options = readOptions(golo, 'shops', items);
+    const options = readOptions(golo, 'shops', 's-x', items);
     expect(options).not.toContain('the goal (posts and net)');
     expect(options.filter((e) => e.toLowerCase().includes('table'))).toHaveLength(1);
   });
 
-  it('is the same order every time, and the right one is not always first', () => {
-    expect(readOptions(target, 'shops', pool)).toEqual(readOptions(target, 'shops', pool));
-    const places = new Set(pool.slice(0, 5).map((t) => readOptions(t, 'shops', pool).indexOf(t.en[0])));
+  it('is the same order every time for the same sentence; the right one moves between sentences of one item', () => {
+    expect(readOptions(target, 'shops', 's-a', pool)).toEqual(readOptions(target, 'shops', 's-a', pool));
+    const places = new Set(['s-1', 's-2', 's-3', 's-4', 's-5', 's-6'].map((sid) => readOptions(target, 'shops', sid, pool).indexOf('the bill')));
     expect(places.size).toBeGreaterThan(1);
   });
 
   it('a frame’s blank is never shown', () => {
     const frame = item({ id: 'queria', pt: 'Queria ___, se faz favor.', en: ["I'd like ___, please."], kind: 'phrase', type: 'frame', pos: 'other', gender: null, topicIds: ['shops'] });
-    const options = readOptions(frame, 'shops', [frame, ...pool]);
+    const options = readOptions(frame, 'shops', 's-x', [frame, ...pool]);
     expect(options).toContain("I'd like …, please.");
     expect(options.some((e) => e.includes('_'))).toBe(false);
   });
 
   it('throws when there are fewer than 3 wrong answers', () => {
-    expect(() => readOptions(target, 'shops', [target, noun('a-mesa', 'the table')])).toThrow(/readOptions/);
+    expect(() => readOptions(target, 'shops', 's-x', [target, noun('a-mesa', 'the table')])).toThrow(/readOptions/);
   });
 });
 
@@ -85,7 +85,7 @@ describe('the shipped packs', () => {
     const { ITEMS, sentencesFor } = jest.requireActual('../../content/packs') as typeof import('../../content/packs');
     for (const it of ITEMS.filter((i) => sentencesFor(i.id).length > 0)) {
       for (const topic of [...it.topicIds, 'mixed']) {
-        const options = readOptions(it, topic);
+        const options = readOptions(it, topic, 's-x');
         expect(options).toHaveLength(4);
         expect(options.some((e) => e.includes('_'))).toBe(false);
       }

@@ -3,7 +3,7 @@ import type { Item } from './types';
 /** Where the card's item sits in its sentence, as [start, end) indexes of the sentence text. */
 export type Span = { start: number; end: number };
 
-/** A word of a text: a run of letters or digits (a hyphen or an apostrophe ends it), folded, with where it sits. */
+/** A word of a text: a run of letters or digits (a hyphen or an apostrophe ends it), compared by its Key, with where it sits. */
 type Word = { folded: string; start: number; end: number };
 
 /** Most words a frame's blank stands for. */
@@ -12,10 +12,13 @@ const MAX_SLOT_WORDS = 6;
 /** Articles a pack writer puts in front of a noun or a phrase (packs.ts ARTICLE_GENDER). */
 const ARTICLES = new Set(['o', 'a', 'os', 'as', 'um', 'uma']);
 
-const fold = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+/** How words are compared: `exact` keeps accents (case ignored), `folded` drops them too. */
+type Key = (word: string) => string;
+const exact: Key = (s) => s.normalize('NFC').toLowerCase();
+const folded: Key = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
-function wordsOf(text: string): Word[] {
-  return [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ folded: fold(m[0]), start: m.index, end: m.index + m[0].length }));
+function wordsOf(text: string, key: Key): Word[] {
+  return [...text.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => ({ folded: key(m[0]), start: m.index, end: m.index + m[0].length }));
 }
 
 /**
@@ -24,7 +27,7 @@ function wordsOf(text: string): Word[] {
  */
 type Pattern = { runs: string[][]; slotAfter: boolean };
 
-const plain = (text: string): Pattern => ({ runs: [wordsOf(text).map((w) => w.folded)], slotAfter: false });
+const plain = (text: string, key: Key): Pattern => ({ runs: [wordsOf(text, key).map((w) => w.folded)], slotAfter: false });
 
 /** Where `p` first matches `words` (start index, end index exclusive), or null. */
 function match(words: Word[], p: Pattern): [number, number] | null {
@@ -56,28 +59,32 @@ function match(words: Word[], p: Pattern): [number, number] | null {
  * - otherwise its pt, then (a verb) each listed form, then (a pt that starts with an article and
  *   has more words) the pt without its article ("a mesa" in "uma mesa").
  */
-function patternsOf(item: Item): Pattern[] {
+function patternsOf(item: Item, key: Key): Pattern[] {
   if (item.type === 'frame') {
-    const parts = item.pt.split(/_+/).map((part) => wordsOf(part).map((w) => w.folded));
+    const parts = item.pt.split(/_+/).map((part) => wordsOf(part, key).map((w) => w.folded));
     const slotAfter = parts.length > 1 && parts[parts.length - 1].length === 0;
     return [{ runs: parts.filter((r) => r.length > 0), slotAfter }];
   }
-  const out = [plain(item.pt), ...(item.forms ?? []).map(plain)];
-  const words = wordsOf(item.pt);
+  const out = [plain(item.pt, key), ...(item.forms ?? []).map((f) => plain(f, key))];
+  const words = wordsOf(item.pt, key);
   if (words.length > 1 && ARTICLES.has(words[0].folded)) out.push({ runs: [words.slice(1).map((w) => w.folded)], slotAfter: false });
   return out;
 }
 
 /**
- * Where `item` first appears in `sentence`: case, accents and punctuation ignored, whole words
- * only (patternsOf says what is looked for). Null when it isn't found: the caller shows the
- * sentence without a highlight.
+ * Where `item` first appears in `sentence`: case and punctuation ignored, whole words only
+ * (patternsOf says what is looked for). Two passes over every pattern: accents kept first, then
+ * folded, so a form's accent decides before folding can ("é", is, never matches "e", and, when
+ * the sentence has an exact match). Null when it isn't found: the caller shows the sentence
+ * without a highlight.
  */
 export function findHighlight(sentence: string, item: Item): Span | null {
-  const words = wordsOf(sentence);
-  for (const p of patternsOf(item)) {
-    const found = match(words, p);
-    if (found !== null) return { start: words[found[0]].start, end: words[found[1] - 1].end };
+  for (const key of [exact, folded]) {
+    const words = wordsOf(sentence, key);
+    for (const p of patternsOf(item, key)) {
+      const found = match(words, p);
+      if (found !== null) return { start: words[found[0]].start, end: words[found[1] - 1].end };
+    }
   }
   return null;
 }

@@ -179,7 +179,7 @@ describe('Read sentences: step 1 (options)', () => {
     expect(card().getByText(`What does "${shown}" mean here?`)).toBeTruthy();
     expect(card().queryByText(sentence.en)).toBeNull();
 
-    const options = readOptions(CONTA, 'shops-services');
+    const options = readOptions(CONTA, 'shops-services', sentence.id);
     expect(options).toHaveLength(4);
     expect(options).toContain(CONTA.en[0]);
     for (const en of options) expect(card().getByRole('button', { name: en })).toBeTruthy();
@@ -208,7 +208,7 @@ describe('Read sentences: step 1 (options)', () => {
     const mine = await getMine(db);
 
     const conta = pickSentence(CONTA, 1, mine, null)!;
-    const contaWrong = readOptions(CONTA, 'shops-services').filter((en) => en !== CONTA.en[0]);
+    const contaWrong = readOptions(CONTA, 'shops-services', conta.id).filter((en) => en !== CONTA.en[0]);
     await tap(contaWrong[0]);
     expect(attempts()).toEqual([]);
     expect(card().getByText('Not that one. Hint: it starts with "b". One more try.')).toBeTruthy();
@@ -219,7 +219,7 @@ describe('Read sentences: step 1 (options)', () => {
 
     await screen.findByText('Shops and services · card 2 of 2');
     const ementa = pickSentence(EMENTA, 1, mine, null)!;
-    const ementaWrong = readOptions(EMENTA, 'shops-services').filter((en) => en !== EMENTA.en[0]);
+    const ementaWrong = readOptions(EMENTA, 'shops-services', ementa.id).filter((en) => en !== EMENTA.en[0]);
     await tap(ementaWrong[0]);
     await tap(ementaWrong[1]);
     expect(card().getByText('Not quite')).toBeTruthy();

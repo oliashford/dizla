@@ -56,6 +56,19 @@ describe('findHighlight (Read: the card item inside its sentence)', () => {
     expect(hl('Queria, se faz favor.', queria)).toBeNull();
   });
 
+  it('an accent-exact match beats a folded one, whatever the pattern order', () => {
+    // "é" folds to "e" ("and"); the exact pass finds "somos" first.
+    const ser = item({ id: 'ser', pt: 'ser', pos: 'verb', gender: null, forms: ['sou', 'és', 'é', 'somos', 'são'] });
+    expect(hl('Ela e eu somos de cá.', ser)).toBe('somos');
+    expect(hl('É bom, mas é caro.', ser)).toBe('É');
+  });
+
+  it('a folded match still counts when no exact one is found', () => {
+    const ser = item({ id: 'ser', pt: 'ser', pos: 'verb', gender: null, forms: ['sou', 'és', 'é'] });
+    expect(hl('Ela e de ca.', ser)).toBe('e');
+    expect(hl('Onde fica a estacao?', item({ id: 'a-estacao', pt: 'a estação' }))).toBe('a estacao');
+  });
+
   it('the first occurrence wins', () => {
     const span = findHighlight('O pão e o pão.', item({ id: 'o-pao', pt: 'o pão' }));
     expect(span).toEqual({ start: 0, end: 5 });
