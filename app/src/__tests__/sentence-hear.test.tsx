@@ -252,9 +252,30 @@ describe('Hear sentences: step 2 (dictation)', () => {
     expect(card().getByText('Right')).toBeTruthy();
     const marked = markDictation(sentence.pt, sloppy);
     for (const w of marked.words) {
-      expect(card().getByLabelText(w.status === 'typo' ? `${w.said}: spelt so, you typed ${w.typed}` : `${w.said}: right`)).toBeTruthy();
+      expect(card().getByLabelText(w.status === 'typo' ? `${w.said}: right word, spelt ${w.said}, you typed ${w.typed}` : `${w.said}: right`)).toBeTruthy();
     }
     expect(attempts()).toEqual([{ item_id: CONTA.id, skill: 'hear', correct: 1, helped: 0, heard: sloppy, step: 2, sentence_id: sentence.id }]);
+  });
+
+  it('an extra-only miss: the hint names the extra without giving the sentence away; the result shows it struck, in place', async () => {
+    await seedCorrect(CONTA.id, 2);
+    await resumeWith([CONTA.id]);
+    await screen.findByText('Shops and services · card 1 of 1');
+    const sentence = pickSentence(CONTA, 2, await getMine(db), null)!;
+    const words = sentence.pt.replace(/[?.!,]/g, '').split(' ');
+    const padded = [...words.slice(0, 1), 'muito', ...words.slice(1)].join(' ');
+    await card().findByLabelText(DICTATION);
+    await type(padded);
+    await tap('Check');
+    const hint = card().getByText(/^Hint: /).props.children as string;
+    expect(hint).toBe('Hint: Not in the sentence: muito');
+    expect(hint).not.toContain(words.slice(1).join(' '));
+    expect(attempts()).toEqual([]);
+
+    await type(padded);
+    await tap('Check');
+    expect(card().getByText('Not quite')).toBeTruthy();
+    expect(card().getByLabelText('muito: not in the sentence')).toBeTruthy();
   });
 
   it('wrong twice: the answer is shown, graded wrong', async () => {

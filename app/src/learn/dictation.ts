@@ -11,7 +11,15 @@ import { fold } from './search';
  * - wrong: another word in its place. - missing: nothing typed for it.
  */
 export type DictationStatus = 'right' | 'typo' | 'wrong' | 'missing';
-export type DictationResult = { ok: boolean; words: { said: string; typed: string | null; status: DictationStatus }[] };
+/**
+ * `extra`: words typed that the sentence doesn't have, in typed order; `before` is the index in
+ * `words` of the word each was typed in front of (`words.length`: after the last word).
+ */
+export type DictationResult = {
+  ok: boolean;
+  words: { said: string; typed: string | null; status: DictationStatus }[];
+  extra: { typed: string; before: number }[];
+};
 
 /** Letters a word needs before one edit counts as a typo. */
 const TYPO_MIN_LETTERS = 5;
@@ -95,7 +103,7 @@ export function markDictation(target: string, typed: string, lexicon: Set<string
     }
   }
   const words: DictationResult['words'] = [];
-  let extra = 0;
+  const extra: DictationResult['extra'] = [];
   let i = 0;
   let j = 0;
   // Ties go to pairing the words, then to a word missing, then to a word added.
@@ -108,15 +116,25 @@ export function markDictation(target: string, typed: string, lexicon: Set<string
       words.push({ said: said[i], typed: null, status: 'missing' });
       i++;
     } else {
-      extra++;
+      extra.push({ typed: got[j], before: words.length });
       j++;
     }
   }
-  const ok = extra === 0 && words.every((w) => w.status === 'right' || w.status === 'typo');
-  return { ok, words };
+  const ok = extra.length === 0 && words.every((w) => w.status === 'right' || w.status === 'typo');
+  return { ok, words, extra };
 }
 
-/** The retry hint: the words got (correctly spelt), and only the first letter of each wrong or missing one ("Não t… t…"). */
+const got = (w: DictationResult['words'][number]) => w.status === 'right' || w.status === 'typo';
+
+/**
+ * The retry hint. With a word wrong or missing: the words got (correctly spelt), and only the
+ * first letter of each wrong or missing one ("Não t… t…"). With words typed that aren't in the
+ * sentence: "Not in the sentence: muito, hoje". When every word said was got, only the extras
+ * are named, so the hint never gives the sentence away.
+ */
 export function dictationHint(r: DictationResult): string {
-  return r.words.map((w) => (w.status === 'right' || w.status === 'typo' ? w.said : `${w.said[0]}…`)).join(' ');
+  const parts: string[] = [];
+  if (!r.words.every(got)) parts.push(r.words.map((w) => (got(w) ? w.said : `${w.said[0]}…`)).join(' '));
+  if (r.extra.length > 0) parts.push(`Not in the sentence: ${r.extra.map((e) => e.typed).join(', ')}`);
+  return parts.join(' · ');
 }

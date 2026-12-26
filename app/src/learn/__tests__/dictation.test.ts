@@ -52,10 +52,21 @@ describe('markDictation (Review Focus 3)', () => {
     expect(markDictation('O peixe é fresco?', 'e peixe é fresco').words[0].status).toBe('wrong');
   });
 
-  it('an extra typed word makes it not ok, though every word said is there', () => {
+  it('an extra typed word makes it not ok, though every word said is there, and is listed where it was typed', () => {
     const r = markDictation('Não tenho tempo.', 'Não tenho muito tempo');
     expect(statuses(r)).toEqual(['Não:right', 'tenho:right', 'tempo:right']);
     expect(r.ok).toBe(false);
+    expect(r.extra).toEqual([{ typed: 'muito', before: 2 }]);
+  });
+
+  it('an extra word at the end comes before words.length', () => {
+    const r = markDictation('Não tenho tempo.', 'Não tenho tempo hoje');
+    expect(r.ok).toBe(false);
+    expect(r.extra).toEqual([{ typed: 'hoje', before: 3 }]);
+  });
+
+  it('no extra words: extra is empty', () => {
+    expect(markDictation('Não tenho tempo.', 'nao tenho tempo').extra).toEqual([]);
   });
 
   it('empty input: every word missing', () => {
@@ -74,5 +85,15 @@ describe('markDictation (Review Focus 3)', () => {
 describe('dictationHint', () => {
   it('shows the words got, and the first letter of each word wrong or missing', () => {
     expect(dictationHint(markDictation('Não tenho tempo.', 'Não temos'))).toBe('Não t… t…');
+  });
+
+  it('extras only: names them, and never shows the sentence', () => {
+    const hint = dictationHint(markDictation('Não tenho tempo.', 'Não tenho muito tempo'));
+    expect(hint).toBe('Not in the sentence: muito');
+    expect(hint).not.toContain('tenho');
+  });
+
+  it('several extras, comma-separated, after the letters of a wrong word', () => {
+    expect(dictationHint(markDictation('Não tenho tempo.', 'Não temos muito tempo hoje'))).toBe('Não t… tempo · Not in the sentence: muito, hoje');
   });
 });

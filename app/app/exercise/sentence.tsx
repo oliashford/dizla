@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useNavigation } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import type { SQLiteDatabase } from 'expo-sqlite';
-import { useEffect, useLayoutEffect } from 'react';
+import { useEffect, useLayoutEffect, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { ROUND_SIZE } from '../../src/config';
@@ -420,9 +420,35 @@ const VERDICT_TEXT: Record<Verdict, string> = { right: 'Right', helped: 'Right, 
 /** One dictated word as marked: its accessible name says its status (and, for a typo or a wrong word, what was typed). */
 function wordLabel(w: DictationResult['words'][number]): string {
   if (w.status === 'right') return `${w.said}: right`;
-  if (w.status === 'typo') return `${w.said}: spelt so, you typed ${w.typed}`;
+  if (w.status === 'typo') return `${w.said}: right word, spelt ${w.said}, you typed ${w.typed}`;
   if (w.status === 'wrong') return `${w.said}: wrong, you typed ${w.typed}`;
   return `${w.said}: missing`;
+}
+
+/** The dictated words as marked, with each word typed that the sentence lacks shown in place, struck through. */
+function MarkedWords({ marked }: { marked: DictationResult }) {
+  const nodes: ReactNode[] = [];
+  for (let i = 0; i <= marked.words.length; i++) {
+    marked.extra
+      .filter((e) => e.before === i)
+      .forEach((e, k) =>
+        nodes.push(
+          <View key={`extra:${i}:${k}`} style={own.word} accessible accessibilityLabel={`${e.typed}: not in the sentence`}>
+            <Text style={[own.wordText, own.extra]}>{e.typed}</Text>
+            <Text style={own.typed}>extra</Text>
+          </View>,
+        ),
+      );
+    const w = marked.words[i];
+    if (w === undefined) continue;
+    nodes.push(
+      <View key={`${i}:${w.said}`} style={own.word} accessible accessibilityLabel={wordLabel(w)}>
+        <Text style={[own.wordText, w.status === 'typo' && own.typo, (w.status === 'wrong' || w.status === 'missing') && own.wrong]}>{w.said}</Text>
+        {w.status !== 'right' && <Text style={own.typed}>{w.typed ?? '—'}</Text>}
+      </View>,
+    );
+  }
+  return <>{nodes}</>;
 }
 
 function Result({
@@ -449,12 +475,7 @@ function Result({
       {result.marked !== null ? (
         <>
           <View style={own.words}>
-            {result.marked.words.map((w, i) => (
-              <View key={`${i}:${w.said}`} style={own.word} accessible accessibilityLabel={wordLabel(w)}>
-                <Text style={[own.wordText, w.status === 'typo' && own.typo, (w.status === 'wrong' || w.status === 'missing') && own.wrong]}>{w.said}</Text>
-                {w.status !== 'right' && <Text style={own.typed}>{w.typed ?? '—'}</Text>}
-              </View>
-            ))}
+            <MarkedWords marked={result.marked} />
           </View>
           <SentenceCard pt={sentence.pt} showText={false} en={sentence.en} hearKey={`${hearKey}:result`} />
         </>
@@ -480,6 +501,7 @@ const own = StyleSheet.create({
   wrong: { color: '#b00020' },
   typo: { color: '#a60', textDecorationLine: 'underline' },
   struck: { textDecorationLine: 'line-through', color: '#999' },
+  extra: { textDecorationLine: 'line-through', color: '#b00020' },
   words: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 },
   word: { marginRight: 8, marginBottom: 6 },
   wordText: { fontSize: 22, color: '#111' },
