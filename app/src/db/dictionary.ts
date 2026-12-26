@@ -204,3 +204,18 @@ export async function formsOf(db: SQLiteDatabase, lemma: string, pos?: Pos): Pro
   if (row === null) return [];
   return db.getAllAsync<{ form: string; tags: string }>('SELECT form, tags FROM form WHERE lemma_id = ? ORDER BY rowid', row.id);
 }
+
+/**
+ * Every verb form row of a word as met in text (lowercased; any verb lemma), and whether the
+ * word is also a lemma of another kind ("como": how, or I eat). For Say's pronoun tolerance
+ * (pronounFor). No rows when the word is no verb form.
+ */
+export async function verbReadings(db: SQLiteDatabase, word: string): Promise<{ rows: { form: string; tags: string }[]; otherWord: boolean }> {
+  const w = word.toLowerCase();
+  const rows = await db.getAllAsync<{ form: string; tags: string }>(
+    `SELECT f.form AS form, f.tags AS tags FROM form f JOIN lemma l ON l.id = f.lemma_id WHERE f.form = ? AND l.pos = 'verb' ORDER BY f.rowid`,
+    w,
+  );
+  const other = await db.getFirstAsync<{ n: number }>(`SELECT COUNT(*) AS n FROM lemma WHERE word = ? AND pos != 'verb'`, w);
+  return { rows, otherWord: (other?.n ?? 0) > 0 };
+}

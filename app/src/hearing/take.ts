@@ -14,3 +14,9 @@ export function takeTooShort(durationMs: number): boolean {
   }
   return durationMs < MIN_TAKE_MS;
 }
+
+/** What Speak and Say show for an unclear take (nothing heard, or no clear winner): nothing is saved. */
+export const UNSURE_NOTE = "Didn't catch that clearly, try again";
+
+/** What Speak and Say show when the take sounded like something else entirely: nothing is saved. */
+export const OTHER_NOTE = "That didn't sound like it, try again";

@@ -9,6 +9,8 @@ import { HearIt } from './HearIt';
  * with `highlight` (where the card's item is in it: findHighlight) in bold, its English, and a hint
  * line. `hearKey` keys the players, so their state never carries over to another sentence or step.
  * `autoPlay` plays the normal one on arrival; `onPlayed` is called when either plays to the end.
+ * `onSpeakingChange` and `disabled` go to both players (Say: no take while the phone speaks, and
+ * no ▶︎ while the mic is on).
  * The sentence's accessible name is the whole sentence, however it is split for the highlight.
  */
 export function SentenceCard({
@@ -20,6 +22,8 @@ export function SentenceCard({
   hearKey,
   autoPlay = false,
   onPlayed,
+  onSpeakingChange,
+  disabled = false,
 }: {
   pt: string;
   showText: boolean;
@@ -29,6 +33,8 @@ export function SentenceCard({
   hearKey: string;
   autoPlay?: boolean;
   onPlayed?: () => void;
+  onSpeakingChange?: (speaking: boolean) => void;
+  disabled?: boolean;
 }) {
   if (highlight !== null && (highlight.start < 0 || highlight.end > pt.length || highlight.start >= highlight.end)) {
     throw new Error(`SentenceCard: highlight ${highlight.start}–${highlight.end} is outside "${pt}"`);
@@ -38,10 +44,10 @@ export function SentenceCard({
     <View>
       <View style={styles.row}>
         <View style={styles.grow}>
-          <HearIt key={hearKey} text={pt} autoPlay={autoPlay} onPlayed={onPlayed} />
+          <HearIt key={hearKey} text={pt} autoPlay={autoPlay} onPlayed={onPlayed} onSpeakingChange={onSpeakingChange} disabled={disabled} />
         </View>
         <View style={[styles.grow, styles.gap]}>
-          <HearIt key={`${hearKey}:slow`} text={pt} rate={SLOW_RATE} onPlayed={onPlayed} />
+          <HearIt key={`${hearKey}:slow`} text={pt} rate={SLOW_RATE} onPlayed={onPlayed} onSpeakingChange={onSpeakingChange} disabled={disabled} />
         </View>
       </View>
       {showText && (

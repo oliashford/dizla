@@ -1,8 +1,7 @@
-import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioStream } from 'expo-audio';
 import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { AppState, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { checkScoreResult, hearing } from '../../modules/voice-lab/src/HearingModule';
 import { ROUND_SIZE } from '../../src/config';
@@ -10,8 +9,8 @@ import { ITEMS, practisable } from '../../src/content/packs';
 import { formsOf, lookupLemma, openDictionary } from '../../src/db/dictionary';
 import { getMine } from '../../src/db/learner';
 import { ModelPanel } from '../../src/hearing/ModelPanel';
-import { takeTooShort, TOO_SHORT } from '../../src/hearing/take';
-import { deleteTake, takeFile } from '../../src/hearing/takeFile';
+import { OTHER_NOTE, takeTooShort, TOO_SHORT, UNSURE_NOTE } from '../../src/hearing/take';
+import { deleteTake } from '../../src/hearing/takeFile';
 import { nounsNeedingGender, speakCandidates, wrongAnswers } from '../../src/learn/candidates';
 import { displayEn, displayPt, spokenPt } from '../../src/learn/display';
 import { callTake, type Call } from '../../src/learn/judge';
@@ -36,8 +35,10 @@ import {
   type Message,
 } from '../../src/ui/exercise';
 import { HearIt } from '../../src/ui/HearIt';
+import { MicScreen, useMicPermission } from '../../src/ui/micGate';
 import { NoVoice } from '../../src/ui/NoVoice';
 import { isKnownCard, useRound, type Answer, type Params } from '../../src/ui/useRound';
+import { useTake } from '../../src/ui/useTake';
 import { bestPtVoice } from '../../src/voice/voice';
 
 const ITEM_BY_ID = new Map(ITEMS.map((i) => [i.id, i]));
@@ -49,84 +50,6 @@ const toWord: Action = { label: 'Back to the word', onPress: () => (router.canGo
 
 function messageOf(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
-}
-
-// ---------------------------------------------------------------------------------------------
-// Gates: mic permission, then the hearing model. Nothing is dealt (and no saved round replaced)
-// until both pass.
-
-type Mic = { kind: 'checking' } | { kind: 'granted' } | { kind: 'denied'; canAskAgain: boolean } | { kind: 'error'; message: string };
-
-const CHECKING: Mic = { kind: 'checking' };
-const GRANTED: Mic = { kind: 'granted' };
-
-/**
- * Mic permission: asked for when the screen first opens, then re-read (never re-asked) on every
- * return to the screen or to the app, so turning it on in Settings is picked up.
- */
-function useMicPermission() {
-  const [mic, setMic] = useState<Mic>(CHECKING);
-  const asked = useRef(false);
-
-  const check = useCallback(async (ask: boolean) => {
-    try {
-      const r = ask ? await requestRecordingPermissionsAsync() : await getRecordingPermissionsAsync();
-      setMic(r.granted ? GRANTED : { kind: 'denied', canAskAgain: r.canAskAgain });
-    } catch (e) {
-      setMic({ kind: 'error', message: `Couldn't check the microphone permission: ${messageOf(e)}` });
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      const first = !asked.current;
-      asked.current = true;
-      void check(first);
-      const sub = AppState.addEventListener('change', (s) => {
-        if (s === 'active') void check(false);
-      });
-      return () => sub.remove();
-    }, [check]),
-  );
-
-  return { mic, ask: () => check(true) };
-}
-
-function MicScreen({ mic, ask }: { mic: Exclude<Mic, { kind: 'granted' } | { kind: 'checking' }>; ask: () => Promise<void> }) {
-  const [openError, setOpenError] = useState<string | null>(null);
-  const openSettings = async () => {
-    setOpenError(null);
-    try {
-      await Linking.openSettings();
-    } catch (e) {
-      setOpenError(`Couldn't open the settings: ${messageOf(e)}`);
-    }
-  };
-  if (mic.kind === 'error') {
-    return (
-      <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-        <Text style={styles.error} accessibilityLiveRegion="polite">
-          {mic.message}
-        </Text>
-        <ActionButtons actions={[{ label: 'Try again', onPress: () => void ask() }]} />
-      </ScrollView>
-    );
-  }
-  const actions: Action[] = [{ label: 'Open settings', onPress: () => void openSettings() }];
-  if (mic.canAskAgain) actions.unshift({ label: 'Allow microphone', onPress: () => void ask() });
-  return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.message} accessibilityLiveRegion="polite">
-        Speak needs the microphone to hear you say the Portuguese, and dizla isn&apos;t allowed to use it.
-      </Text>
-      <Text style={styles.hint}>
-        Turn it on in Settings (Permissions › Microphone), then come back. Nothing you say is kept: each recording is deleted once
-        it is scored.
-      </Text>
-      <ActionButtons actions={actions} />
-      {openError !== null && <Text style={styles.error}>{openError}</Text>}
-    </ScrollView>
-  );
 }
 
 /**
@@ -157,7 +80,7 @@ export default function Speak() {
 
   let body: React.ReactNode;
   if (mic.kind === 'checking') body = <View style={styles.screen} />;
-  else if (mic.kind !== 'granted') body = <MicScreen mic={mic} ask={ask} />;
+  else if (mic.kind !== 'granted') body = <MicScreen mic={mic} ask={ask} name="Speak" />;
   else if (!modelReady) {
     body = (
       <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
@@ -320,13 +243,11 @@ function promptedGradeOf(p: Prompted): (now: number, previous: SkillState | unde
   return gradeOf({ correct: false, heard: p.heard });
 }
 
-type Phase = 'idle' | 'starting' | 'recording' | 'scoring';
-
 const NOTE_TEXT = {
   mistake: 'Not quite, try again',
   helped: 'Right, with the prompt',
-  unsure: "Didn't catch that clearly, try again",
-  other: "That didn't sound like it, try again",
+  unsure: UNSURE_NOTE,
+  other: OTHER_NOTE,
   short: TOO_SHORT,
 } as const;
 
@@ -361,7 +282,6 @@ function noteText(note: keyof typeof NOTE_TEXT, prompted: boolean): string {
  */
 function SpeakRound() {
   const params = useLocalSearchParams<Params>();
-  const { stream } = useAudioStream({ sampleRate: 16000, channels: 1, encoding: 'int16' });
   const { session, tappedCard, cardNow, setFace, save, resave, advance } = useRound<Face>({
     activity: 'speak',
     name: 'Speak',
@@ -373,19 +293,9 @@ function SpeakRound() {
     guardOf: (f) => (f.result !== null ? 'result' : f.prompted !== null ? `prompted:${f.prompted.outcome}` : 'hold'),
   });
 
-  const [phase, setPhaseState] = useState<Phase>('idle');
-  const phaseRef = useRef<Phase>('idle');
-  const setPhase = useCallback((p: Phase) => {
-    phaseRef.current = p;
-    setPhaseState(p);
-  }, []);
-  // Bumped by every take and by leaving: a take whose number is stale was abandoned.
-  const takeNo = useRef(0);
-  const releasedEarly = useRef(false);
-  const streamRef = useRef(stream);
-  useLayoutEffect(() => {
-    streamRef.current = stream;
-  });
+  const { phase, phaseNow, start, stop } = useTake('Speak');
+  /** The card the take in progress is for (set on press). */
+  const takeFor = useRef<{ item: Item; cardId: string; startedAt: number } | null>(null);
 
   const [voice, setVoice] = useState<'yes' | 'no' | { error: string }>('yes');
   /** The prompt's ▶︎ Hear it is speaking: no take starts meanwhile (the mic would hear the phone). */
@@ -408,42 +318,8 @@ function SpeakRound() {
     [cardNow, setFace],
   );
 
-  /** Stops the mic if it is running and deletes the take; any failure is returned, never dropped. */
-  const discard = useCallback((): string | null => {
-    const problems: string[] = [];
-    try {
-      if (streamRef.current.isStreaming) streamRef.current.stop();
-    } catch (e) {
-      problems.push(`Couldn't stop the microphone: ${messageOf(e)}`);
-    }
-    try {
-      deleteTake();
-    } catch (e) {
-      problems.push(messageOf(e));
-    }
-    return problems.length > 0 ? problems.join(' ') : null;
-  }, []);
-
-  /**
-   * Ends the take in progress, if any, without grading it. Starting or recording: stopped and
-   * deleted now. Being scored: finish() still deletes it, but its result is dropped (the stale
-   * take number), so nothing is graded after leaving.
-   */
-  const abandon = useCallback(
-    (why: string) => {
-      const p = phaseRef.current;
-      if (p === 'idle') return;
-      takeNo.current += 1;
-      if (p === 'scoring') return; // finish() owns the file and the phase until it ends
-      const problem = discard();
-      if (problem !== null) console.warn(`[dizla] ending a take on ${why}: ${problem}`);
-      setPhase('idle');
-    },
-    [discard, setPhase],
-  );
-
-  // Leaving the screen (blur or unmount) ends a take in progress without scoring it; the voice is
-  // checked again on each visit (it may have been installed meanwhile).
+  // The voice is checked again on each visit (it may have been installed meanwhile). Leaving the
+  // screen or the app going to the background ends a take in progress unscored (useTake).
   useFocusEffect(
     useCallback(() => {
       let live = true;
@@ -453,18 +329,9 @@ function SpeakRound() {
       );
       return () => {
         live = false;
-        abandon('leaving Speak');
       };
-    }, [abandon]),
+    }, []),
   );
-
-  // The app going to the background (or inactive) ends a take in progress the same way.
-  useEffect(() => {
-    const sub = AppState.addEventListener('change', (state) => {
-      if (state === 'background' || state === 'inactive') abandon('the app going to the background');
-    });
-    return () => sub.remove();
-  }, [abandon]);
 
   /**
    * Saves the prompted outcome on screen (Ruling 53), if not saved yet: over the card's row when
@@ -502,81 +369,45 @@ function SpeakRound() {
     [cardNow, save, savePrompted],
   );
 
-  const finish = useCallback(
-    async (t: number, item: Item, cardId: string, startedAt: number) => {
-      setPhase('scoring');
-      let change: ((f: Face) => Face) | null = null;
-      try {
-        const rec = await streamRef.current.stopFileRecordingAsync();
-        streamRef.current.stop();
-        if (takeNo.current !== t) return;
-        if (takeTooShort(rec.duration * 1000)) change = (f) => ({ ...f, note: 'short' });
-        else change = outcomeOf(await judge(item, rec.uri));
-      } catch (e) {
-        const text = `Couldn't score your take: ${messageOf(e)}`;
-        change = (f) => ({ ...f, note: { error: text } });
-      } finally {
-        // Whatever happened, the recording goes.
-        const problem = discard();
-        // finish() owns the phase from 'scoring' until here, abandoned or not.
-        setPhase('idle');
-        if (takeNo.current === t) {
-          if (change !== null) {
-            const c = change;
-            update(cardId, startedAt, c);
-            void saveShown(cardId, startedAt);
-          }
-          setTakeProblem(problem);
-        } else if (problem !== null) {
-          console.warn(`[dizla] ending an abandoned take: ${problem}`);
-        }
-      }
-    },
-    [discard, setPhase, update, saveShown],
-  );
+  /** Stops the take, judges it for the card it was started on, and shows (and saves) what it came to. */
+  const finish = useCallback(async () => {
+    const f = takeFor.current;
+    if (f === null) return;
+    const { item, cardId, startedAt } = f;
+    const scored = await stop(async (take) => (takeTooShort(take.durationMs) ? null : await judge(item, take.uri)));
+    if (scored === null) return;
+    const { outcome, problem } = scored;
+    let change: (face: Face) => Face;
+    if (!outcome.ok) {
+      const text = outcome.error;
+      change = (face) => ({ ...face, note: { error: text } });
+    } else if (outcome.value === null) change = (face) => ({ ...face, note: 'short' });
+    else change = outcomeOf(outcome.value);
+    update(cardId, startedAt, change);
+    void saveShown(cardId, startedAt);
+    setTakeProblem(problem);
+  }, [stop, update, saveShown]);
 
   const onPressIn = () => {
     const s = tappedCard();
-    if (s === null || s.face.result !== null || s.face.prompted?.outcome === 'helped' || phaseRef.current !== 'idle' || speakingRef.current) return;
+    if (s === null || s.face.result !== null || s.face.prompted?.outcome === 'helped' || phaseNow() !== 'idle' || speakingRef.current) return;
     const item = ITEM_BY_ID.get(s.remaining[0]);
     if (item === undefined) return;
     const cardId = s.remaining[0];
     const { startedAt } = s.round;
-    takeNo.current += 1;
-    const t = takeNo.current;
-    releasedEarly.current = false;
-    setPhase('starting');
+    takeFor.current = { item, cardId, startedAt };
+    const starting = start();
     setTakeProblem(null);
     setFace(s, { ...s.face, note: null });
-    void (async () => {
-      try {
-        await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
-        deleteTake();
-        await streamRef.current.start();
-        await streamRef.current.startFileRecordingAsync({ uri: takeFile().uri, format: 'wav' });
-      } catch (e) {
-        const problem = discard();
-        if (takeNo.current !== t) return;
-        const text = `Couldn't record: ${messageOf(e)}${problem !== null ? ` ${problem}` : ''}`;
-        update(cardId, startedAt, (f) => ({ ...f, note: { error: text } }));
-        setPhase('idle');
-        return;
-      }
-      if (takeNo.current !== t) {
-        // Left the screen while the mic was starting.
-        const problem = discard();
-        if (problem !== null) console.warn(`[dizla] ending a take on leaving Speak: ${problem}`);
-        return;
-      }
-      setPhase('recording');
-      if (releasedEarly.current) await finish(t, item, cardId, startedAt);
-    })();
+    void starting.then((text) => {
+      if (text !== null) update(cardId, startedAt, (face) => ({ ...face, note: { error: text } }));
+    });
   };
 
   /** Shows the Portuguese, not spoken, and saves the card wrong at once (Ruling 53). */
   const dontKnow = () => {
     const s = tappedCard();
-    if (s === null || s.face.result !== null || s.face.prompted !== null || phaseRef.current !== 'idle') return;
+    if (s === null || s.face.result !== null || s.face.prompted !== null || phaseNow() !== 'idle') return;
     setFace(s, { ...s.face, note: null, prompted: { outcome: 'wrong', heard: null, row: false, saved: false } });
     void saveShown(s.remaining[0], s.round.startedAt);
   };
@@ -585,8 +416,8 @@ function SpeakRound() {
     const s = cardNow();
     const item = s === null ? undefined : ITEM_BY_ID.get(s.remaining[0]);
     if (s === null || item === undefined) return;
-    if (phaseRef.current === 'starting') releasedEarly.current = true;
-    else if (phaseRef.current === 'recording') void finish(takeNo.current, item, s.remaining[0], s.round.startedAt);
+    const p = phaseNow();
+    if (p === 'starting' || p === 'recording') void finish();
   };
 
   /**
@@ -595,7 +426,7 @@ function SpeakRound() {
    */
   const next = async () => {
     const s = tappedCard();
-    if (s === null || phaseRef.current !== 'idle') return;
+    if (s === null || phaseNow() !== 'idle') return;
     const { result, prompted } = s.face;
     if (result !== null) {
       if (result.saved) await advance(s);

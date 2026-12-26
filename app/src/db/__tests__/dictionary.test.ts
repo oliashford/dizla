@@ -1,5 +1,5 @@
 import { nodeDb } from '../__fixtures__/nodeDb';
-import { dictionaryCopyAction, formsOf, lemmaForForm, lookupLemma, staleDictionaryFiles } from '../dictionary';
+import { dictionaryCopyAction, formsOf, lemmaForForm, lookupLemma, staleDictionaryFiles, verbReadings } from '../dictionary';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { dictFileName, versionModuleSource } = require('../../../scripts/dictVersion');
 
@@ -107,6 +107,20 @@ describe('formsOf', () => {
   });
   it('returns [] for an unknown lemma', async () => {
     expect(await formsOf(fixture(), 'xyz')).toEqual([]);
+  });
+});
+
+describe('verbReadings', () => {
+  it('every verb form row of a word (any verb lemma), and whether the word is also a lemma of another kind', async () => {
+    const fui = await verbReadings(fixture(), 'fui');
+    expect(fui.rows.map((r) => r.tags).sort()).toEqual(['["first-person","preterite","singular"]', '["first-person","preterite","singular"]']);
+    expect(fui.otherWord).toBe(false);
+    const casa = await verbReadings(fixture(), 'Casa');
+    expect(casa.rows).toEqual([{ form: 'casa', tags: '["third-person","singular","present","indicative"]' }]);
+    expect(casa.otherWord).toBe(true);
+  });
+  it('an unknown word: no rows', async () => {
+    expect(await verbReadings(fixture(), 'xyz')).toEqual({ rows: [], otherWord: false });
   });
 });
 

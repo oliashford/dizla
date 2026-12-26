@@ -338,10 +338,10 @@ describe('Hear sentences: resume (Review Focus 5)', () => {
   });
 });
 
-describe('Say sentences: not built yet', () => {
-  it.each([['say', 'Say sentences']])('skill=%s shows "Coming next"', async (skill, label) => {
-    await renderRouter(routes, { initialUrl: `/exercise/sentence?skill=${skill}&topic=shops-services` });
-    expect(await screen.findByText(`${label}: coming next.`)).toBeTruthy();
+describe('Sentence routes', () => {
+  it('skill=say on iOS (the jest platform) shows the not-available message and deals nothing (Say: sentence-say.test)', async () => {
+    await renderRouter(routes, { initialUrl: '/exercise/sentence?skill=say&topic=shops-services' });
+    expect(await screen.findByText('Say sentences needs the speech recogniser, which runs on Android only in this version of dizla.')).toBeTruthy();
     expect(await getKv(db, KV_ROUND)).toBeNull();
   });
 

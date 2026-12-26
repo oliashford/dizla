@@ -1,6 +1,6 @@
 import type { Sentence } from '../../content/packs';
 import { item } from '../__fixtures__/item';
-import { meaningOptions } from '../meaningOptions';
+import { meaningOptions, ptOptions } from '../meaningOptions';
 
 const s = (id: string, topicId: string, teaches: string[], en = `en ${id}`): Sentence => ({ id, pt: `pt ${id}`, en, teaches, topicId, band: 'short' });
 const card = item({ id: 'c', pt: 'c' });
@@ -35,5 +35,24 @@ describe('meaningOptions (ruling 2)', () => {
   it('throws when the content has fewer than 3 distractors', () => {
     const target = s('t', 'shops', ['c']);
     expect(() => meaningOptions(target, card, 'shops', [target, s('a', 'shops', ['x'])])).toThrow(/distractor/);
+  });
+});
+
+describe('ptOptions (Say step 1, ruling 4)', () => {
+  it('the target Portuguese plus 3 from the same topic that do not teach the item, topped up the same way', () => {
+    const target = s('t', 'pack', ['c']);
+    const all = [s('z', 'far', ['q']), target, s('a', 'topic', ['x']), s('b', 'pack', ['y']), s('c2', 'topic', ['c']), s('d', 'far2', ['y'])];
+    expect([...ptOptions(target, card, 'topic', all)].sort()).toEqual(['pt a', 'pt b', 'pt t', 'pt z']);
+  });
+
+  it('never repeats a Portuguese text (folded, punctuation ignored), nor uses the target’s', () => {
+    const target = { ...s('t', 'shops', ['c']), pt: 'Tem mesa?' };
+    const all = [target, { ...s('a', 'shops', ['x']), pt: 'tem mesa' }, s('b', 'shops', ['x']), s('d', 'shops', ['x']), s('e', 'shops', ['x'])];
+    expect([...ptOptions(target, card, 'shops', all)].sort()).toEqual(['Tem mesa?', 'pt b', 'pt d', 'pt e']);
+  });
+
+  it('throws when the content has fewer than 3 distractors', () => {
+    const target = s('t', 'shops', ['c']);
+    expect(() => ptOptions(target, card, 'shops', [target, s('a', 'shops', ['x'])])).toThrow(/distractor/);
   });
 });
