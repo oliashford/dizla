@@ -241,14 +241,14 @@ describe('learner db', () => {
       expect(h.get('two')).toEqual({ attempts: 3, correct: 2, recallDays: 2, lastSentence: null });
     });
 
-    it('NULL-step (pre-v3) correct answers count toward correct and recall days; step 3 does not make a recall day', async () => {
+    it('NULL-step (word drill, pre-v3) correct answers count toward correct but not recall days (P10); nor do steps 0 and 3', async () => {
       const db = await learner();
       await ok(db, 'i1', at(1, 9));
       await ok(db, 'i1', at(2, 9));
       await ok(db, 'i2', at(1, 9), 3);
       await ok(db, 'i2', at(2, 9), 0);
       const h = await histories(db, 'say', ['i1', 'i2']);
-      expect(h.get('i1')).toEqual({ attempts: 2, correct: 2, recallDays: 2, lastSentence: null });
+      expect(h.get('i1')).toEqual({ attempts: 2, correct: 2, recallDays: 0, lastSentence: null });
       expect(h.get('i2')).toEqual({ attempts: 2, correct: 2, recallDays: 0, lastSentence: null });
     });
 

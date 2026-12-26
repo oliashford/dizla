@@ -15,7 +15,7 @@ const USE_AFTER_RECALL_DAYS = 2;
  * - 0 (Meet): never answered in the skill.
  * - 1 (options): fewer than 2 correct, unhelped answers. A miss never brings options back,
  *   since `correct` only grows.
- * - 3 (use): correct recalls on 2 or more local days.
+ * - 3 (use): correct sentence recalls (step 2) on 2 or more local days.
  * - 2 (recall): otherwise.
  */
 export function ladderStep(state: SkillState | undefined, h: History | undefined): Step {
@@ -28,9 +28,11 @@ export function ladderStep(state: SkillState | undefined, h: History | undefined
 
 /**
  * The sentence that carries `item` at `step`, or null only when the item has no sentence.
- * - Band: short at steps 0–2, long at step 3; the other band when the preferred one is empty.
- * - Then: fewest `teaches` items not in Mine (the card's own item not counted), then not `last`
- *   (the sentence used last time), then the order of `sentences` (pack order by default).
+ * "Unmet" = `teaches` items not in Mine, the card's own item not counted. Ranked by (ruling P9):
+ * 1. unmet beyond the first (max(0, unmet − 1)): known items plus at most one new one first;
+ * 2. band: short at steps 0–2, long at step 3 (the other band as a fallback);
+ * 3. unmet; 4. not `last` (the sentence used last time); 5. the order of `sentences` (pack order
+ *    by default).
  */
 export function pickSentence(
   item: Item,
@@ -42,7 +44,10 @@ export function pickSentence(
   const preferred = step === 3 ? 'long' : 'short';
   const unmet = (s: Sentence) => s.teaches.filter((id) => id !== item.id && !mine.has(id)).length;
   const ranked = sentences
-    .map((s, index) => ({ s, index, band: s.band === preferred ? 0 : 1, unmet: unmet(s), repeat: s.id === last ? 1 : 0 }))
-    .sort((a, b) => a.band - b.band || a.unmet - b.unmet || a.repeat - b.repeat || a.index - b.index);
+    .map((s, index) => {
+      const u = unmet(s);
+      return { s, index, extra: Math.max(0, u - 1), band: s.band === preferred ? 0 : 1, unmet: u, repeat: s.id === last ? 1 : 0 };
+    })
+    .sort((a, b) => a.extra - b.extra || a.band - b.band || a.unmet - b.unmet || a.repeat - b.repeat || a.index - b.index);
   return ranked[0]?.s ?? null;
 }

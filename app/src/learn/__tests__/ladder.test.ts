@@ -61,8 +61,14 @@ describe('pickSentence (Review Focus 1)', () => {
     for (const step of [0, 1, 2] as const) expect(pickSentence(card, step, new Set(), null, both)?.id).toBe('short');
     expect(pickSentence(card, 3, new Set(), null, [s('short', ['c'])])?.id).toBe('short');
     expect(pickSentence(card, 1, new Set(), null, [s('long', ['c'], 'long')])?.id).toBe('long');
-    // Band comes before unmet count: a long sentence with unmet items still beats a known short one at step 3.
+    // One new item is allowed for the band: long with 1 unmet beats short with 0 at step 3.
     expect(pickSentence(card, 3, new Set(), null, [s('short', ['c']), s('long', ['c', 'x'], 'long')])?.id).toBe('long');
+  });
+
+  it('more than one new item outweighs the band (P9): at step 3, long with 2 unmet loses to short with 0', () => {
+    expect(pickSentence(card, 3, new Set(), null, [s('long', ['c', 'x', 'y'], 'long'), s('short', ['c'])])?.id).toBe('short');
+    // Among sentences with at most one new item, band then unmet decide.
+    expect(pickSentence(card, 1, new Set(), null, [s('long', ['c'], 'long'), s('s1', ['c', 'x']), s('s0', ['c'])])?.id).toBe('s0');
   });
 
   it('returns null for an item with no sentences', () => {

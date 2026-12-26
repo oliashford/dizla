@@ -275,7 +275,11 @@ export type History = {
   attempts: number;
   /** Correct and not helped, at any step (and pre-v3 answers, step NULL). */
   correct: number;
-  /** Distinct local calendar days with a correct, unhelped answer at step 2 (recall) or step NULL. */
+  /**
+   * Distinct local calendar days with a correct, unhelped answer at step 2 (sentence recall) only
+   * (ruling P10): word-drill and pre-v3 answers (step NULL) count toward `correct`, not here, so
+   * an upgrading learner isn't sent straight to long sentences never practised as sentences.
+   */
   recallDays: number;
   /** sentence_id of the latest attempt (by time, then by row), or null (including when it had none). */
   lastSentence: string | null;
@@ -302,7 +306,7 @@ export async function histories(db: SQLiteDatabase, skill: Skill, itemIds: strin
     h.lastSentence = r.sentence_id;
     if (r.correct === 1 && r.helped !== 1) {
       h.correct += 1;
-      if (r.step === null || r.step === 2) {
+      if (r.step === 2) {
         const d = new Date(r.at);
         const set = days.get(r.item_id) ?? new Set<string>();
         set.add(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
